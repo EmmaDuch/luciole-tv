@@ -1,0 +1,21 @@
+[Unit]
+Description=Luciole - serveur IPTV pour la TV
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=luciole
+Group=luciole
+WorkingDirectory=/opt/luciole
+ExecStart=/usr/bin/python3 -m luciole.server
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+# /etc/luciole : la page web peut réécrire config.toml (onglet Configuration)
+ReadWritePaths=/var/lib/luciole /etc/luciole
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
