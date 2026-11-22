@@ -31,6 +31,13 @@ var EN = {
   /* remix : menu latéral et accueil */
   'Nouveauté': 'New', 'Découvrir': 'Discover', 'Chaînes récentes': 'Recent channels', 'TV': 'TV', 'Recherche': 'Search',
   'Ajouté {d}': 'Added {d}', 'Mise à jour {d}': 'Updated {d}',
+  /* remix : titres des écrans */
+  'Votre sélection, rangée dans vos catégories': 'Your selection, sorted into your categories',
+  'Films et séries vus ou commencés': 'Movies and series watched or started',
+  'Vos favoris et les titres mis de côté': 'Your favourites and saved titles',
+  'Chaînes, films et séries': 'Channels, movies and series',
+  '{n} films': '{n} movies',
+  '{n} séries': '{n} series',
   /* remix : télévision en direct et guide */
   'Télévision en direct': 'Live TV',
   'Catégories': 'Categories',

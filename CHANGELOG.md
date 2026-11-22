@@ -1,5 +1,15 @@
 # Changements
 
+## Remix (branche remix) — étape 3
+
+- TV : les autres écrans prennent le style du remix. Films, Séries, Bibliothèque, Favoris, Historique, Recherche
+  et Réglages ont un grand titre avec une ligne d'information (nombre de titres, version…) ; les puces, boutons,
+  réglages et champs ont le focus de la couleur du thème. Historique et Favoris ne sont plus des tuiles en tête
+  des grilles Films / Séries : ils sont dans le menu.
+- TV, lecteur du direct : le logo de la chaîne, à droite de la barre d'information, est dans un carré sombre,
+  à la même échelle que les logos des listes.
+- TV : les jaquettes des abonnements sont de nouveau affichées entières (bandeaux VFF, 4K… compris).
+
 ## Remix (branche remix) — étape 2
 
 - TV, écran **Télévision en direct** façon IPTVnator : à gauche les catégories (Favoris, Toutes les chaînes,

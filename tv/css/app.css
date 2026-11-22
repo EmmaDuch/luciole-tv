@@ -669,7 +669,6 @@ body.mosaic-up [data-screen="player"] .player-ui, body.mosaic-up .p-status, body
 
 /* étiquette FILM / SÉRIE sur l'affiche */
 .poster .art > img { z-index: 0; }
-.poster .art img.crop { top: -9%; height: 109%; }
 
 /* le focus des affiches et vignettes : un anneau de la couleur du thème */
 .poster.focused .art, .tile16.focused, .focused > .tile16, .ep.focused .art, .mz.focused .mz-art, .orb.focused {
@@ -815,3 +814,50 @@ body.mosaic-up [data-screen="player"] .player-ui, body.mosaic-up .p-status, body
 [data-screen="guide"] .hints { left: 64px; }
 .gg-rows .g-prog.focused { background: var(--sel); color: var(--on-sel); }
 .lv-row.focused .lv-logo { background: #0C1110; }
+/* lecteur, direct : le logo de la chaîne dans un carré sombre, comme dans les listes */
+.p-chlogo { width: 136px; height: 136px; margin-bottom: 0; border-radius: 22px; background-color: rgba(12,17,16,.92);
+  background-size: 82%; background-position: center; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.45);
+  filter: none; }
+
+/* ---------- remix, étape 3 : titres des écrans, puces, grilles, réglages ---------- */
+.pg-head { position: absolute; left: 56px; top: 40px; right: 56px; display: flex; align-items: baseline; gap: 18px; }
+.pg-head h1 { margin: 0; font-size: 46px; font-weight: 700; white-space: nowrap; }
+.pg-sub { font-size: 22px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.has-side .pg-head ~ .page-top { top: 122px; }
+.has-side .pg-head ~ .grid-wrap { top: 196px; }
+.has-side .pg-head ~ .settings { top: 120px; }
+.has-side .pg-head ~ .search-box { top: 124px; }
+.has-side .pg-head ~ .search-results { top: 228px; }
+.has-side .pg-head ~ .state { top: 420px; }
+.has-side .page-top .btn { height: 52px; font-size: 19px; padding: 0 22px; }
+.chip { background: var(--card2); border: 2px solid transparent; font-size: 22px; padding: 10px 24px; }
+.chip.active { background: rgba(var(--accent-rgb),.12); border-color: rgba(var(--accent-rgb),.45); color: var(--text); }
+.chip.focused { background: var(--sel); border-color: var(--sel); color: var(--on-sel);
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px rgba(var(--accent-rgb),.55); }
+.chip.focused .lockmark, .chip.focused .srcb { color: var(--on-sel); }
+.chip-n { background: rgba(255,255,255,.10); }
+.grid-title { color: var(--soft); font-size: 26px; }
+.poster .cap { font-size: 20px; }
+.poster.focused .cap { color: var(--text); font-weight: 600; }
+.has-side .settings { width: 1240px; gap: 10px; }
+.set-row { background: var(--card); border: 2px solid transparent; border-radius: 16px; }
+.set-row.focused { border-color: var(--sel); box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px rgba(var(--accent-rgb),.55); }
+.toggle.on { background: var(--accent); }
+.toggle.on::after { background: #0C1110; }
+.set-row.focused .toggle.on { background: var(--on-sel); }
+.set-row.focused .toggle.on::after { background: var(--sel); }
+.search-box .input { height: 72px; border-radius: 16px; background: var(--card); font-size: 26px; }
+.input.focused, .input:focus { border-color: var(--sel); box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px rgba(var(--accent-rgb),.55); }
+.btn { background: var(--card3); }
+.btn.light { background: #F2F5F3; }
+.btn.focused { background: var(--sel); color: var(--on-sel); box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px rgba(var(--accent-rgb),.55); }
+.icon-btn { background: var(--card2); }
+.icon-btn.focused { background: var(--sel); color: var(--on-sel); }
+.hints.right { background: rgba(12,17,16,.92); }
+/* fiches : le fond remplit la scène, le texte reste lisible à gauche */
+.has-side .backdrop::after {
+  background: linear-gradient(90deg, rgba(12,17,16,.97) 0%, rgba(12,17,16,.82) 36%, rgba(12,17,16,.12) 76%),
+              linear-gradient(180deg, rgba(12,17,16,0) 50%, var(--bg) 92%); }
+.has-side .detail h1 { font-size: 66px; }
+.dialog { background: var(--card); border: 1px solid var(--line); }
+.panel { background: rgba(12,17,16,.97); }

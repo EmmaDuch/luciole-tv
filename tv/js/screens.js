@@ -23,13 +23,11 @@ function chCardHTML(ch, idx) {
     '<div class="cap">' + esc(ch.now ? ch.now.title : ch.name) + '</div>' +
     '<div class="cap2">' + esc(ch.now ? ch.name : tr('Pas de guide')) + '</div></div>';
 }
-/* identifiants de la médiathèque : au-dessus de ceux des abonnements (serveur : medias.BASE) */
-var LOCAL_BASE = 9e14;
 function posterHTML(it, idx, sub) {
   var p = it.progress, pct = p && !p.done ? p.pct : 0;
   return '<div class="poster focusable" data-key="' + it.kind + ':' + it.id + '" data-idx="' + idx + '" data-act="open">' +
     '<div class="art" style="background:' + tint(it.id) + '"><div class="fallback">' + esc(it.name) + '</div>' +
-    (it.poster ? '<img loading="lazy"' + (Number(it.id) < LOCAL_BASE ? ' class="crop"' : '') + ' src="' + esc(API.img(it.poster)) + '" alt="" onerror="this.remove()">' : '') +
+    (it.poster ? '<img loading="lazy" src="' + esc(API.img(it.poster)) + '" alt="" onerror="this.remove()">' : '') +
     (it.fav ? '<span class="badge">' + ICON.starFill + '</span>' : '') +
     (p && p.done ? '<span class="badge">' + ICON.check + '</span>' : '') +
     (pct > 0 ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') +
@@ -150,6 +148,10 @@ function flattenEpisodes(d) {
   return flat;
 }
 /* Un écran avec le menu latéral : tout le reste passe dans la « scène », à droite du menu. */
+/* titre d'un écran du menu (façon IPTVnator) : grand titre et petite ligne grise à côté */
+function pageHead(title, sub) {
+  return '<div class="pg-head"><h1>' + esc(title) + '</h1><span class="pg-sub">' + esc(sub || '') + '</span></div>';
+}
 function baseScreen(name, html) {
   var node = el('<section class="screen" data-screen="' + name + '">' + html + '</section>');
   var side = $('.side', node);
@@ -1210,7 +1212,8 @@ function PlayerScreen(o) {
       if (lg) {
         // en image de fond « contain » : le logo entre toujours entier dans son cadre, jamais rogné
         // version « au plus près » du logo (sans le carré transparent des listes) : il touche le bas du cadre
-        var big = /[?&]m=logo(&|$)/.test(ch.logo || '') ? ch.logo.replace(/([?&])m=logo(&|$)/, '$1m=logow$2').replace(/([?&])w=\d+/, '$1w=640') : ch.logo;
+        // remix : le logo carré des listes, dans un carré sombre, à la même échelle que les autres logos
+        var big = ch.logo ? ch.logo.replace(/([?&])w=\d+/, '$1w=320') : '';
         lg.style.backgroundImage = big ? 'url("' + API.img(big).replace(/"/g, '%22') + '")' : 'none';
         if (big) {
           var probe = new Image();
@@ -2124,7 +2127,7 @@ function ReplayScreen(ch) {
    ===================================================================== */
 function CatalogScreen(kind) {
   var isVod = kind === 'vod';
-  var s = baseScreen(kind, headerHTML(kind) +
+  var s = baseScreen(kind, headerHTML(kind) + pageHead(tr(isVod ? 'Films' : 'Séries')) +
     '<div class="page-top"><div class="chips" data-group="chips" data-nav-down="grid"><div class="row"></div></div></div>' +
     '<div class="grid-wrap scroll-y" data-pad="80"><div class="grid" data-group="grid" data-nav-up="chips"></div></div>' +
     '<div class="state hidden"></div>');
@@ -2149,12 +2152,9 @@ function CatalogScreen(kind) {
       if (my !== req) return;
       loading = false; state.classList.add('hidden');
       var start = items.length;
-      if (reset && cat === 'all') {
-        grid.insertAdjacentHTML('beforeend',
-          tileHTML('history', ICON.history, tr('Historique'), tr(isVod ? 'Films déjà vus ou commencés' : 'Séries déjà vues ou en cours')) +
-          tileHTML('later', ICON.bookmark, tr('À regarder plus tard'), tr(isVod ? 'Vos favoris et films mis de côté' : 'Vos favoris et séries mises de côté')));
-      }
+      // Historique et Favoris sont dans le menu latéral : plus de tuiles en tête de la grille
       items = items.concat(d.items); total = d.total;
+      $('.pg-sub', s.el).textContent = tr(isVod ? '{n} films' : '{n} séries', { n: total });
       grid.insertAdjacentHTML('beforeend', d.items.map(function (it, i) {
         return posterHTML(it, start + i, isVod ? (it.progress && !it.progress.done ? remainingLabel(it.progress) : '') : (it.genre || ''));
       }).join(''));
@@ -2378,9 +2378,8 @@ function SeriesScreen(id) {
    ===================================================================== */
 function HistoryScreen(initial) {
   var FILTERS = [['all', 'Tout'], ['progress', 'En cours'], ['done', 'Terminés'], ['movies', 'Films'], ['series', 'Séries']];
-  var s = baseScreen('history', headerHTML('history') +
-    '<div class="page-top"><div class="icon-btn focusable" data-act="back" aria-label="' + tr('Retour') + '">' + ICON.back + '</div>' +
-    '<div class="tile-icon" style="width:52px;height:52px">' + ICON.history + '</div><h1>' + tr('Historique') + '</h1>' +
+  var s = baseScreen('history', headerHTML('history') + pageHead(tr('Historique'), tr('Films et séries vus ou commencés')) +
+    '<div class="page-top">' +
     '<div class="chips" data-group="chips" data-nav-down="grid"><div class="row">' + FILTERS.map(function (f) {
       return '<div class="chip focusable' + (f[0] === initial ? ' active' : '') + '" data-filter="' + f[0] + '" data-key="f:' + f[0] + '">' + tr(f[1]) + '</div>';
     }).join('') + '</div></div>' +
@@ -2454,9 +2453,8 @@ function HistoryScreen(initial) {
    ===================================================================== */
 function WatchlistScreen(initial) {
   var FILTERS = [['all', 'Tout'], ['fav', 'Favoris'], ['movies', 'Films'], ['series', 'Séries']];
-  var s = baseScreen('later', headerHTML('later') +
-    '<div class="page-top"><div class="icon-btn focusable" data-act="back" aria-label="' + tr('Retour') + '">' + ICON.back + '</div>' +
-    '<div class="tile-icon" style="width:52px;height:52px">' + ICON.bookmark + '</div><h1>' + tr('À regarder plus tard') + '</h1>' +
+  var s = baseScreen('later', headerHTML('later') + pageHead(tr('Favoris'), tr('Vos favoris et les titres mis de côté')) +
+    '<div class="page-top">' +
     '<div class="chips" data-group="chips" data-nav-down="grid"><div class="row">' + FILTERS.map(function (f) {
       return '<div class="chip focusable' + (f[0] === initial ? ' active' : '') + '" data-filter="' + f[0] + '" data-key="f:' + f[0] + '">' + tr(f[1]) + '</div>';
     }).join('') + '</div></div>' +
@@ -2644,7 +2642,7 @@ function libraryPanel(kind, it, onDone) {
 }
 
 function LibraryScreen() {
-  var s = baseScreen('library', headerHTML('library') +
+  var s = baseScreen('library', headerHTML('library') + pageHead(tr('Bibliothèque'), tr('Votre sélection, rangée dans vos catégories')) +
     '<div class="page-top"><div class="chips" data-group="chips" data-nav-down="grid"><div class="row"></div></div></div>' +
     '<div class="grid-wrap scroll-y" data-pad="80"><div class="grid" data-group="grid" data-nav-up="chips"></div></div>' +
     '<div class="state hidden"></div>' +
@@ -2739,7 +2737,7 @@ function LibraryScreen() {
    RECHERCHE
    ===================================================================== */
 function SearchScreen() {
-  var s = baseScreen('search', headerHTML('search') +
+  var s = baseScreen('search', headerHTML('search') + pageHead(tr('Recherche'), tr('Chaînes, films et séries')) +
     '<div class="search-box"><input class="input focusable" id="q" data-default placeholder="' + tr('Chaîne, film ou série…') + '" autocomplete="off" spellcheck="false" style="width:100%"></div>' +
     '<div class="search-results scroll-y" data-pad="60"><div class="inner"></div></div>');
   var input = $('#q', s.el), out = $('.search-results .inner', s.el), res = null, my = 0;
@@ -2781,7 +2779,7 @@ function SearchScreen() {
    ===================================================================== */
 function SettingsScreen() {
   var s = baseScreen('settings', headerHTML('settings') +
-    '<div class="page-top"><h1>' + tr('Réglages') + '</h1></div><div class="settings scroll-y" data-group="set" data-pad="80"></div>');
+    pageHead(tr('Réglages'), 'Luciole ' + VERSION) + '<div class="settings scroll-y" data-group="set" data-pad="80"></div>');
   var box = $('.settings', s.el), st = null, subs = [], lockOn = false;
   /* une ligne par abonnement : état, échéance, connexions */
   function subsHTML() {
