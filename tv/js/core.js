@@ -1,7 +1,7 @@
 /* Luciole — socle : stockage, API, touches, focus, navigation entre écrans */
 'use strict';
 
-var VERSION = '1.1.0-remix1';
+var VERSION = '1.1.0-remix2';
 var IS_TV = typeof window.tizen !== 'undefined';
 var SCALE = 1;
 
@@ -231,6 +231,8 @@ var Focus = {
   first: function (root) {
     var list = $$('.focusable', root || this.scope).filter(function (n) { return n.offsetParent !== null; });
     var pref = list.filter(function (n) { return n.hasAttribute('data-default'); })[0];
+    // sans élément par défaut : le premier du contenu, pas le menu latéral
+    if (!pref) pref = list.filter(function (n) { return !n.closest('.side'); })[0];
     this.set(pref || list[0]);
   },
   valid: function () {

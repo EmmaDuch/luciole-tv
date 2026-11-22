@@ -1,5 +1,21 @@
 # Changements
 
+## Remix (branche remix) — étape 2
+
+- TV, écran **Télévision en direct** façon IPTVnator : à gauche les catégories (Favoris, Toutes les chaînes,
+  Avec replay, vos bouquets, ceux du fournisseur), OK ouvre la liste des chaînes (numéro, logo, programme en cours
+  et progression). Gauche ou Retour revient aux catégories. À droite, un grand cadre d'aperçu :
+  OK lance l'aperçu, OK encore passe en plein écran. Sous l'aperçu : le programme, la suite et les boutons
+  Plein écran, Guide TV, Favori, Replay et la fiche de la chaîne. Touches de couleur et chiffres comme avant.
+- TV, **Guide TV en grille plein écran** : Maintenant, −1 jour, Plus tôt, Plus tard, +1 jour, la date et le créneau
+  affichés, une ligne pour l'heure ; en bas, le détail du programme choisi avec Regarder en direct (ou en replay)
+  et Actualiser le guide.
+- TV, accueil : la bannière tourne vraiment toutes les 8 secondes (elle ne s'arrête que 8 secondes après un appui
+  sur ses boutons). Les rangées Films et Séries ne montrent que les abonnements, plus la médiathèque.
+  Plus d'étiquette FILM / SÉRIE ; sur les jaquettes des abonnements, le bandeau du haut (VFF, 4K, VOSTFR…)
+  est laissé hors cadre.
+- Au démarrage d'un écran, le focus va dans le contenu, pas dans le menu.
+
 ## Remix (branche remix) — étape 1
 
 - TV : **menu latéral fixe** à gauche (Accueil, TV, Films, Séries, Favoris, Historique, Bibliothèque, Recherche,

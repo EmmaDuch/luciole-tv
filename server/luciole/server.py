@@ -317,7 +317,9 @@ class Luciole:
         return self.img(row["poster"], 780)
 
     def _recent_movies(self):
-        rows = list(self.db.execute(f"SELECT * FROM vod WHERE {visible('vod')} ORDER BY added DESC LIMIT 20"))
+        # les abonnements seulement : la médiathèque a sa propre entrée (Bibliothèque)
+        rows = list(self.db.execute(f"SELECT * FROM vod WHERE {visible('vod')} AND id < ? ORDER BY added DESC LIMIT 20",
+                                    (medias.BASE,)))
         items = self._vod_items(rows)
         for it, r in zip(items[:4], rows[:4]):          # les quatre premiers passent en grand à l'accueil
             it["backdrop"] = self._hero_backdrop("vod", r)
@@ -1320,7 +1322,8 @@ class Luciole:
                 "hero": self._hero(),
                 "recent_movies": self._recent_movies(),
                 "recent_series": self._series_items(
-                    self.db.execute(f"SELECT * FROM series WHERE {visible('series')} ORDER BY updated DESC LIMIT 20"))}
+                    self.db.execute(f"SELECT * FROM series WHERE {visible('series')} AND id < ? "
+                                    "ORDER BY updated DESC LIMIT 20", (medias.BASE,)))}
 
     def _live_sql(self, cat, src=0):
         """Requête des chaînes d'une catégorie, d'un bouquet personnel ou de tout le direct.

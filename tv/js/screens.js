@@ -23,11 +23,13 @@ function chCardHTML(ch, idx) {
     '<div class="cap">' + esc(ch.now ? ch.now.title : ch.name) + '</div>' +
     '<div class="cap2">' + esc(ch.now ? ch.name : tr('Pas de guide')) + '</div></div>';
 }
+/* identifiants de la médiathèque : au-dessus de ceux des abonnements (serveur : medias.BASE) */
+var LOCAL_BASE = 9e14;
 function posterHTML(it, idx, sub) {
   var p = it.progress, pct = p && !p.done ? p.pct : 0;
   return '<div class="poster focusable" data-key="' + it.kind + ':' + it.id + '" data-idx="' + idx + '" data-act="open">' +
     '<div class="art" style="background:' + tint(it.id) + '"><div class="fallback">' + esc(it.name) + '</div>' +
-    (it.poster ? '<img loading="lazy" src="' + esc(API.img(it.poster)) + '" alt="" onerror="this.remove()">' : '') +
+    (it.poster ? '<img loading="lazy"' + (Number(it.id) < LOCAL_BASE ? ' class="crop"' : '') + ' src="' + esc(API.img(it.poster)) + '" alt="" onerror="this.remove()">' : '') +
     (it.fav ? '<span class="badge">' + ICON.starFill + '</span>' : '') +
     (p && p.done ? '<span class="badge">' + ICON.check + '</span>' : '') +
     (pct > 0 ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') +
@@ -69,7 +71,7 @@ var App = {
   lastBack: 0,
   go: function (name) {
     var make = {
-      home: HomeScreen, live: GuideScreen, search: SearchScreen, settings: SettingsScreen, library: LibraryScreen,
+      home: HomeScreen, live: LiveScreen, search: SearchScreen, settings: SettingsScreen, library: LibraryScreen,
       vod: function () { return CatalogScreen('vod'); }, series: function () { return CatalogScreen('series'); },
       later: function () { return WatchlistScreen('all'); }, history: function () { return HistoryScreen('all'); }
     }[name];
@@ -208,7 +210,7 @@ function HomeScreen() {
     '<div class="hero2"><div class="hero2-img"></div><div class="hero2-shade"></div><div class="hero2-txt"></div><div class="dots"></div></div>' +
     '<div class="home-rows"></div></div></div><div class="state"></div>');
   var data = null, hero = $('.hero2-txt', s.el), rows = $('.home-rows', s.el), state = $('.state', s.el);
-  var art = $('.hero2-img', s.el), dots = $('.dots', s.el), heroList = [], heroIdx = 0, heroTimer = null;
+  var art = $('.hero2-img', s.el), dots = $('.dots', s.el), heroList = [], heroIdx = 0, heroTimer = null, heroTouched = 0;
   var scroller = $('.home-scroll', s.el);
 
   function load(quiet) {
@@ -256,8 +258,7 @@ function HomeScreen() {
     clearTimeout(heroTimer);
     if (heroList.length < 2) return;
     heroTimer = setTimeout(function () {
-      var f = Focus.current, inHero = f && $('.hero2', s.el).contains(f);
-      if (inHero || s.el.classList.contains('browsing') || Router.top() !== s) { rotate(); return; }
+      if (Date.now() - heroTouched < 8000 || Router.top() !== s) { rotate(); return; }
       heroIdx = (heroIdx + 1) % heroList.length;
       renderHero();
       rotate();
@@ -269,9 +270,6 @@ function HomeScreen() {
       logoHTML(ch, 'cc-logo') + '<div class="cc-txt"><div class="cc-n">' + esc(ch.name) + lockMark(ch) + '</div>' +
       '<div class="cc-s">' + esc(p ? p.title : tr('Pas de guide')) + '</div></div>' +
       (p ? '<div class="cc-bar"><i style="width:' + progPct(p) + '%"></i></div>' : '') + '</div>';
-  }
-  function tagged(it, i, label) {
-    return posterHTML(it, i).replace('<div class="fallback">', '<span class="ptag">' + label + '</span><div class="fallback">');
   }
   function section(title, group, inner) {
     return '<div class="section"><h2>' + title + '</h2><div class="strip" data-group="' + group + '"><div class="row">' + inner + '</div></div></div>';
@@ -290,10 +288,10 @@ function HomeScreen() {
       }).join(''));
     }
     if (data.recent_movies.length) {
-      out += section(tr('Films ajoutés récemment'), 'movies', data.recent_movies.map(function (it, i) { return tagged(it, i, tr('FILM')); }).join(''));
+      out += section(tr('Films ajoutés récemment'), 'movies', data.recent_movies.map(function (it, i) { return posterHTML(it, i); }).join(''));
     }
     if (data.recent_series.length) {
-      out += section(tr('Séries mises à jour'), 'series', data.recent_series.map(function (it, i) { return tagged(it, i, tr('SÉRIE')); }).join(''));
+      out += section(tr('Séries mises à jour'), 'series', data.recent_series.map(function (it, i) { return posterHTML(it, i); }).join(''));
     }
     if (data.channels.length) {
       out += section(tr('Chaînes favorites'), 'fav', data.channels.map(function (c, i) { return chanCardHTML(c, i, 'fc'); }).join(''));
@@ -345,6 +343,7 @@ function HomeScreen() {
   };
   s.onKey = function (k) {
     var n = Focus.current;
+    if (n && $('.hero2', s.el).contains(n)) heroTouched = Date.now();
     if (k === KEY.YELLOW && n && n.getAttribute('data-act') === 'open') {
       var it = findItem(n); if (it) App.toggleWatchlist(it, function () { load(true); });
       return true;
@@ -378,412 +377,264 @@ function HomeScreen() {
 }
 
 /* =====================================================================
-   GUIDE EN GRILLE (En direct)
+   TÉLÉVISION EN DIRECT : catégories, puis chaînes ; aperçu à droite
    ===================================================================== */
-var G = { X: 160, W: 1080, HOURS: 3 };   /* zone des programmes, dans .g-rows */
+function LiveScreen() {
+  var s = baseScreen('live', headerHTML('live') + '<div class="lv-frame"><div class="lv-ph"></div></div>' +
+    '<div class="lv-head"><h1>' + tr('Télévision en direct') + '</h1><span class="lv-count"></span></div>' +
+    '<div class="lv-left"><div class="lv-top"></div>' +
+    '<div class="lv-list scroll-y" data-group="list" data-list="v" data-pad="70" data-nav-right="acts" data-nav-up="lvtop" data-nav-down="stop"></div></div>' +
+    '<div class="lv-info"><div class="lv-ch"></div><div class="lv-now"></div><div class="lv-bar hidden"><i></i></div><div class="lv-desc"></div><div class="lv-next"></div>' +
+    '<div class="lv-acts actions" data-group="acts" data-list="h" data-nav-left="list" data-nav-up="stop" data-nav-down="stop"></div></div>' +
+    '<div class="state hidden"></div>');
+  var list = $('.lv-list', s.el), top = $('.lv-top', s.el), frame = $('.lv-frame', s.el), ph = $('.lv-ph', s.el);
+  var state = $('.state', s.el), acts = $('.lv-acts', s.el);
+  var mode = 'cats', cats = [], cat = Store.get('liveCat', 'all'), catName = '', chans = [], total = 0, loading = false, req = 0;
+  var sel = null, prevTimer = null, prevId = null, alive = true, handing = false, tick = null, numBuf = '', numTimer = null;
+  var firstFocus = true;
 
-function GuideScreen() {
-  var s = baseScreen('live', headerHTML('live') +
-    '<div class="g-art"></div>' +
-    '<div class="g-info"><h1 id="gi-t"></h1><div class="meta" id="gi-m"></div><div class="d" id="gi-d"></div>' +
-    '<div class="badges" id="gi-b"></div></div>' +
-    '<div class="g-cats scroll-y" data-group="cats" data-list="v" data-pad="60" data-nav-right="grid" data-nav-up="stop" data-nav-down="stop">' +
-    '<div class="cats"></div></div>' +
-    '<div class="g-time"></div><div class="g-nowline hidden"></div>' +
-    '<div class="g-rows scroll-y" data-group="grid" data-pad="90" data-nav-left="cats" data-nav-right="stop"></div>' +
-    '<div class="state hidden"></div>' +
-    '<div class="hints"><span class="hint"><span class="key">OK</span>' + tr('Regarder') + '</span>' +
-    '<span class="hint"><span class="key yellow">' + tr('Jaune') + '</span>' + tr('Favori') + '</span>' +
-    '<span class="hint"><span class="key green">' + tr('Vert') + '</span>' + tr('Replay') + '</span>' +
-    '<span class="hint"><span class="key blue">' + tr('Bleu') + '</span>' + tr('Modifier') + '</span>' +
-    '<span class="hint"><span class="key">Info</span>' + tr('La chaîne') + '</span></div>');
-  var catsBox = $('.cats', s.el), rowsBox = $('.g-rows', s.el), timeBox = $('.g-time', s.el);
-  var nowLine = $('.g-nowline', s.el), state = $('.state', s.el), art = $('.g-art', s.el);
-  var cats = [], cat = Store.get('liveCat', 'all'), chans = [], total = 0, loading = false, req = 0;
-  var src = Providers.many() ? Store.get('liveSrc', 0) : 0;      // 0 : tous les abonnements, mélangés
-  if (src && !Providers.by[src]) src = 0;
-  var winStart = 0, rowEls = [], curRow = 0, curProg = 0, tick = null, numBuf = '', numTimer = null;
-  var prevTimer = null, prevId = null, alive = true, handing = false;
-  // affichage : vignettes (par défaut, l'image du programme quand le guide en donne une) ou grille horaire
-  var view = Store.get('liveView', 'tiles') === 'grid' ? 'grid' : 'tiles';
-  s.el.classList.toggle('view-tiles', view === 'tiles');
-
-  /* ----- aperçu vidéo : la chaîne survolée se lance dans le cadre en haut à droite ----- */
-  function artRect() {
-    // le cadre est plus large que l'image (≈ 2,4:1) : la vidéo, en 16:9, le remplit sur toute sa largeur ;
-    // ce qui dépasse en haut et en bas est caché par le masque autour du cadre (pas de bandes noires)
-    var r = art.getBoundingClientRect();
-    var x = r.left / SCALE, y = r.top / SCALE, w = r.width / SCALE, h = r.height / SCALE, vh = w * 9 / 16;
-    if (vh < h) return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
-    return { x: Math.round(x), y: Math.round(y - (vh - h) / 2), w: Math.round(w), h: Math.round(vh) };
+  /* ----- aperçu : la chaîne choisie se lance dans le cadre ; OK une seconde fois passe en plein écran ----- */
+  function frameRect() {
+    var r = frame.getBoundingClientRect();
+    return { x: Math.round(r.left / SCALE), y: Math.round(r.top / SCALE), w: Math.round(r.width / SCALE), h: Math.round(r.height / SCALE) };
   }
   function stopPreview() {
     clearTimeout(prevTimer); prevTimer = null;
     if (prevId === null) return;
     prevId = null;
-    art.classList.remove('live');
+    frame.classList.remove('live');
     s.el.classList.remove('previewing');
     if (handing) { handing = false; return; }   // le lecteur reprend le flux tel quel
     s.playingId = null;
     Player.stop();
+    placeholder();
   }
-  function schedulePreview() {
-    if (!Store.get('preview', true)) return;
-    var ch = chans[curRow];
-    if (!ch || ch.id === prevId) return;
+  function schedulePreview(ch) {
+    if (!Store.get('preview', true) || !ch || ch.id === prevId) return;
     clearTimeout(prevTimer);
     prevTimer = setTimeout(function () { startPreview(ch); }, 1400);
   }
   function startPreview(ch) {
-    if (!alive || Router.top() !== s || !Store.get('preview', true)) return;
-    if (chans[curRow] !== ch) return;                 // on a bougé entre-temps
+    clearTimeout(prevTimer);
+    if (!alive || Router.top() !== s || !ch || sel !== ch) return;
+    if (prevId !== null && prevId !== ch.id) { var h = handing; handing = false; stopPreview(); handing = h; }
     prevId = ch.id; s.playingId = ch.id;
+    ph.innerHTML = loadingHTML(tr('Aperçu…'));
     API.get('/api/play?kind=live&preview=1&id=' + ch.id).then(function (d) {
       if (!alive || prevId !== ch.id || Router.top() !== s) return;
-      art.classList.add('live');
+      frame.classList.add('live');
       s.el.classList.add('previewing');
       Player.play(d.url, {
-        live: true, rect: artRect(),
-        onError: function () { stopPreview(); },
+        live: true, rect: frameRect(),
+        onError: function () { stopPreview(); Toast.show(tr('Aperçu impossible pour {n}', { n: ch.name })); },
         onEnd: function () { stopPreview(); }
       });
-    }).catch(function () { prevId = null; s.playingId = null; });
+    }).catch(function (e) { prevId = null; s.playingId = null; placeholder(); Toast.show(e.message); });
+  }
+  function placeholder() {
+    if (prevId !== null) return;
+    var img = sel && sel.now && sel.now.image;
+    ph.innerHTML = (img ? '<img src="' + esc(API.img(img)) + '" alt="" onerror="this.remove()">' : '') +
+      '<span>' + tr(sel ? 'OK pour lancer l’aperçu' : 'Choisissez une chaîne pour lancer l’aperçu') + '</span>';
   }
 
-  function roundWin(t) { return Math.floor(t / 1800) * 1800; }
-  function pps() { return G.W / (G.HOURS * 3600); }
-
+  /* ----- catégories ----- */
   function loadCats() {
-    API.get('/api/categories?kind=live' + (src ? '&src=' + src : '')).then(function (d) {
-      cats = [{ id: 'viewsel', viewsel: true }].concat(Providers.many() ? [{ id: 'srcsel', srcsel: true }] : []).concat(
-        [{ id: 'fav', name: tr('Favoris'), fav: true }, { id: 'all', name: tr('Toutes les chaînes') },
-          { id: 'replay', name: tr('Avec replay') }], d);
-      renderCats();
+    API.get('/api/categories?kind=live').then(function (d) {
+      cats = [{ id: 'fav', name: tr('Favoris'), fav: true }, { id: 'all', name: tr('Toutes les chaînes') },
+        { id: 'replay', name: tr('Avec replay') }].concat(d);
+      if (mode === 'cats') renderCats(true);
+    }).catch(function (e) { state.innerHTML = errorHTML(e.message); state.classList.remove('hidden'); Focus.first(state); });
+    API.get('/api/guide?cat=all&limit=1&hours=1').then(function (d) {
+      $('.lv-count', s.el).textContent = tr('{n} chaînes', { n: d.total });
     }).catch(function () {});
   }
-  /* filtre par abonnement : OK passe au suivant (tous → A → B → tous) */
-  function srcLabel() {
-    if (!src) return tr('Tous les serveurs');
-    var p = Providers.by[src];
-    return srcBadge(src, 'inline') + esc(p ? p.name : '');
-  }
-  function viewLabel() { return view === 'tiles' ? ICON.mosaic + tr('Vignettes') : ICON.guide + tr('Grille horaire'); }
-  function nextView() {
-    view = view === 'tiles' ? 'grid' : 'tiles';
-    Store.set('liveView', view);
-    s.el.classList.toggle('view-tiles', view === 'tiles');
-    var n = catsBox.querySelector('[data-act="viewsel"] .nm');
-    if (n) n.innerHTML = viewLabel();
-    var keep = curRow;
-    renderGrid();
-    focusCell(keep, nowIndex(keep), true);
-  }
-  function nextSrc() {
-    var ids = [0].concat(Providers.list.map(function (p) { return p.src; }));
-    src = ids[(ids.indexOf(src) + 1) % ids.length];
-    Store.set('liveSrc', src);
-    var n = catsBox.querySelector('[data-act="srcsel"] .nm');
-    if (n) n.innerHTML = srcLabel();
-    loadCats();
-    load(cat, true);
-  }
-  function renderCats() {
-    // la liste ne change pas en naviguant : on ne reconstruit que si elle est vraiment différente,
-    // sinon on déplace juste la marque « active » — sans quoi le focus serait perdu à chaque pas
-    var sig = src + '#' + (API.unlock ? 'o' : 'f') + '#' + cats.map(function (c) { return c.id + ':' + (c.name || ''); }).join('|');
-    if (catsBox.getAttribute('data-sig') !== sig) {
-      catsBox.setAttribute('data-sig', sig);
-      catsBox.innerHTML = cats.map(function (c) {
-        if (c.viewsel) {
-          return '<div class="cat srcsel focusable" data-act="viewsel" data-key="cat:viewsel">' +
-            '<span class="nm">' + viewLabel() + '</span><small>' + tr('Affichage') + ' · OK</small></div>';
-        }
-        if (c.srcsel) {
-          return '<div class="cat srcsel focusable" data-act="srcsel" data-key="cat:srcsel">' +
-            '<span class="nm">' + srcLabel() + '</span><small>' + tr('Serveur') + ' · OK</small></div>';
-        }
-        if (c.fav) {
-          return '<div class="fav focusable" data-cat="fav" data-key="cat:fav">' +
-            ICON.starFill + tr('Favoris') + '</div><div class="sepline"></div>';
-        }
-        // avec plusieurs abonnements, un bouquet du fournisseur porte sa pastille
-        return '<div class="cat focusable" data-cat="' + esc(c.id) + '" data-key="cat:' + esc(c.id) + '">' +
-          '<span class="nm">' + (c.src && !src ? srcBadge(c.src, 'inline') : '') + esc(c.name) + lockMark(c) + '</span><small></small></div>';
-      }).join('');
+  function renderCats(focusActive) {
+    mode = 'cats';
+    top.innerHTML = '<div class="lv-title">' + tr('Catégories') + '</div><div class="lv-hint">' + tr('Choisissez une catégorie') + '</div>';
+    list.innerHTML = cats.map(function (c) {
+      return '<div class="lv-cat focusable' + (c.id === cat ? ' active' : '') + '" data-cat="' + esc(c.id) + '" data-key="cat:' + esc(c.id) + '">' +
+        (c.fav ? '<span class="lv-star">' + ICON.starFill + '</span>' : '') +
+        '<span class="nm">' + esc(c.name) + lockMark(c) + '</span>' +
+        (c.count ? '<span class="lv-n">' + c.count + '</span>' : '') + '<span class="lv-arr">' + ICON.arrowRight + '</span></div>';
+    }).join('');
+    list.scrollTop = 0;
+    if (focusActive) {
+      var a = list.querySelector('.lv-cat.active') || list.querySelector('.lv-cat');
+      var inSide = Focus.current && $('.side', s.el).contains(Focus.current);
+      // à l'ouverture de l'écran, le focus va sur la catégorie en cours, pas sur le menu
+      if (a && (firstFocus || !Focus.valid() || !inSide)) Focus.set(a);
+      firstFocus = false;
     }
-    cats.forEach(function (c) {
-      var n = catsBox.querySelector('[data-cat="' + cssEsc(c.id) + '"]');
-      if (!n) return;
-      n.classList.toggle('active', c.id === cat);
-      var sm = n.querySelector('small');
-      if (sm && !c.srcsel && !c.viewsel) sm.textContent = (c.id === cat && c.count) ? tr('{n} chaînes', { n: c.count }) : '';
-    });
+    renderActs();
   }
-  function load(c, reset) {
-    if (reset) { cat = c; Store.set('liveCat', c); chans = []; curRow = 0; curProg = 0; winStart = roundWin(nowSec()); }
+
+  /* ----- chaînes d'une catégorie (par paquets de 60) ----- */
+  function openCat(id) {
+    var c = cats.filter(function (x) { return x.id === id; })[0];
+    cat = id; Store.set('liveCat', id); catName = c ? c.name : '';
+    chans = []; total = 0;
+    mode = 'chans';
+    top.innerHTML = '<div class="lv-back focusable" data-act="back" data-key="lvback" data-group="lvtop" data-nav-down="list" data-nav-right="stop" data-nav-up="stop">' +
+      ICON.back + '<span class="nm">' + esc(catName) + '</span></div>' +
+      '<div class="lv-hint">' + tr('OK : aperçu · OK encore : plein écran') + '</div>';
+    list.innerHTML = ''; list.scrollTop = 0;
+    loadChans(true);
+  }
+  function loadChans(first) {
     if (loading) return;
     loading = true;
     var my = ++req;
-    if (reset) { rowsBox.innerHTML = ''; state.innerHTML = loadingHTML(); state.classList.remove('hidden'); }
-    API.get('/api/guide?cat=' + encodeURIComponent(cat) + '&src=' + src + '&start=' + winStart + '&hours=' + G.HOURS +
-            '&offset=' + chans.length + '&limit=50').then(function (d) {
+    if (first) { state.innerHTML = loadingHTML(); state.classList.remove('hidden'); }
+    API.get('/api/guide?cat=' + encodeURIComponent(cat) + '&start=' + (Math.floor(nowSec() / 1800) * 1800) + '&hours=2' +
+            '&offset=' + chans.length + '&limit=60').then(function (d) {
       if (my !== req) return;
       loading = false; state.classList.add('hidden');
       total = d.total;
+      var start = chans.length;
+      d.channels.forEach(function (ch) { fillNow(ch); });
       chans = chans.concat(d.channels);
-      if (reset) renderCats();
       if (!chans.length) {
-        state.innerHTML = cat === 'fav'
-          ? tr('Pas encore de favoris. Choisissez « Toutes les chaînes » et appuyez sur la touche jaune.')
-          : tr('Aucune chaîne dans cette catégorie.');
-        state.classList.remove('hidden');
-        if (cat === 'fav') load('all', true);
+        list.innerHTML = '<div class="lv-empty">' + tr(cat === 'fav'
+          ? 'Pas encore de favoris. Ouvrez une catégorie et appuyez sur la touche jaune.' : 'Aucune chaîne dans cette catégorie.') + '</div>';
+        Focus.set($('.lv-back', s.el));
         return;
       }
-      if (reset) renderGrid(); else keepFocus(s.el, renderGrid);
-      // si l'utilisateur parcourt encore la colonne de gauche, la grille ne lui vole pas le focus
-      if (reset) focusCell(0, nowIndex(0), !!(Focus.current && (Focus.current.hasAttribute('data-cat') ||
-        Focus.current.getAttribute('data-act') === 'srcsel')));
+      list.insertAdjacentHTML('beforeend', d.channels.map(function (ch, i) { return chanRowHTML(ch, start + i); }).join(''));
+      if (first) {
+        var here = Now.channel && chans.findIndex(function (c) { return c.id === Now.channel.id; });
+        var n = list.querySelector('[data-idx="' + (here > 0 ? here : 0) + '"]');
+        if (n) Focus.set(n);
+      }
     }).catch(function (e) {
       loading = false;
-      if (reset) { state.innerHTML = errorHTML(e.message); state.classList.remove('hidden'); Focus.first(state); }
+      if (first) { state.innerHTML = errorHTML(e.message); state.classList.remove('hidden'); Focus.first(state); }
     });
   }
-  function reloadWindow() {
-    /* la fenêtre d'heures a bougé : on redemande les programmes pour les mêmes chaînes */
-    var my = ++req, count = chans.length;
-    API.get('/api/guide?cat=' + encodeURIComponent(cat) + '&src=' + src + '&start=' + winStart + '&hours=' + G.HOURS +
-            '&offset=0&limit=' + count).then(function (d) {
-      if (my !== req) return;
-      chans = d.channels; renderGrid(); focusCell(curRow, curProg);
-    }).catch(function () {});
-  }
-  function renderTime() {
-    var html = '', t = winStart, p = pps();
-    var nowX = (nowSec() - winStart) * p;
-    for (var i = 0; i <= G.HOURS * 2; i++) {
-      var x = (t - winStart) * p;
-      // on saute l'heure ronde qui tomberait sous le repère rouge de l'heure courante
-      if (x <= G.W - 40 && Math.abs(x - nowX) > 70) html += '<span style="left:' + Math.round(x) + 'px">' + hhmm(t) + '</span>';
-      t += 1800;
+  function fillNow(ch) {
+    var t = nowSec(), p = ch.programmes || [];
+    ch.now = null; ch.next = null;
+    for (var i = 0; i < p.length; i++) {
+      if (p[i].start <= t && p[i].stop > t) { ch.now = p[i]; ch.next = p[i + 1] || null; break; }
+      if (p[i].start > t) { ch.next = p[i]; break; }
     }
-    var nx = nowX;
-    if (nx >= 0 && nx <= G.W) {
-      html += '<span class="now" style="left:' + Math.round(nx) + 'px;transform:translateX(-50%)">' + clockNow() + '</span>';
-      nowLine.classList.remove('hidden');
-      nowLine.style.left = Math.round(380 + G.X + nx) + 'px';
-    } else nowLine.classList.add('hidden');
-    timeBox.innerHTML = html;
   }
-  function rowHTML(ch, ri) {
-    var p = pps(), winEnd = winStart + G.HOURS * 3600, blocks = '';
-    var progs = ch.programmes || [];
-    if (!progs.length) {
-      blocks = '<div class="g-prog none focusable" style="left:' + G.X + 'px;width:' + (G.W - 6) + 'px" ' +
-        'data-row="' + ri + '" data-pi="-1" data-key="g:' + ch.id + ':-1">' + tr('Aucune information') + '</div>';
-    } else {
-      progs.forEach(function (pr, pi) {
-        var a = Math.max(pr.start, winStart), b = Math.min(pr.stop, winEnd);
-        if (b <= a) return;
-        var left = G.X + (a - winStart) * p, w = Math.max(28, (b - a) * p - 6);
-        var past = pr.stop <= nowSec();
-        blocks += '<div class="g-prog focusable' + (past ? ' past' : '') + '" style="left:' + Math.round(left) +
-          'px;width:' + Math.round(w) + 'px" data-row="' + ri + '" data-pi="' + pi + '" data-key="g:' + ch.id + ':' + pi + '">' +
-          esc(pr.title || tr('Programme')) + (past && ch.archive ? '<span class="rp">' + tr('REPLAY') + '</span>' : '') + '</div>';
-      });
-    }
-    return '<div class="g-row" data-row="' + ri + '">' +
-      '<div class="g-ch"><span class="n">' + esc(ch.num || '') +
-      '<small><span class="st">' + (ch.fav ? '★' : '☆') + '</span>' + srcBadge(ch.src) + '</small></span>' +
-      logoHTML(ch) + '</div>' + blocks + '</div>';
+  function chanRowHTML(ch, i) {
+    var p = ch.now;
+    return '<div class="lv-row focusable' + (prevId === ch.id ? ' playing' : '') + '" data-idx="' + i + '" data-key="ch:' + ch.id + '">' +
+      '<span class="lv-num">' + esc(ch.num || '') + '</span>' + logoHTML(ch, 'lv-logo') +
+      '<span class="lv-txt"><span class="lv-nm">' + esc(ch.name) + '</span>' +
+      '<span class="lv-pg">' + esc(p ? p.title || tr('Programme') : tr('Pas de guide')) + '</span>' +
+      (p ? '<span class="lv-pb"><i style="width:' + progPct(p) + '%"></i></span>' : '') + '</span>' +
+      '<span class="lv-fav">' + (ch.fav ? ICON.starFill : '') + '</span></div>';
   }
-  /* une vignette : l'image du programme en cours (XMLTV), sinon la couleur de la chaîne et son logo */
-  function tileHTML(ch, ri) {
-    var pi = nowIndex(ri), pr = pi >= 0 ? ch.programmes[pi] : null, t = nowSec();
-    if (pr && (pr.stop <= t || pr.start > t)) pr = null;
-    var nx = pr ? (ch.programmes[pi + 1] || null) : null;
-    return '<div class="mz g-tile focusable' + (pr && pr.image ? ' has-img' : '') + '" data-row="' + ri + '" data-pi="' + pi + '" data-key="gt:' + ch.id + '">' +
-      '<div class="mz-art" style="background:' + tint(ch.id) + '">' +
-      (pr && pr.image ? '<img loading="lazy" src="' + esc(API.img(pr.image)) + '" alt="" onerror="this.parentNode.parentNode.classList.remove(\'has-img\');this.remove()">' : '') +
-      '<div class="mz-shade"></div>' + logoHTML(ch, 'mz-logo') +
-      '<span class="mz-num">' + esc(ch.num || '') + '</span>' + srcBadge(ch.src, 'tl') +
-      '<span class="st mz-fav">' + (ch.fav ? '★' : '') + '</span>' +
-      (pr ? '<div class="bar"><i style="width:' + progPct(pr) + '%;background:var(--accent)"></i></div>' : '') +
-      '</div><div class="mz-t">' + esc(pr ? (pr.title || tr('Programme')) : tr('Rien au guide')) + '</div>' +
-      '<div class="mz-c">' + esc(ch.name) + (nx ? ' · ' + tr('Ensuite') + ' ' + hhmm(nx.start) : '') + '</div></div>';
-  }
-  function renderGrid() {
-    if (view === 'tiles') {
-      rowsBox.innerHTML = '<div class="g-tiles">' + chans.map(tileHTML).join('') + '</div>';
-      rowEls = [];
-      return;
-    }
-    renderTime();
-    rowsBox.innerHTML = chans.map(rowHTML).join('');
-    rowEls = $$('.g-row', rowsBox);
-  }
-  function nowIndex(ri) {
-    var progs = (chans[ri] && chans[ri].programmes) || [];
-    var t = nowSec();
-    for (var i = 0; i < progs.length; i++) if (progs[i].stop > t) return i;
-    return progs.length ? progs.length - 1 : -1;
-  }
-  function cellNode(ri, pi) {
-    if (view === 'tiles') return rowsBox.querySelector('.g-tile[data-row="' + ri + '"]');
-    var row = rowEls[ri];
-    if (!row) return null;
-    return row.querySelector('[data-pi="' + pi + '"]') || row.querySelector('.g-prog');
-  }
-  function focusCell(ri, pi, silent) {
-    var n = cellNode(ri, pi);
-    if (!n) return;
-    curRow = ri; curProg = Number(n.getAttribute('data-pi'));
-    if (!silent) Focus.set(n);      // silencieux : on garde le focus dans la colonne des bouquets
-    else { showInfo(); }
-  }
-  function current() {
-    var ch = chans[curRow];
-    if (!ch) return {};
-    var pr = (ch.programmes || [])[curProg];
-    return { ch: ch, pr: pr };
-  }
+
+  /* ----- informations et boutons de la chaîne choisie ----- */
   function showInfo() {
-    var c = current();
-    if (!c.ch) return;
-    var pr = c.pr;
-    $('#gi-t', s.el).textContent = pr ? (pr.title || tr('Programme')) : c.ch.name;
-    var m = [];
-    if (pr) {
-      m.push(hhmm(pr.start) + ' – ' + hhmm(pr.stop));
-      if (pr.stop > nowSec() && pr.start <= nowSec()) m.push(tr('{d} restantes', { d: dur(pr.stop - nowSec()) }));
-      else m.push(dur(pr.stop - pr.start));
-      if (pr.categ) m.push(pr.categ);
-    } else m.push(tr('Pas de guide pour cette chaîne'));
-    $('#gi-m', s.el).innerHTML = m.map(esc).join(' <span class="sep">|</span> ');
-    $('#gi-d', s.el).textContent = pr && pr.desc ? pr.desc : '';
-    $('#gi-b', s.el).innerHTML = badgesHTML(c.ch, null);
-    if (prevId === c.ch.id) return;        // l'aperçu occupe déjà le cadre
-    var img = pr && pr.image;
-    art.innerHTML = (img ? '<img src="' + esc(API.img(img)) + '" alt="" onerror="this.remove()">' : '') +
-      '<span class="ini">' + esc(initials(c.ch.name)) + '</span>';
-    art.style.background = tint(c.ch.id);
+    var ch = sel, chEl = $('.lv-ch', s.el), nowEl = $('.lv-now', s.el), bar = $('.lv-bar', s.el);
+    if (!ch) {
+      chEl.textContent = ''; nowEl.textContent = mode === 'cats' ? tr('Choisissez une catégorie, puis une chaîne.') : '';
+      bar.classList.add('hidden'); $('.lv-desc', s.el).textContent = ''; $('.lv-next', s.el).textContent = '';
+      placeholder(); renderActs(); return;
+    }
+    chEl.innerHTML = logoHTML(ch, 'lv-ilogo') + '<span>' + esc((ch.num ? ch.num + ' · ' : '') + ch.name) + '</span>' + badgesHTML(ch, null);
+    var p = ch.now;
+    nowEl.innerHTML = p ? '<b>' + hhmm(p.start) + ' – ' + hhmm(p.stop) + '</b> ' + esc(p.title || tr('Programme')) +
+      ' <span class="lv-rest">' + esc(tr('{d} restantes', { d: dur(p.stop - nowSec()) })) + '</span>' : esc(tr('Aucune info de programme fournie.'));
+    bar.classList.toggle('hidden', !p);
+    if (p) $('i', bar).style.width = progPct(p) + '%';
+    $('.lv-desc', s.el).textContent = p && p.desc ? p.desc : '';
+    $('.lv-next', s.el).innerHTML = ch.next ? '<b>' + tr('Ensuite') + ' ' + hhmm(ch.next.start) + '</b> ' + esc(ch.next.title || '') : '';
+    placeholder();
+    renderActs();
   }
+  function renderActs() {
+    var ch = sel;
+    if (!ch) { acts.innerHTML = '<button class="btn focusable" data-act="guide" data-key="a:guide">' + ICON.guide + tr('Guide TV') + '</button>'; return; }
+    var key = Focus.current && acts.contains(Focus.current) ? Focus.current.getAttribute('data-key') : null;
+    acts.innerHTML =
+      '<button class="btn light focusable" data-act="full" data-key="a:full">' + ICON.play + tr('Plein écran') + '</button>' +
+      '<button class="btn focusable" data-act="guide" data-key="a:guide">' + ICON.guide + tr('Guide TV') + '</button>' +
+      '<button class="btn focusable' + (ch.fav ? ' on' : '') + '" data-act="fav" data-key="a:fav">' + (ch.fav ? ICON.starFill : ICON.star) +
+      tr(ch.fav ? 'Favori' : 'Ajouter aux favoris') + '</button>' +
+      (ch.archive ? '<button class="btn focusable" data-act="replay" data-key="a:replay">' + ICON.restart + tr('Replay') + '</button>' : '') +
+      '<button class="btn square focusable" data-act="info" data-key="a:info" aria-label="' + tr('La chaîne') + '">' + ICON.info + '</button>';
+    if (key) { var n = acts.querySelector('[data-key="' + key + '"]'); if (n) Focus.set(n, true); }
+  }
+  function toggleFav(ch) {
+    App.toggleFavChannel(ch, function () {
+      var row = list.querySelector('[data-key="ch:' + ch.id + '"] .lv-fav');
+      if (row) row.innerHTML = ch.fav ? ICON.starFill : '';
+      if (sel === ch) renderActs();
+      if (cat === 'fav' && !ch.fav) openCat('fav');
+    });
+  }
+  function playFull(ch) {
+    var i = chans.indexOf(ch);
+    if (i < 0) return;
+    if (prevId === ch.id) handing = true;
+    App.playLive(chans, i, { cat: cat, src: 0, total: total });
+  }
+  function openGuide() {
+    stopPreview();
+    Router.push(GuideScreen({ cat: mode === 'chans' ? cat : (cat || 'all'), name: catName, chan: sel ? sel.id : null }));
+  }
+
   s.el.addEventListener('focused', function (e) {
     var n = e.target;
-    if (n.classList.contains('g-prog') || n.classList.contains('g-tile')) {
-      curRow = Number(n.getAttribute('data-row'));
-      curProg = Number(n.getAttribute('data-pi'));
-      if (prevId !== null && chans[curRow] && chans[curRow].id !== prevId) stopPreview();
-      showInfo();
-      schedulePreview();
-      if (curRow > chans.length - 8 && chans.length < total) load(cat, false);
-    } else if (n.hasAttribute('data-cat')) autoCat(n.getAttribute('data-cat'));
+    if (n.classList.contains('lv-row')) {
+      var ch = chans[Number(n.getAttribute('data-idx'))];
+      if (ch && ch !== sel) {
+        sel = ch;
+        if (prevId !== null && prevId !== ch.id) stopPreview();
+        showInfo();
+        schedulePreview(ch);
+      }
+      if (Number(n.getAttribute('data-idx')) > chans.length - 10 && chans.length < total) loadChans(false);
+    }
   });
-  var autoCat = debounce(function (c) {
-    var cc = cats.filter(function (x) { return x.id === c; })[0];
-    if (cc && cc.locked && !API.unlock) return;      // un bouquet verrouillé s'ouvre avec OK, et le code
-    if (Focus.current && Focus.current.getAttribute('data-cat') === c && c !== cat) {
-      cats.forEach(function (x) { x.count = x.id === c ? x.count : x.count; });
-      load(c, true);
-      renderCats();
-    }
-  }, 450);
-
-  function shiftWindow(dir) {
-    winStart += dir * 1800;
-    if (winStart < roundWin(nowSec()) - 6 * 3600) winStart = roundWin(nowSec()) - 6 * 3600;
-    reloadWindow();
-  }
-  function moveProg(dir) {
-    var ch = chans[curRow];
-    if (!ch) return true;
-    var progs = ch.programmes || [], next = curProg + dir;
-    if (next < 0) return false;   // au bord gauche : on part vers les catégories
-    if (next >= progs.length) { shiftWindow(1); return true; }
-    var n = cellNode(curRow, next);
-    if (!n) { shiftWindow(dir); return true; }
-    focusCell(curRow, next);
-    return true;
-  }
-  function moveRow(dir) {
-    var ri = curRow + dir;
-    if (ri < 0) return false;
-    if (ri >= chans.length) {
-      if (chans.length < total) load(cat, false);
-      return true;
-    }
-    /* on garde la même position dans le temps */
-    var c = current(), t = c.pr ? c.pr.start : nowSec();
-    var progs = chans[ri].programmes || [], pi = 0;
-    for (var i = 0; i < progs.length; i++) if (progs[i].stop > t) { pi = i; break; }
-    focusCell(ri, pi);
-    return true;
-  }
-
   s.onEnter = function (n) {
     var act = n.getAttribute('data-act');
-    if (act === 'retry') return load(cat, true);
-    if (act === 'srcsel') return nextSrc();
-    if (act === 'viewsel') return nextView();
-    if (n.hasAttribute('data-cat')) { load(n.getAttribute('data-cat'), true); renderCats(); return; }
-    if (!n.classList.contains('g-prog') && !n.classList.contains('g-tile')) return;
-    var c = current();
-    if (!c.ch) return;
-    var t = nowSec();
-    if (c.pr && c.pr.stop <= t) {
-      if (!c.ch.archive) { Toast.show(tr('Programme terminé, et pas de replay sur cette chaîne')); return; }
-      return App.playReplay(c.ch, c.pr);
+    if (act === 'retry') { state.classList.add('hidden'); return mode === 'cats' ? loadCats() : openCat(cat); }
+    if (n.hasAttribute('data-cat')) return openCat(n.getAttribute('data-cat'));
+    if (act === 'back') { stopPreview(); sel = null; showInfo(); return renderCats(true); }
+    if (n.classList.contains('lv-row')) {
+      var ch = chans[Number(n.getAttribute('data-idx'))];
+      if (!ch) return;
+      if (prevId === ch.id || !Store.get('preview', true)) return playFull(ch);
+      sel = ch; return startPreview(ch);
     }
-    if (c.pr && c.pr.start > t) { progDetailGuide(c.ch, c.pr); return; }
-    // si l'aperçu joue déjà cette chaîne, on la passe au lecteur sans la relancer
-    if (prevId === c.ch.id) handing = true;
-    App.playLive(chans, curRow, { cat: cat, src: src, total: total });
+    if (act === 'guide') return openGuide();
+    if (!sel) return;
+    if (act === 'full') return playFull(sel);
+    if (act === 'fav') return toggleFav(sel);
+    if (act === 'replay') return Router.push(ReplayScreen(sel));
+    if (act === 'info') return App.open('channel', sel.id);
   };
   s.onKey = function (k) {
-    var n = Focus.current, inTiles = n && n.classList.contains('g-tile');
-    var inGrid = n && (n.classList.contains('g-prog') || inTiles);
-    if (inGrid) {
-      if (inTiles && (k === KEY.LEFT || k === KEY.RIGHT || k === KEY.UP || k === KEY.DOWN)) {
-        // les vignettes se parcourent librement ; à gauche de la première colonne, la colonne des listes
-        if (k === KEY.LEFT && !Focus.move('left')) { var cg0 = $('[data-group="cats"]', s.el), m0 = cg0 && Focus.enterGroup(cg0); if (m0) Focus.set(m0); }
-        else if (k !== KEY.LEFT) Focus.move(k === KEY.RIGHT ? 'right' : k === KEY.UP ? 'up' : 'down');
-        return true;
-      }
-      if (k === KEY.RIGHT) return moveProg(1);
-      if (k === KEY.LEFT) {
-        if (moveProg(-1)) return true;
-        // au bord gauche de la grille : on va dans la colonne des bouquets, jamais sur une autre ligne
-        var cg = $('[data-group="cats"]', s.el), m = cg && Focus.enterGroup(cg);
-        if (m) Focus.set(m);
-        return true;
-      }
-      if (k === KEY.DOWN || k === KEY.CH_DOWN) return moveRow(1);
-      if (k === KEY.UP || k === KEY.CH_UP) return moveRow(-1);
-      var ch = chans[curRow];
-      if (k === KEY.YELLOW && ch) {
-        App.toggleFavChannel(ch, function () {
-          var row = rowEls[curRow], tile = view === 'tiles' && cellNode(curRow);
-          if (row) row.querySelector('.st').textContent = ch.fav ? '★' : '☆';
-          if (tile) tile.querySelector('.st').textContent = ch.fav ? '★' : '';
-        });
-        return true;
-      }
-      if (k === KEY.GREEN && ch) {
-        if (ch.archive) Router.push(ReplayScreen(ch)); else Toast.show(tr('Pas de replay sur {n}', { n: ch.name }));
-        return true;
-      }
-      if (k === KEY.BLUE && ch) { editChannel(ch, function () { load(cat, true); }); return true; }
-      if (k === KEY.INFO && ch) { App.open('channel', ch.id); return true; }
-      if (k >= 48 && k <= 57) {
-        numBuf += String(k - 48); Toast.show(tr('Chaîne {n}', { n: numBuf }), 1500);
-        clearTimeout(numTimer);
-        numTimer = setTimeout(function () {
-          var i = chans.findIndex(function (c) { return String(c.num) === numBuf; });
-          numBuf = '';
-          if (i < 0) Toast.show(tr('Chaîne introuvable dans cette liste')); else focusCell(i, nowIndex(i));
-        }, 1300);
-        return true;
-      }
+    var n = Focus.current;
+    var onRow = n && n.classList.contains('lv-row'), ch = onRow ? chans[Number(n.getAttribute('data-idx'))] : null;
+    // dans une catégorie : Gauche et Retour reviennent à la liste des catégories
+    if (mode === 'chans' && (k === KEY.BACK || (k === KEY.LEFT && n && list.contains(n)))) {
+      stopPreview(); sel = null; showInfo(); renderCats(true); return true;
+    }
+    if (onRow && ch) {
+      if (k === KEY.YELLOW) { toggleFav(ch); return true; }
+      if (k === KEY.GREEN) { if (ch.archive) Router.push(ReplayScreen(ch)); else Toast.show(tr('Pas de replay sur {n}', { n: ch.name })); return true; }
+      if (k === KEY.BLUE) { editChannel(ch, function () { openCat(cat); }); return true; }
+      if (k === KEY.INFO) { App.open('channel', ch.id); return true; }
+    }
+    if (k === KEY.GUIDE) { openGuide(); return true; }
+    if (mode === 'chans' && k >= 48 && k <= 57) {
+      numBuf += String(k - 48); Toast.show(tr('Chaîne {n}', { n: numBuf }), 1500);
+      clearTimeout(numTimer);
+      numTimer = setTimeout(function () {
+        var i = chans.findIndex(function (c) { return String(c.num) === numBuf; });
+        numBuf = '';
+        var r = i >= 0 && list.querySelector('[data-idx="' + i + '"]');
+        if (r) Focus.set(r); else Toast.show(tr('Chaîne introuvable dans cette liste'));
+      }, 1300);
+      return true;
     }
     if (k === KEY.BLUE && n && n.hasAttribute('data-cat')) {
       var c0 = cats.filter(function (x) { return x.id === n.getAttribute('data-cat'); })[0];
@@ -793,7 +644,266 @@ function GuideScreen() {
     }
     return false;
   };
-  /* fiche d'un programme de la grille (même contenu que dans le panneau du lecteur) */
+  s.show = function (returning) {
+    alive = true;
+    if (!returning) { loadCats(); renderCats(false); showInfo(); }
+    else showInfo();
+    tick = setInterval(function () {
+      chans.forEach(fillNow);
+      $$('.lv-row', list).forEach(function (r) {
+        var c = chans[Number(r.getAttribute('data-idx'))], pb = c && c.now && $('.lv-pb i', r);
+        if (pb) pb.style.width = progPct(c.now) + '%';
+      });
+      if (sel) { var b = $('.lv-bar i', s.el); if (b && sel.now) b.style.width = progPct(sel.now) + '%'; }
+    }, 30000);
+  };
+  s.hide = function () { clearInterval(tick); stopPreview(); };
+  s.destroy = function () { alive = false; clearInterval(tick); stopPreview(); };
+  return s;
+}
+
+/* =====================================================================
+   GUIDE TV EN GRILLE, plein écran (ouvert depuis la télévision en direct)
+   ===================================================================== */
+var G = { X: 230, W: 1560, HOURS: 2 };   /* zone des programmes, dans .gg-rows */
+
+function GuideScreen(o) {
+  o = o || {};
+  var s = baseScreen('guide',
+    '<div class="gg-head"><div class="gg-kick">' + tr('Télévision en direct') + '</div><h1>' + tr('Guide TV') +
+    (o.name ? ' <small>' + esc(o.name) + '</small>' : '') + '</h1></div>' +
+    '<div class="gg-tools" data-group="tools" data-list="h" data-nav-down="grid" data-nav-up="stop">' +
+    '<button class="btn focusable" data-act="now" data-key="t:now">' + tr('Maintenant') + '</button>' +
+    '<button class="btn focusable" data-act="dayb" data-key="t:dayb">' + tr('−1 jour') + '</button>' +
+    '<button class="btn focusable" data-act="back2" data-key="t:back2">' + ICON.back + tr('Plus tôt') + '</button>' +
+    '<span class="gg-when"></span>' +
+    '<button class="btn focusable" data-act="fwd2" data-key="t:fwd2">' + tr('Plus tard') + ICON.arrowRight + '</button>' +
+    '<button class="btn focusable" data-act="dayf" data-key="t:dayf">' + tr('+1 jour') + '</button>' +
+    '<button class="btn focusable" data-act="close" data-key="t:close">' + tr('Fermer le guide') + ' ✕</button></div>' +
+    '<div class="gg-time"></div><div class="gg-nowline hidden"></div>' +
+    '<div class="gg-rows scroll-y" data-group="grid" data-pad="90" data-nav-up="tools" data-nav-down="pacts"></div>' +
+    '<div class="gg-detail"><div class="gg-dt"><div class="gg-dc"></div><h2></h2><div class="gg-dm"></div><p class="gg-dd"></p></div>' +
+    '<div class="gg-acts" data-group="pacts" data-list="v" data-nav-up="grid" data-nav-left="grid"></div></div>' +
+    '<div class="state hidden"></div>' +
+    '<div class="hints"><span class="hint"><span class="key">OK</span>' + tr('Regarder') + '</span>' +
+    '<span class="hint"><span class="key yellow">' + tr('Jaune') + '</span>' + tr('Favori') + '</span>' +
+    '<span class="hint"><span class="key green">' + tr('Vert') + '</span>' + tr('Replay') + '</span>' +
+    '<span class="hint"><span class="key">Info</span>' + tr('La chaîne') + '</span></div>');
+  var rowsBox = $('.gg-rows', s.el), timeBox = $('.gg-time', s.el), nowLine = $('.gg-nowline', s.el), state = $('.state', s.el);
+  var cat = o.cat || 'all', chans = [], total = 0, loading = false, req = 0;
+  var winStart = roundWin(nowSec()), rowEls = [], curRow = 0, curProg = 0, tick = null, wantChan = o.chan || null;
+
+  function roundWin(t) { return Math.floor(t / 1800) * 1800; }
+  function pps() { return G.W / (G.HOURS * 3600); }
+  function whenLabel() {
+    $('.gg-when', s.el).textContent = dayName(winStart) + ' · ' + hhmm(winStart) + '–' + hhmm(winStart + G.HOURS * 3600);
+  }
+  function load(reset) {
+    if (reset) { chans = []; curRow = 0; curProg = 0; }
+    if (loading) return;
+    loading = true;
+    var my = ++req;
+    if (reset) { rowsBox.innerHTML = ''; state.innerHTML = loadingHTML(); state.classList.remove('hidden'); }
+    API.get('/api/guide?cat=' + encodeURIComponent(cat) + '&start=' + winStart + '&hours=' + G.HOURS +
+            '&offset=' + chans.length + '&limit=50').then(function (d) {
+      if (my !== req) return;
+      loading = false; state.classList.add('hidden');
+      total = d.total;
+      chans = chans.concat(d.channels);
+      if (!chans.length) { state.innerHTML = tr('Aucune chaîne dans cette catégorie.'); state.classList.remove('hidden'); return; }
+      if (reset) {
+        renderGrid();
+        var i = wantChan ? chans.findIndex(function (c) { return c.id === wantChan; }) : 0;
+        wantChan = null;
+        focusCell(Math.max(0, i), nowIndex(Math.max(0, i)));
+      } else keepFocus(s.el, renderGrid);
+    }).catch(function (e) {
+      loading = false;
+      if (reset) { state.innerHTML = errorHTML(e.message); state.classList.remove('hidden'); Focus.first(state); }
+    });
+  }
+  function reloadWindow() {
+    /* la fenêtre d'heures a bougé : on redemande les programmes pour les mêmes chaînes */
+    var my = ++req, count = Math.max(chans.length, 1);
+    whenLabel();
+    API.get('/api/guide?cat=' + encodeURIComponent(cat) + '&start=' + winStart + '&hours=' + G.HOURS +
+            '&offset=0&limit=' + count).then(function (d) {
+      if (my !== req) return;
+      chans = d.channels; renderGrid();
+      var keepTools = Focus.current && $('.gg-tools', s.el).contains(Focus.current);
+      focusCell(curRow, nowIndex(curRow), keepTools);
+    }).catch(function () {});
+  }
+  function renderTime() {
+    var html = '', t = winStart, p = pps();
+    var nowX = (nowSec() - winStart) * p;
+    for (var i = 0; i <= G.HOURS * 2; i++) {
+      var x = (t - winStart) * p;
+      if (x <= G.W - 40 && Math.abs(x - nowX) > 70) html += '<span style="left:' + Math.round(G.X + x) + 'px">' + hhmm(t) + '</span>';
+      t += 1800;
+    }
+    if (nowX >= 0 && nowX <= G.W) {
+      html += '<span class="now" style="left:' + Math.round(G.X + nowX) + 'px;transform:translateX(-50%)">' + clockNow() + '</span>';
+      nowLine.classList.remove('hidden');
+      nowLine.style.left = Math.round(64 + G.X + nowX) + 'px';
+    } else nowLine.classList.add('hidden');
+    timeBox.innerHTML = html;
+    whenLabel();
+  }
+  function rowHTML(ch, ri) {
+    var p = pps(), winEnd = winStart + G.HOURS * 3600, blocks = '', progs = ch.programmes || [], t = nowSec();
+    var any = false;
+    progs.forEach(function (pr, pi) {
+      var a = Math.max(pr.start, winStart), b = Math.min(pr.stop, winEnd);
+      if (b <= a) return;
+      any = true;
+      var left = G.X + (a - winStart) * p, w = Math.max(28, (b - a) * p - 6);
+      var past = pr.stop <= t, on = pr.start <= t && pr.stop > t;
+      blocks += '<div class="g-prog focusable' + (past ? ' past' : '') + (on ? ' onair' : '') + '" style="left:' + Math.round(left) +
+        'px;width:' + Math.round(w) + 'px" data-row="' + ri + '" data-pi="' + pi + '" data-key="g:' + ch.id + ':' + pi + '">' +
+        '<span class="gp-h">' + hhmm(pr.start) + '</span><span class="gp-t">' + esc(pr.title || tr('Programme')) + '</span>' +
+        (past && ch.archive ? '<span class="rp">' + tr('REPLAY') + '</span>' : '') + '</div>';
+    });
+    if (!any) {
+      blocks = '<div class="g-prog none focusable" style="left:' + G.X + 'px;width:' + (G.W - 6) + 'px" ' +
+        'data-row="' + ri + '" data-pi="-1" data-key="g:' + ch.id + ':-1">' + tr('Aucun programme pour ce créneau') + '</div>';
+    }
+    return '<div class="g-row" data-row="' + ri + '">' +
+      '<div class="gg-ch">' + logoHTML(ch) + '<span class="n"><span class="nm">' + esc(ch.name) + '</span>' +
+      '<small>' + esc(ch.num || '') + (ch.fav ? ' <span class="st">★</span>' : '') + '</small></span></div>' + blocks + '</div>';
+  }
+  function renderGrid() {
+    renderTime();
+    rowsBox.innerHTML = chans.map(rowHTML).join('');
+    rowEls = $$('.g-row', rowsBox);
+  }
+  function nowIndex(ri) {
+    var progs = (chans[ri] && chans[ri].programmes) || [];
+    var t = Math.max(nowSec(), winStart);
+    for (var i = 0; i < progs.length; i++) if (progs[i].stop > t) return i;
+    return progs.length ? progs.length - 1 : -1;
+  }
+  function cellNode(ri, pi) {
+    var row = rowEls[ri];
+    if (!row) return null;
+    return row.querySelector('[data-pi="' + pi + '"]') || row.querySelector('.g-prog');
+  }
+  function focusCell(ri, pi, silent) {
+    var n = cellNode(ri, pi);
+    if (!n) return;
+    curRow = ri; curProg = Number(n.getAttribute('data-pi'));
+    if (!silent) Focus.set(n); else showInfo();
+  }
+  function current() {
+    var ch = chans[curRow];
+    if (!ch) return {};
+    return { ch: ch, pr: (ch.programmes || [])[curProg] };
+  }
+  function showInfo() {
+    var c = current();
+    if (!c.ch) return;
+    var pr = c.pr, t = nowSec();
+    $('.gg-dc', s.el).textContent = (c.ch.num ? c.ch.num + ' · ' : '') + c.ch.name;
+    $('.gg-detail h2', s.el).textContent = pr ? (pr.title || tr('Programme')) : tr('TV en direct');
+    var m = [];
+    if (pr) {
+      m.push(dayName(pr.start) + ' · ' + hhmm(pr.start) + ' – ' + hhmm(pr.stop));
+      m.push(pr.start <= t && pr.stop > t ? tr('{d} restantes', { d: dur(pr.stop - t) }) : dur(pr.stop - pr.start));
+      if (pr.categ) m.push(pr.categ);
+    }
+    $('.gg-dm', s.el).innerHTML = m.map(esc).join(' <span class="sep">|</span> ');
+    $('.gg-dd', s.el).textContent = pr && pr.desc ? pr.desc : tr('Seuls les programmes fournis par le guide sont affichés. « Regarder en direct » ouvre l’émission en cours.');
+    var past = pr && pr.stop <= t, future = pr && pr.start > t;
+    $('.gg-acts', s.el).innerHTML =
+      '<button class="btn light focusable" data-act="watch" data-key="p:watch">' + ICON.play +
+      tr(past && c.ch.archive ? 'Regarder en replay' : 'Regarder en direct') + '</button>' +
+      (future || (past && !c.ch.archive) ? '' : '') +
+      '<button class="btn focusable" data-act="refresh" data-key="p:refresh">' + ICON.restart + tr('Actualiser le guide') + '</button>';
+  }
+  s.el.addEventListener('focused', function (e) {
+    var n = e.target;
+    if (n.classList.contains('g-prog')) {
+      curRow = Number(n.getAttribute('data-row'));
+      curProg = Number(n.getAttribute('data-pi'));
+      showInfo();
+      if (curRow > chans.length - 8 && chans.length < total) load(false);
+    }
+  });
+  function shift(sec) {
+    winStart += sec;
+    var min = roundWin(nowSec()) - 7 * 86400, max = roundWin(nowSec()) + 7 * 86400;
+    winStart = Math.max(min, Math.min(max, winStart));
+    reloadWindow();
+  }
+  function moveProg(dir) {
+    var ch = chans[curRow];
+    if (!ch) return true;
+    var next = curProg + dir, progs = ch.programmes || [];
+    var n = next >= 0 && next < progs.length ? cellNode(curRow, next) : null;
+    if (n && Number(n.getAttribute('data-pi')) === next) { focusCell(curRow, next); return true; }
+    shift(dir * 1800);
+    return true;
+  }
+  function moveRow(dir) {
+    var ri = curRow + dir;
+    if (ri < 0) { var t0 = $('.gg-tools [data-act="now"]', s.el); if (t0) Focus.set(t0); return true; }
+    if (ri >= chans.length) {
+      if (chans.length < total) load(false);
+      else { var a = $('.gg-acts .btn', s.el); if (a) Focus.set(a); }
+      return true;
+    }
+    var c = current(), t = c.pr ? Math.max(c.pr.start, winStart) : Math.max(nowSec(), winStart);
+    var progs = chans[ri].programmes || [], pi = -1;
+    for (var i = 0; i < progs.length; i++) if (progs[i].stop > t) { pi = i; break; }
+    focusCell(ri, pi);
+    return true;
+  }
+  function watch() {
+    var c = current();
+    if (!c.ch) return;
+    var t = nowSec();
+    if (c.pr && c.pr.stop <= t && c.ch.archive) return App.playReplay(c.ch, c.pr);
+    if (c.pr && c.pr.start > t) { progDetailGuide(c.ch, c.pr); return; }
+    App.playLive(chans, curRow, { cat: cat, src: 0, total: total });
+  }
+  s.onEnter = function (n) {
+    var act = n.getAttribute('data-act');
+    if (act === 'retry') return load(true);
+    if (act === 'close') return Router.back();
+    if (act === 'now') { winStart = roundWin(nowSec()); return reloadWindow(); }
+    if (act === 'dayb') return shift(-86400);
+    if (act === 'dayf') return shift(86400);
+    if (act === 'back2') return shift(-G.HOURS * 1800);
+    if (act === 'fwd2') return shift(G.HOURS * 1800);
+    if (act === 'refresh') { Toast.show(tr('Guide actualisé')); return reloadWindow(); }
+    if (act === 'watch' || n.classList.contains('g-prog')) {
+      var c = current(), t = nowSec();
+      if (n.classList.contains('g-prog') && c.pr && c.pr.stop <= t && !c.ch.archive) {
+        Toast.show(tr('Programme terminé, et pas de replay sur cette chaîne')); return;
+      }
+      return watch();
+    }
+  };
+  s.onKey = function (k) {
+    var n = Focus.current, inGrid = n && n.classList.contains('g-prog');
+    if (inGrid) {
+      if (k === KEY.RIGHT) return moveProg(1);
+      if (k === KEY.LEFT) return moveProg(-1);
+      if (k === KEY.DOWN || k === KEY.CH_DOWN) return moveRow(1);
+      if (k === KEY.UP || k === KEY.CH_UP) return moveRow(-1);
+      var ch = chans[curRow];
+      if (k === KEY.YELLOW && ch) { App.toggleFavChannel(ch, function () { keepFocus(s.el, renderGrid); }); return true; }
+      if (k === KEY.GREEN && ch) {
+        if (ch.archive) Router.push(ReplayScreen(ch)); else Toast.show(tr('Pas de replay sur {n}', { n: ch.name }));
+        return true;
+      }
+      if (k === KEY.INFO && ch) { App.open('channel', ch.id); return true; }
+    }
+    if (k === KEY.GUIDE) { Router.back(); return true; }
+    if (n && $('.gg-acts', s.el).contains(n) && k === KEY.UP && !n.previousElementSibling) { focusCell(curRow, curProg); return true; }
+    return false;
+  };
+  /* fiche d'un programme à venir */
   function progDetailGuide(ch, p) {
     var ov = { el: el('<div class="panel pd">' +
       (p.image ? '<div class="pd-art"><img src="' + esc(API.img(p.image)) + '" alt="" onerror="this.parentNode.remove()"></div>' : '') +
@@ -807,15 +917,12 @@ function GuideScreen() {
     ov.onEnter = function () { Router.closeOverlay(); };
     Router.overlay(ov);
   }
-
   s.show = function (returning) {
-    alive = true;
-    if (!returning) { loadCats(); load(cat, true); }
-    else { renderTime(); showInfo(); }
-    tick = setInterval(function () { renderTime(); }, 30000);
+    if (!returning) { whenLabel(); load(true); } else { renderTime(); showInfo(); }
+    tick = setInterval(renderTime, 30000);
   };
-  s.hide = function () { clearInterval(tick); stopPreview(); };
-  s.destroy = function () { alive = false; clearInterval(tick); stopPreview(); };
+  s.hide = function () { clearInterval(tick); };
+  s.destroy = function () { clearInterval(tick); };
   return s;
 }
 
@@ -1268,6 +1375,7 @@ function PlayerScreen(o) {
       (o.series ? '&series=' + o.series.id : ''); }
     if (live && Player.url && Player.state !== 'idle' && s.prevPlayingId === cur.id) {
       s.prevPlayingId = null;
+      API.get(q).catch(function () {});        // la chaîne passe dans « Chaînes récentes » ; le flux continue tel quel
       Player.setRect({ x: 0, y: 0, w: 1920, h: 1080 }); Player.setDisplay(displayPref());
       Player.cb = callbacks(); setStatus(''); setToggleIcon(); showUI(); grabInfo();
       return;
