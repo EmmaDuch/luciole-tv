@@ -2524,15 +2524,29 @@ function extrasButtonHTML(m) {
 }
 var EXTRA_KIND = { trailer: 'Bande-annonce', sample: 'Extrait', featurette: 'Making-of', behindthescenes: 'Coulisses',
                    deleted: 'Scène coupée', interview: 'Interview', scene: 'Scène', short: 'Court métrage', extra: 'Bonus' };
+/* remix : un petit menu qui s'ouvre sous le bouton de la fiche (ou au-dessus s'il manque de place) */
+function placePopMenu(menu, act) {
+  var anchor = (Router.screen() && $('[data-act="' + act + '"]', Router.screen().el)) || Focus.current;
+  if (!anchor || !anchor.getBoundingClientRect) return;
+  var r = anchor.getBoundingClientRect(), x = r.left / SCALE, y = r.bottom / SCALE + 12;
+  menu.style.left = Math.round(Math.min(x, 1920 - 760)) + 'px';
+  menu.style.top = Math.round(y) + 'px';
+  menu.style.maxHeight = Math.round(1080 - y - 40) + 'px';
+  if (1080 - y < 360) {
+    menu.style.top = 'auto'; menu.style.bottom = Math.round(1080 - r.top / SCALE + 12) + 'px';
+    menu.style.maxHeight = Math.round(r.top / SCALE - 52) + 'px';
+  }
+}
 function extrasPanel(m) {
-  var ov = { el: el('<div class="panel"><h2>' + esc(m.name) + '</h2><div class="lbl">' + tr('Bonus') + '</div>' +
-    '<div class="scroll-y" data-pad="60">' +
+  var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr('Bonus') + '</div>' +
+    '<div class="scroll-y" data-pad="40">' +
     m.extras.map(function (e, i) {
       var sub = [tr(EXTRA_KIND[e.kind] || 'Bonus'), e.duration ? dur(e.duration) : '',
                  e.playable ? '' : tr('Format non lu par le téléviseur')].filter(Boolean).join(' · ');
       return '<div class="opt focusable' + (e.playable ? '' : ' dim') + '" data-i="' + i + '"' + (i ? '' : ' data-default') + '>' +
         '<span>' + esc(tr(e.title)) + '<small class="t2">' + esc(sub) + '</small></span>' + ICON.play + '</div>';
-    }).join('') + '</div></div>') };
+    }).join('') + '</div></div></div>') };
+  placePopMenu($('.popmenu', ov.el), 'extras');
   ov.onEnter = function (n) {
     var i = n.getAttribute('data-i');
     if (i === null) return;
@@ -2569,7 +2583,6 @@ function versionPanel(m, onDone) {
     }).catch(function (e) { Toast.show(e.message); });
   };
   // remix : un petit menu sous le bouton de la version, plus de panneau à droite
-  var anchor = (Router.screen() && $('[data-act="version"]', Router.screen().el)) || Focus.current;
   var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr('Version qui démarre') + '</div>' +
     '<div class="scroll-y" data-pad="40">' +
     '<div class="opt focusable' + (auto ? ' sel' : '') + '" data-file="0"' + (auto ? ' data-default' : '') + '><span>' + tr('Automatique') +
@@ -2583,15 +2596,7 @@ function versionPanel(m, onDone) {
         '<span>' + esc(v.label) + (sub ? '<small class="t2">' + esc(sub) + '</small>' : '') + '</span>' + (on ? ICON.check : '') + '</div>';
     }).join('') + '</div></div></div>') };
   ov.onEnter = function (n) { var f = n.getAttribute('data-file'); if (f !== null) go(Number(f)); };
-  var menu = $('.popmenu', ov.el);
-  if (anchor && anchor.getBoundingClientRect) {
-    var r = anchor.getBoundingClientRect(), x = r.left / SCALE, y = r.bottom / SCALE + 12;
-    menu.style.left = Math.round(Math.min(x, 1920 - 760)) + 'px';
-    // pas assez de place en dessous : le menu s'ouvre au-dessus du bouton
-    menu.style.top = Math.round(y) + 'px';
-    menu.style.maxHeight = Math.round(1080 - y - 40) + 'px';
-    if (1080 - y < 360) { menu.style.top = 'auto'; menu.style.bottom = Math.round(1080 - r.top / SCALE + 12) + 'px'; menu.style.maxHeight = Math.round(r.top / SCALE - 52) + 'px'; }
-  }
+  placePopMenu($('.popmenu', ov.el), 'version');
   Router.overlay(ov);
 }
 
