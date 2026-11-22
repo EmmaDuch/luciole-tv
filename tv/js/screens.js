@@ -2620,15 +2620,17 @@ function libraryAction(kind, it, onDone) {
 function libraryPanel(kind, it, onDone) {
   API.get('/api/library?kind=' + kind + '&cat=-1').then(function (d) {
     var cur = it.library && it.library.cat;
-    var ov = { el: el('<div class="panel"><h2>' + esc(it.name) + '</h2><div class="lbl">' + tr('Catégorie dans la Bibliothèque') + '</div>' +
-      '<div class="scroll-y" data-pad="60">' +
+    var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr('Catégorie dans la Bibliothèque') + '</div>' +
+      '<div class="scroll-y" data-pad="40">' +
       d.cats.map(function (c) {
         return '<div class="opt focusable' + (c.id === cur ? ' sel' : '') + '" data-cat="' + c.id + '"' + (c.id === cur ? ' data-default' : '') +
           '><span>' + esc(c.name) + '</span>' + (c.id === cur ? ICON.check : '<span class="t" style="width:auto">' + c.count + '</span>') + '</div>';
       }).join('') +
       '<div class="opt focusable" data-act="new"><span>' + tr('Nouvelle catégorie…') + '</span></div>' +
       '<div class="opt focusable" data-act="remove" style="color:#FF9DA1"><span>' + tr('Retirer de la Bibliothèque') + '</span></div>' +
-      '</div></div>') };
+      '</div></div></div>') };
+    // sur la fiche : sous le bouton « Bibliothèque » ; dans la Bibliothèque : sous l'affiche choisie
+    placePopMenu($('.popmenu', ov.el), 'library');
     ov.onEnter = function (n) {
       var act = n.getAttribute('data-act'), cat = n.getAttribute('data-cat');
       if (cat) {

@@ -2,7 +2,8 @@
 
 ## Remix (branche remix) — retouches
 
-- TV, fiche d'un film : le choix de la version et la liste des **bonus** s'ouvrent en **petit menu sous leur bouton**, plus en panneau à droite.
+- TV : le choix de la version, la liste des **bonus** et la **catégorie de la Bibliothèque** s'ouvrent en **petit menu sous leur bouton**
+  (ou sous l'affiche, dans la Bibliothèque), plus en panneau à droite.
 - TV, lecteur du direct : le carré du logo est **semi-transparent**, l'image passe à travers.
 
 ## Remix (branche remix) — étapes 4 et 5
