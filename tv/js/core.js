@@ -1,7 +1,7 @@
 /* Luciole — socle : stockage, API, touches, focus, navigation entre écrans */
 'use strict';
 
-var VERSION = '1.0.1';
+var VERSION = '1.1.0-remix1';
 var IS_TV = typeof window.tizen !== 'undefined';
 var SCALE = 1;
 
@@ -93,6 +93,10 @@ var ICON = {
   home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></svg>',
   info: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
   library: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M16.5 4.6l3.8-1 3 15.4-3.8 1z" transform="translate(-2 0.5)"/></svg>',
+  tv: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 3l4 3 4-3"/></svg>',
+  series: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
+  heart: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/></svg>',
+  arrowRight: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   mosaic: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>'
 };
 
@@ -219,6 +223,8 @@ var Focus = {
     node.classList.add('focused');
     var g = node.closest('[data-group]');
     if (g && this.memory) this.memory.set(g, node);
+    var r = node.closest('[data-remember]');
+    if (r && r !== g && this.memory) this.memory.set(r, node);
     if (!noScroll) ensureVisible(node);
     node.dispatchEvent(new CustomEvent('focused', { bubbles: true }));
   },
@@ -299,8 +305,11 @@ var Focus = {
     if (!best) return false;
     var grp = best.closest('[data-group]');
     if (grp && !grp.contains(cur)) {
+      // le menu latéral : on arrive toujours sur l'écran affiché
+      var act = grp.getAttribute('data-enter') === 'active' && grp.querySelector('.focusable.active');
       var m = this.enterGroup(grp);
-      if (m && this.memory && this.memory.get(grp) === m) best = m;
+      if (act && act.offsetParent !== null) best = act;
+      else if (m && this.memory && this.memory.get(grp) === m) best = m;
     }
     this.set(best);
     return true;
@@ -399,10 +408,12 @@ function confirmDialog(title, text, okLabel, onOk) {
   Router.overlay(ov);
 }
 
-/* ---------- en-tête commun ---------- */
-var NAV = [['home', 'Accueil'], ['live', 'En direct'], ['vod', 'Films'], ['series', 'Séries'], ['library', 'Bibliothèque']];
+/* ---------- menu latéral, commun à tous les écrans ---------- */
+var NAV = [['home', 'Accueil', 'home'], ['live', 'TV', 'tv'], ['vod', 'Films', 'film'], ['series', 'Séries', 'series'],
+  ['later', 'Favoris', 'heart'], ['history', 'Historique', 'history24'], ['library', 'Bibliothèque', 'library'],
+  ['search', 'Recherche', 'search'], ['settings', 'Réglages', 'settings']];
 
-/* Ce qui est en train d'être regardé : sert à la pastille en haut à droite. */
+/* Ce qui est en train d'être regardé : pastille en bas du menu. */
 var Now = {
   channel: null, prog: null,
   set: function (ch, prog) { this.channel = ch; this.prog = prog || ch && ch.now || null; refreshNowPill(); },
@@ -411,31 +422,27 @@ var Now = {
 function nowPillHTML() {
   if (!Now.channel) return '';
   var p = Now.prog, ch = Now.channel;
-  return '<div class="nowpill focusable" data-nav="resume" data-key="nowpill" data-group="now" data-nav-left="pills" data-nav-right="stop" data-nav-up="tools">' + logoHTML(ch, 'logo-round') +
-    '<span class="t">' + esc(p ? p.title : ch.name) + '</span>' +
-    (p ? '<span class="h">' + hhmm(p.start) + '–' + hhmm(p.stop) + '</span>' : '') +
-    '<span class="bars"><i></i><i></i><i></i><i></i></span></div>';
+  return '<div class="nowpill focusable" data-nav="resume" data-key="nowpill">' + logoHTML(ch, 'logo-round') +
+    '<span class="np-txt"><span class="np-k">' + tr('En cours') + '<span class="bars"><i></i><i></i><i></i><i></i></span></span>' +
+    '<span class="t">' + esc(p ? p.title : ch.name) + '</span></span></div>';
 }
 function refreshNowPill() {
-  $$('.hdr').forEach(function (h) {
+  $$('.side-now').forEach(function (h) {
     var old = $('.nowpill', h), had = old && old.classList.contains('focused');
-    if (old) old.remove();
-    if (!Now.channel) return;
-    var n = el(nowPillHTML());
-    h.appendChild(n);
-    if (had) Focus.set(n, true);
+    h.innerHTML = nowPillHTML();
+    var n = $('.nowpill', h);
+    if (had && n) Focus.set(n, true);
+    else if (had) Focus.first();
   });
 }
 function headerHTML(active) {
-  return '<header class="hdr" data-group="nav">' +
-    brandHTML() +
-    '<nav class="pills" data-group="pills" data-list="h" data-nav-right="now,tools" data-nav-left="stop">' + NAV.map(function (n) {
-      return '<div class="pill focusable' + (n[0] === active ? ' active' : '') + '" data-nav="' + n[0] + '">' + tr(n[1]) + '</div>';
+  return '<aside class="side" data-group="nav" data-list="v" data-enter="active" data-nav-right="main" data-nav-left="stop" ' +
+    'data-nav-up="stop" data-nav-down="stop">' + brandHTML() +
+    '<nav class="side-nav">' + NAV.map(function (n) {
+      return '<div class="side-item focusable' + (n[0] === active ? ' active' : '') + '" data-nav="' + n[0] + '" data-key="nav:' + n[0] + '">' +
+        '<span class="si-ic">' + ICON[n[2]] + '</span><span class="si-t">' + tr(n[1]) + '</span></div>';
     }).join('') + '</nav>' +
-    '<div class="hdr-tools" data-group="tools" data-list="h" data-nav-left="stop" data-nav-right="stop" data-nav-up="stop" data-nav-down="now,pills">' +
-    '<div class="icon-btn focusable' + (active === 'search' ? ' active' : '') + '" data-nav="search" aria-label="' + tr('Rechercher') + '">' + ICON.search + '</div>' +
-    '<div class="icon-btn focusable' + (active === 'settings' ? ' active' : '') + '" data-nav="settings" aria-label="' + tr('Réglages') + '">' + ICON.settings + '</div>' +
-    '<span class="clock">' + clockNow() + '</span></div>' + nowPillHTML() + '</header>';
+    '<div class="side-foot"><div class="side-now">' + nowPillHTML() + '</div><span class="clock">' + clockNow() + '</span></div></aside>';
 }
 
 /* logo d'une chaîne, avec repli sur les initiales.

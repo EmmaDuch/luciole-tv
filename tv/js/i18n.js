@@ -28,6 +28,9 @@ var EN = {
   '{d} restantes': '{d} left', 'Programme': 'Programme', 'Film': 'Movie', 'Série': 'Series', 'Pas de guide': 'No guide',
   'EN DIRECT': 'LIVE', 'REPLAY': 'CATCH-UP', 'EN COURS': 'ON NOW', 'FILM': 'MOVIE', 'SÉRIE': 'SERIES',
   'Ma liste': 'My list', 'Bienvenue': 'Welcome', 'Nouveau': 'New', 'Au revoir': 'Goodbye',
+  /* remix : menu latéral et accueil */
+  'Nouveauté': 'New', 'Découvrir': 'Discover', 'Chaînes récentes': 'Recent channels', 'TV': 'TV', 'Recherche': 'Search',
+  'Ajouté {d}': 'Added {d}', 'Mise à jour {d}': 'Updated {d}',
   'aujourd’hui': 'today', 'hier': 'yesterday', 'le {d}': '{d}', 'jamais': 'never', 'à': 'at',
   'serveur injoignable': 'server unreachable', 'le serveur ne répond pas': 'the server is not responding',
   'erreur {n}': 'error {n}',

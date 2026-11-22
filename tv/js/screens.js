@@ -70,7 +70,8 @@ var App = {
   go: function (name) {
     var make = {
       home: HomeScreen, live: GuideScreen, search: SearchScreen, settings: SettingsScreen, library: LibraryScreen,
-      vod: function () { return CatalogScreen('vod'); }, series: function () { return CatalogScreen('series'); }
+      vod: function () { return CatalogScreen('vod'); }, series: function () { return CatalogScreen('series'); },
+      later: function () { return WatchlistScreen('all'); }, history: function () { return HistoryScreen('all'); }
     }[name];
     if (make) Router.replaceAll(make());
   },
@@ -146,8 +147,17 @@ function flattenEpisodes(d) {
   (d.seasons || []).forEach(function (s) { s.episodes.forEach(function (e) { e.season = s.season; flat.push(e); }); });
   return flat;
 }
+/* Un écran avec le menu latéral : tout le reste passe dans la « scène », à droite du menu. */
 function baseScreen(name, html) {
-  return { name: name, el: el('<section class="screen" data-screen="' + name + '">' + html + '</section>') };
+  var node = el('<section class="screen" data-screen="' + name + '">' + html + '</section>');
+  var side = $('.side', node);
+  if (side) {
+    var stage = el('<div class="stage" data-group="main" data-remember></div>');
+    Array.prototype.slice.call(node.children).forEach(function (c) { if (c !== side) stage.appendChild(c); });
+    node.appendChild(stage);
+    node.classList.add('has-side');
+  }
+  return { name: name, el: node };
 }
 
 /* =====================================================================
@@ -193,12 +203,13 @@ function SetupScreen(first) {
    ACCUEIL
    ===================================================================== */
 function HomeScreen() {
-  var s = baseScreen('home',
-    '<div class="hero-art"><div class="hero-img"></div></div>' + headerHTML('home') +
-    '<div class="hero"></div><div class="dots"></div>' +
-    '<div class="rows scroll-y" data-pad="40"><div class="inner"></div></div><div class="state"></div>');
-  var data = null, hero = $('.hero', s.el), rows = $('.rows .inner', s.el), state = $('.state', s.el);
-  var art = $('.hero-art .hero-img', s.el), dots = $('.dots', s.el), heroList = [], heroIdx = 0, heroTimer = null;
+  var s = baseScreen('home', headerHTML('home') +
+    '<div class="home-scroll scroll-y" data-pad="0"><div class="home-in">' +
+    '<div class="hero2"><div class="hero2-img"></div><div class="hero2-shade"></div><div class="hero2-txt"></div><div class="dots"></div></div>' +
+    '<div class="home-rows"></div></div></div><div class="state"></div>');
+  var data = null, hero = $('.hero2-txt', s.el), rows = $('.home-rows', s.el), state = $('.state', s.el);
+  var art = $('.hero2-img', s.el), dots = $('.dots', s.el), heroList = [], heroIdx = 0, heroTimer = null;
+  var scroller = $('.home-scroll', s.el);
 
   function load(quiet) {
     if (!quiet) { state.innerHTML = loadingHTML(); state.classList.remove('hidden'); }
@@ -209,90 +220,86 @@ function HomeScreen() {
         state.classList.remove('hidden'); state.innerHTML = errorHTML(e.message); Focus.first(state);
       });
   }
-  /* le carrousel ne montre que les nouveautés (films et séries) ; la reprise est dans la rangée en dessous */
+  /* la bannière ne montre que les nouveautés des abonnements : 3 films et 3 séries */
   function buildHeroList() {
     heroList = (data.hero || []).map(function (m) {
-      return { kind: m.kind, id: m.id, name: m.name, poster: m.poster, backdrop: m.backdrop || m.poster, added: m.added, fresh: true };
+      return { kind: m.kind, id: m.id, name: m.name, poster: m.poster, backdrop: m.backdrop || m.poster,
+               plot: m.plot || '', added: m.added, fresh: true };
     });
-    if (!heroList.length && data.channels[0]) heroList.push({ kind: 'live', channel: data.channels[0] });
   }
   function renderHero() {
     var h = heroList[heroIdx];
     if (!h) {
-      hero.innerHTML = '<div class="kicker">' + tr('Bienvenue') + '</div><h1>Luciole</h1>' +
-        '<p class="plot">' + tr('Le catalogue est vide pour l’instant. Vérifiez la synchronisation dans les Réglages.') + '</p>' +
-        '<div class="actions"><button class="btn focusable" data-default data-nav="settings" data-key="hero-play">' + tr('Réglages') + '</button></div>';
+      art.style.backgroundImage = '';
+      hero.innerHTML = '<div class="h2-kick">' + tr('Bienvenue') + '</div><h1>Luciole</h1>' +
+        '<p class="h2-plot">' + tr('Le catalogue est vide pour l’instant. Vérifiez la synchronisation dans les Réglages.') + '</p>' +
+        '<div class="actions"><button class="btn light focusable" data-default data-nav="settings" data-key="hero-play">' + tr('Réglages') + '</button></div>';
+      dots.innerHTML = '';
       return;
     }
-    var kicker, title, meta, plot = '', prog = '';
-    if (h.kind === 'live') {
-      kicker = tr('En direct'); title = h.channel.now ? h.channel.now.title : h.channel.name;
-      meta = h.channel.num + ' · ' + h.channel.name;
-    } else if (h.fresh) {
-      kicker = tr('Nouveau'); title = h.name;
-      meta = !h.added ? tr(h.kind === 'series' ? 'Série' : 'Film')
-        : tr(h.kind === 'series' ? 'Série mise à jour {d}' : 'Film ajouté {d}', { d: dayLabel(h.added) });
-    } else {
-      kicker = tr(h.resume && h.resume.next ? 'Épisode suivant' : 'Reprendre la lecture');
-      title = h.name;
-      meta = h.kind === 'series' && h.resume
-        ? tr('Saison {s} · Épisode {e}', { s: h.resume.season, e: h.resume.episode }) + (h.resume.title ? ' · ' + h.resume.title : '')
-        : tr('Film');
-      var p = h.progress;
-      if (p && !p.done) {
-        prog = '<div style="display:flex;align-items:center;gap:16px"><div class="bar" style="width:420px"><i style="width:' +
-          p.pct + '%"></i></div><span class="meta" style="font-size:19px">' + esc(remainingLabel(p)) + '</span></div>';
-      }
-    }
-    hero.innerHTML = '<div class="kicker">' + esc(kicker) + '</div><h1>' + esc(title) + '</h1>' +
-      '<div class="meta">' + esc(meta) + '</div>' + plot + prog +
-      '<div class="actions"><button class="btn focusable" data-default data-act="hero-play" data-key="hero-play">' +
-      ICON.play + tr(h.kind === 'live' ? 'Regarder' : (h.fresh ? 'Regarder' : 'Reprendre')) + '</button>' +
-      '<button class="btn focusable" data-act="hero-open" data-key="hero-open">' +
-      tr(h.kind === 'live' ? 'La chaîne' : 'Voir la fiche') + '</button></div>';
-    var bg = h.kind === 'live' ? (h.channel.now && h.channel.now.image) : (h.backdrop || h.poster);
+    var meta = !h.added ? '' : tr(h.kind === 'series' ? 'Mise à jour {d}' : 'Ajouté {d}', { d: dayLabel(h.added) });
+    hero.innerHTML = '<div class="h2-kick">' + tr('Nouveauté') + ' · ' + tr(h.kind === 'series' ? 'Série' : 'Film') + '</div>' +
+      '<h1>' + esc(h.name) + '</h1>' +
+      (meta ? '<div class="h2-meta">' + esc(meta) + '</div>' : '') +
+      (h.plot ? '<p class="h2-plot">' + esc(h.plot) + '</p>' : '') +
+      '<div class="actions"><button class="btn light focusable" data-default data-act="hero-play" data-key="hero-play">' +
+      ICON.play + tr('Regarder') + '</button>' +
+      '<button class="btn focusable" data-act="hero-open" data-key="hero-open">' + tr('Découvrir') + ICON.arrowRight + '</button></div>';
+    var bg = h.backdrop || h.poster;
     art.style.backgroundImage = bg ? 'url("' + API.img(bg) + '")' : '';
     dots.innerHTML = heroList.length > 1 ? heroList.map(function (_, i) {
       return '<i class="' + (i === heroIdx ? 'on' : '') + '"></i>';
     }).join('') : '';
   }
+  /* rotation toutes les 8 secondes ; elle s'arrête tant qu'on est sur les boutons de la bannière ou dans les rangées */
   function rotate() {
     clearTimeout(heroTimer);
     if (heroList.length < 2) return;
     heroTimer = setTimeout(function () {
-      if (s.el.classList.contains('browsing') || Router.top() !== s) { rotate(); return; }
+      var f = Focus.current, inHero = f && $('.hero2', s.el).contains(f);
+      if (inHero || s.el.classList.contains('browsing') || Router.top() !== s) { rotate(); return; }
       heroIdx = (heroIdx + 1) % heroList.length;
       renderHero();
       rotate();
-    }, 9000);
+    }, 8000);
+  }
+  function chanCardHTML(ch, idx, grp) {
+    var p = ch.now;
+    return '<div class="chcard focusable" data-key="' + grp + ':' + ch.id + '" data-idx="' + idx + '" data-act="channel">' +
+      logoHTML(ch, 'cc-logo') + '<div class="cc-txt"><div class="cc-n">' + esc(ch.name) + lockMark(ch) + '</div>' +
+      '<div class="cc-s">' + esc(p ? p.title : tr('Pas de guide')) + '</div></div>' +
+      (p ? '<div class="cc-bar"><i style="width:' + progPct(p) + '%"></i></div>' : '') + '</div>';
+  }
+  function tagged(it, i, label) {
+    return posterHTML(it, i).replace('<div class="fallback">', '<span class="ptag">' + label + '</span><div class="fallback">');
+  }
+  function section(title, group, inner) {
+    return '<div class="section"><h2>' + title + '</h2><div class="strip" data-group="' + group + '"><div class="row">' + inner + '</div></div></div>';
   }
   function render() {
     buildHeroList();
     if (heroIdx >= heroList.length) heroIdx = 0;
     renderHero();
     rotate();
-    var out = '';
+    var out = '', rc = data.recent_channels || [];
+    if (rc.length) out += section(tr('Chaînes récentes'), 'recent', rc.map(function (c, i) { return chanCardHTML(c, i, 'rc'); }).join(''));
+    if (data.continue.length) {
+      out += section(tr('Reprendre la lecture'), 'cont', data.continue.map(function (it, i) {
+        var sub = it.kind === 'series' && it.resume ? tr('S{s} · É{e}', { s: it.resume.season, e: it.resume.episode }) : remainingLabel(it.progress);
+        return posterHTML(it, i, sub).replace('data-act="open"', 'data-act="resume"').replace('data-key="', 'data-key="c-');
+      }).join(''));
+    }
+    if (data.recent_movies.length) {
+      out += section(tr('Films ajoutés récemment'), 'movies', data.recent_movies.map(function (it, i) { return tagged(it, i, tr('FILM')); }).join(''));
+    }
+    if (data.recent_series.length) {
+      out += section(tr('Séries mises à jour'), 'series', data.recent_series.map(function (it, i) { return tagged(it, i, tr('SÉRIE')); }).join(''));
+    }
     if (data.channels.length) {
-      out += '<div class="section"><h2>' + tr('Chaînes favorites') + ' <small>' + tr('Touche jaune dans le guide pour en ajouter') + '</small></h2>' +
-        '<div class="strip" data-group="fav"><div class="row">' + data.channels.map(chCardHTML).join('') + '</div></div></div>';
+      out += section(tr('Chaînes favorites'), 'fav', data.channels.map(function (c, i) { return chanCardHTML(c, i, 'fc'); }).join(''));
     } else {
       out += '<div class="section"><h2>' + tr('Chaînes favorites') + '</h2>' +
         '<div class="empty-card focusable" data-nav="live">' + tr('Aucune chaîne favorite. Dans le guide, placez-vous sur une chaîne et appuyez sur la touche jaune.') + '</div></div>';
-    }
-    if (data.continue.length) {
-      out += '<div class="section"><h2>' + tr('Reprendre la lecture') + '</h2><div class="strip" data-group="cont"><div class="row">' +
-        data.continue.map(function (it, i) {
-          var sub = it.kind === 'series' && it.resume ? tr('S{s} · É{e}', { s: it.resume.season, e: it.resume.episode }) : remainingLabel(it.progress);
-          return posterHTML(it, i, sub).replace('data-act="open"', 'data-act="resume"').replace('data-key="', 'data-key="c-');
-        }).join('') + '</div></div></div>';
-    }
-    if (data.recent_movies.length) {
-      out += '<div class="section"><h2>' + tr('Films ajoutés récemment') + '</h2><div class="strip" data-group="movies"><div class="row">' +
-        data.recent_movies.map(function (it, i) { return posterHTML(it, i); }).join('') + '</div></div></div>';
-    }
-    if (data.recent_series.length) {
-      out += '<div class="section"><h2>' + tr('Séries mises à jour') + '</h2><div class="strip" data-group="series"><div class="row">' +
-        data.recent_series.map(function (it, i) { return posterHTML(it, i); }).join('') + '</div></div></div>';
     }
     rows.innerHTML = out;
     chainRows();
@@ -300,10 +307,13 @@ function HomeScreen() {
   /* chaque rangée est une liste horizontale ; haut et bas passent d'une rangée à l'autre */
   function chainRows() {
     var zones = $$('.section > .strip, .section > .empty-card', rows);
+    $('.hero2 .actions', s.el) && $('.hero2 .actions', s.el).setAttribute('data-group', 'heroact');
+    var act = $('.hero2 .actions', s.el);
+    if (act) { act.setAttribute('data-list', 'h'); act.setAttribute('data-nav-up', 'stop'); act.setAttribute('data-nav-down', zones[0] ? (zones[0].getAttribute('data-group') || 'row0') : 'stop'); }
     zones.forEach(function (z, i) {
       if (z.classList.contains('strip')) z.setAttribute('data-list', 'h');
       var prev = zones[i - 1], next = zones[i + 1];
-      z.setAttribute('data-nav-up', prev ? (prev.getAttribute('data-group') || 'row' + (i - 1)) : 'pills');
+      z.setAttribute('data-nav-up', prev ? (prev.getAttribute('data-group') || 'row' + (i - 1)) : 'heroact');
       z.setAttribute('data-nav-down', next ? (next.getAttribute('data-group') || 'row' + (i + 1)) : 'stop');
       if (!z.getAttribute('data-group')) z.setAttribute('data-group', 'row' + i);
     });
@@ -316,6 +326,10 @@ function HomeScreen() {
     if (g === 'series') return data.recent_series[idx];
     return null;
   }
+  function chanList(n) {
+    var g = n.closest('[data-group]');
+    return g && g.getAttribute('data-group') === 'recent' ? data.recent_channels : data.channels;
+  }
   function playItem(it) {
     if (!it) return;
     if (it.kind === 'movie') App.playMovie(it); else App.resumeSeries(it.id);
@@ -323,18 +337,11 @@ function HomeScreen() {
   s.onEnter = function (n) {
     var act = n.getAttribute('data-act'), h = heroList[heroIdx];
     if (act === 'retry') return load();
-    if (act === 'hero-play') {
-      if (!h) return;
-      if (h.kind === 'live') return App.playLive(data.channels, 0);
-      return playItem(h);
-    }
-    if (act === 'hero-open') {
-      if (!h) return;
-      return App.open(h.kind === 'live' ? 'channel' : h.kind, h.kind === 'live' ? h.channel.id : h.id);
-    }
+    if (act === 'hero-play') { if (h) playItem(h); return; }
+    if (act === 'hero-open') { if (h) App.open(h.kind, h.id); return; }
     if (act === 'resume') return playItem(findItem(n));
     if (act === 'open') { var it = findItem(n); if (it) App.open(it.kind, it.id); return; }
-    if (act === 'channel') App.playLive(data.channels, Number(n.getAttribute('data-idx')));
+    if (act === 'channel') App.playLive(chanList(n), Number(n.getAttribute('data-idx')));
   };
   s.onKey = function (k) {
     var n = Focus.current;
@@ -342,28 +349,27 @@ function HomeScreen() {
       var it = findItem(n); if (it) App.toggleWatchlist(it, function () { load(true); });
       return true;
     }
-    // gauche sur le premier bouton : élément précédent ; droite sur le dernier (« Voir la fiche ») : suivant.
-    // Entre les deux, les flèches passent d'un bouton à l'autre.
-    var hact = n && n.getAttribute('data-act');
-    if (heroList.length > 1 && ((hact === 'hero-play' && k === KEY.LEFT) || (hact === 'hero-open' && k === KEY.RIGHT))) {
-      heroIdx = (heroIdx + (k === KEY.RIGHT ? 1 : heroList.length - 1)) % heroList.length;
-      renderHero(); rotate();
-      var f = $('[data-key="' + (k === KEY.RIGHT ? 'hero-open' : 'hero-play') + '"]', s.el); if (f) Focus.set(f, true);
+    // droite sur « Découvrir » : nouveauté suivante
+    if (heroList.length > 1 && n && n.getAttribute('data-act') === 'hero-open' && k === KEY.RIGHT) {
+      heroIdx = (heroIdx + 1) % heroList.length;
+      renderHero(); rotate(); chainRows();
+      var f = $('[data-key="hero-open"]', s.el); if (f) Focus.set(f, true);
       return true;
     }
     if (k === KEY.INFO && n && n.getAttribute('data-act') === 'channel') {
-      App.open('channel', data.channels[Number(n.getAttribute('data-idx'))].id); return true;
+      App.open('channel', chanList(n)[Number(n.getAttribute('data-idx'))].id); return true;
     }
     return false;
   };
-  var rowsBox = $('.rows', s.el);
+  /* la rangée choisie remonte en haut ; sur la bannière, on revient tout en haut */
   s.el.addEventListener('focused', function (e) {
-    var inRows = rowsBox.contains(e.target);
+    if (!scroller.contains(e.target)) return;
+    var inRows = rows.contains(e.target);
     s.el.classList.toggle('browsing', inRows);
-    if (!inRows) { rowsBox.scrollTop = 0; return; }
-    /* on fait remonter la rangée choisie vers le haut, comme sur l'accueil de la TV */
-    var sec = e.target.closest('.section');
-    if (sec) rowsBox.scrollTop = Math.max(0, sec.offsetTop - 40);
+    var sec = inRows && e.target.closest('.section');
+    if (!sec) { scroller.scrollTop = 0; return; }
+    var top = (sec.getBoundingClientRect().top - scroller.getBoundingClientRect().top) / SCALE;
+    scroller.scrollTop = Math.max(0, scroller.scrollTop + top - 48);
   });
   s.show = function (returning) { load(returning); rotate(); };
   s.hide = function () { clearTimeout(heroTimer); };
@@ -374,14 +380,14 @@ function HomeScreen() {
 /* =====================================================================
    GUIDE EN GRILLE (En direct)
    ===================================================================== */
-var G = { X: 160, W: 1280, HOURS: 3 };   /* zone des programmes, dans .g-rows */
+var G = { X: 160, W: 1080, HOURS: 3 };   /* zone des programmes, dans .g-rows */
 
 function GuideScreen() {
   var s = baseScreen('live', headerHTML('live') +
     '<div class="g-art"></div>' +
     '<div class="g-info"><h1 id="gi-t"></h1><div class="meta" id="gi-m"></div><div class="d" id="gi-d"></div>' +
     '<div class="badges" id="gi-b"></div></div>' +
-    '<div class="g-cats scroll-y" data-group="cats" data-list="v" data-pad="60" data-nav-right="grid" data-nav-up="pills" data-nav-down="stop">' +
+    '<div class="g-cats scroll-y" data-group="cats" data-list="v" data-pad="60" data-nav-right="grid" data-nav-up="stop" data-nav-down="stop">' +
     '<div class="cats"></div></div>' +
     '<div class="g-time"></div><div class="g-nowline hidden"></div>' +
     '<div class="g-rows scroll-y" data-group="grid" data-pad="90" data-nav-left="cats" data-nav-right="stop"></div>' +
@@ -432,7 +438,7 @@ function GuideScreen() {
     if (!alive || Router.top() !== s || !Store.get('preview', true)) return;
     if (chans[curRow] !== ch) return;                 // on a bougé entre-temps
     prevId = ch.id; s.playingId = ch.id;
-    API.get('/api/play?kind=live&id=' + ch.id).then(function (d) {
+    API.get('/api/play?kind=live&preview=1&id=' + ch.id).then(function (d) {
       if (!alive || prevId !== ch.id || Router.top() !== s) return;
       art.classList.add('live');
       s.el.classList.add('previewing');
@@ -565,7 +571,7 @@ function GuideScreen() {
     if (nx >= 0 && nx <= G.W) {
       html += '<span class="now" style="left:' + Math.round(nx) + 'px;transform:translateX(-50%)">' + clockNow() + '</span>';
       nowLine.classList.remove('hidden');
-      nowLine.style.left = Math.round(440 + G.X + nx) + 'px';
+      nowLine.style.left = Math.round(380 + G.X + nx) + 'px';
     } else nowLine.classList.add('hidden');
     timeBox.innerHTML = html;
   }
@@ -2264,7 +2270,7 @@ function SeriesScreen(id) {
    ===================================================================== */
 function HistoryScreen(initial) {
   var FILTERS = [['all', 'Tout'], ['progress', 'En cours'], ['done', 'Terminés'], ['movies', 'Films'], ['series', 'Séries']];
-  var s = baseScreen('history', headerHTML('') +
+  var s = baseScreen('history', headerHTML('history') +
     '<div class="page-top"><div class="icon-btn focusable" data-act="back" aria-label="' + tr('Retour') + '">' + ICON.back + '</div>' +
     '<div class="tile-icon" style="width:52px;height:52px">' + ICON.history + '</div><h1>' + tr('Historique') + '</h1>' +
     '<div class="chips" data-group="chips" data-nav-down="grid"><div class="row">' + FILTERS.map(function (f) {
@@ -2340,7 +2346,7 @@ function HistoryScreen(initial) {
    ===================================================================== */
 function WatchlistScreen(initial) {
   var FILTERS = [['all', 'Tout'], ['fav', 'Favoris'], ['movies', 'Films'], ['series', 'Séries']];
-  var s = baseScreen('later', headerHTML('') +
+  var s = baseScreen('later', headerHTML('later') +
     '<div class="page-top"><div class="icon-btn focusable" data-act="back" aria-label="' + tr('Retour') + '">' + ICON.back + '</div>' +
     '<div class="tile-icon" style="width:52px;height:52px">' + ICON.bookmark + '</div><h1>' + tr('À regarder plus tard') + '</h1>' +
     '<div class="chips" data-group="chips" data-nav-down="grid"><div class="row">' + FILTERS.map(function (f) {

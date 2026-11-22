@@ -1,5 +1,20 @@
 # Changements
 
+## Remix (branche remix) — étape 1
+
+- TV : **menu latéral fixe** à gauche (Accueil, TV, Films, Séries, Favoris, Historique, Bibliothèque, Recherche,
+  Réglages), à la place des onglets du haut. La pastille de la chaîne en cours et l'heure passent en bas du menu.
+  Gauche depuis le bord d'un écran ouvre le menu sur l'écran affiché ; droite y revient où on était.
+- TV, accueil façon IPTVnator : grande bannière sur toute la largeur avec le **résumé**, **trois films et trois séries**
+  des Nouveautés (bouquet « Nouveautés » du fournisseur, sinon les derniers ajouts), qui tournent toutes les 8 secondes.
+  Boutons « Regarder » et « Découvrir » (la fiche) ; droite sur « Découvrir » passe à la nouveauté suivante.
+- TV, accueil : rangées **Chaînes récentes**, Reprendre la lecture, Films, Séries, Chaînes favorites. Les chaînes
+  ont des cartes avec logo, nom, programme en cours et progression ; les affiches portent l'étiquette FILM ou SÉRIE.
+  La rangée choisie remonte en haut de l'écran.
+- TV : le focus prend la couleur du thème (vert Luciole ou ambre) ; fond légèrement vert.
+- Serveur : les chaînes regardées sont retenues (30 au plus) pour la rangée « Chaînes récentes » ;
+  un aperçu dans le guide ne compte pas.
+
 ## Prochaine version (branche configurateur)
 
 - Page web, onglet **Configuration** : abonnements (avec test de connexion), réseau, TMDB et synchronisation

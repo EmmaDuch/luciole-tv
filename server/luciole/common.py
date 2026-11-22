@@ -140,6 +140,8 @@ CREATE TABLE IF NOT EXISTS progress(kind TEXT, id INT, series_id INT, season INT
 CREATE INDEX IF NOT EXISTS progress_series ON progress(series_id, updated);
 CREATE TABLE IF NOT EXISTS watchlist(kind TEXT, id INT, fav INT, added INT, PRIMARY KEY(kind, id));
 CREATE TABLE IF NOT EXISTS fav_channels(id INT PRIMARY KEY, pos INT);
+-- Chaînes regardées récemment (accueil de la TV, tableau de bord de la page web)
+CREATE TABLE IF NOT EXISTS recent_live(id INT PRIMARY KEY, ts INT);
 -- Bibliothèque : sélection personnelle de films et séries, dans des catégories choisies
 CREATE TABLE IF NOT EXISTS lib_cat(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, pos INT, genre TEXT);
 CREATE TABLE IF NOT EXISTS lib_item(kind TEXT, id INT, cat INT, added INT, genres TEXT, PRIMARY KEY(kind, id));

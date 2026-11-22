@@ -325,7 +325,23 @@ class Luciole:
 
     _NEW_CAT = re.compile(r"nouveaut|new release|recently added|derniers? ajouts?|latest", re.I)
 
-    def _hero(self, n=4):
+    def _hero_plot(self, kind, row):
+        """Le résumé du bandeau : celui corrigé à la main, sinon celui du fournisseur (liste ou fiche en cache)."""
+        o = self.db.execute("SELECT plot FROM item_override WHERE kind=? AND id=?", (kind, row["id"])).fetchone()
+        if o and o["plot"]:
+            return o["plot"]
+        if row["plot"]:
+            return row["plot"]
+        c = self.db.execute("SELECT json FROM info_cache WHERE kind=? AND id=?", (kind, row["id"])).fetchone()
+        if c:
+            try:
+                info = json.loads(c["json"]).get("info") or {}
+                return (info.get("plot") or info.get("description") or "").strip()
+            except (ValueError, AttributeError):
+                pass
+        return ""
+
+    def _hero(self, n=3):
         """Le carrousel de l'accueil : les nouveautés des abonnements (pas la médiathèque, qu'on connaît déjà).
         n films et n séries, pris dans le bouquet « Nouveautés » du fournisseur s'il en a un,
         sinon les derniers ajoutés ; films et séries alternés."""
@@ -349,6 +365,7 @@ class Luciole:
                     r = rows[i]
                     out.append({"kind": kind, "id": r["id"], "name": r["name"], "poster": self.img(r["poster"], 240),
                                 "backdrop": self._hero_backdrop("vod" if kind == "movie" else "series", r),
+                                "plot": self._hero_plot("vod" if kind == "movie" else "series", r),
                                 "added": r[col] or 0, "local": False})
         return out
 
@@ -1296,7 +1313,10 @@ class Luciole:
         cont.sort(key=lambda x: -x["updated"])
         fav = self.db.execute("SELECT l.* FROM live l JOIN fav_channels f ON f.id = l.id "
                               f"WHERE {lock.sql('live', 'l.cat')} ORDER BY f.pos, l.num, l.src")
+        recent = self.db.execute("SELECT l.* FROM live l JOIN recent_live r ON r.id = l.id "
+                                 f"WHERE {lock.sql('live', 'l.cat')} ORDER BY r.ts DESC LIMIT 12")
         return {"now": now(), "continue": cont[:12], "channels": self._channels(fav),
+                "recent_channels": self._channels(recent),
                 "hero": self._hero(),
                 "recent_movies": self._recent_movies(),
                 "recent_series": self._series_items(
@@ -1736,6 +1756,11 @@ class Luciole:
         if kind == "live":
             if not self.db.execute("SELECT 1 FROM live WHERE id=?", (item_id,)).fetchone():
                 raise ApiError(404, "chaîne inconnue")
+            if not q.get("preview"):           # un aperçu dans le guide ne compte pas comme « regardée »
+                with self.db:
+                    self.db.execute("INSERT OR REPLACE INTO recent_live VALUES (?,?)", (item_id, now()))
+                    self.db.execute("DELETE FROM recent_live WHERE id NOT IN "
+                                    "(SELECT id FROM recent_live ORDER BY ts DESC LIMIT 30)")
             if manual.is_manual(item_id):
                 return {"url": manual.url_of(self.db, item_id)}
             xt, raw, _ = self._resolve(item_id)
