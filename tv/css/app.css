@@ -815,8 +815,8 @@ body.mosaic-up [data-screen="player"] .player-ui, body.mosaic-up .p-status, body
 .gg-rows .g-prog.focused { background: var(--sel); color: var(--on-sel); }
 .lv-row.focused .lv-logo { background: #0C1110; }
 /* lecteur, direct : le logo de la chaîne dans un carré sombre, comme dans les listes */
-.p-chlogo { width: 136px; height: 136px; margin-bottom: 0; border-radius: 22px; background-color: rgba(12,17,16,.92);
-  background-size: 82%; background-position: center; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.45);
+.p-chlogo { width: 136px; height: 136px; margin-bottom: 0; border-radius: 22px; background-color: rgba(12,17,16,.42);
+  background-size: 82%; background-position: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 10px 30px rgba(0,0,0,.25);
   filter: none; }
 
 /* ---------- remix, étape 3 : titres des écrans, puces, grilles, réglages ---------- */
@@ -861,3 +861,11 @@ body.mosaic-up [data-screen="player"] .player-ui, body.mosaic-up .p-status, body
 .has-side .detail h1 { font-size: 66px; }
 .dialog { background: var(--card); border: 1px solid var(--line); }
 .panel { background: rgba(12,17,16,.97); }
+
+/* menu des versions d'un film : sous le bouton, pas en panneau */
+.pop-back { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(5,8,7,.35); }
+.popmenu { position: absolute; width: 740px; display: flex; flex-direction: column; padding: 18px 16px 12px; border-radius: 18px;
+  background: rgba(23,32,29,.98); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+.popmenu .lbl { color: var(--muted); font-size: 17px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; margin: 0 8px 10px; }
+.popmenu .scroll-y { flex: 1; min-height: 0; margin: 0 -6px; padding: 4px 6px; }
+.popmenu .opt { padding: 14px 18px; font-size: 22px; align-items: center; }

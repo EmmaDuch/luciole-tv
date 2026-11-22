@@ -2568,8 +2568,10 @@ function versionPanel(m, onDone) {
       if (onDone) onDone();
     }).catch(function (e) { Toast.show(e.message); });
   };
-  var ov = { el: el('<div class="panel"><h2>' + esc(m.name) + '</h2><div class="lbl">' + tr('Version qui démarre') + '</div>' +
-    '<div class="scroll-y" data-pad="60">' +
+  // remix : un petit menu sous le bouton de la version, plus de panneau à droite
+  var anchor = (Router.screen() && $('[data-act="version"]', Router.screen().el)) || Focus.current;
+  var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr('Version qui démarre') + '</div>' +
+    '<div class="scroll-y" data-pad="40">' +
     '<div class="opt focusable' + (auto ? ' sel' : '') + '" data-file="0"' + (auto ? ' data-default' : '') + '><span>' + tr('Automatique') +
     '<small class="t2">' + esc(qualityLabel(lim) + (best ? ' · ' + tr('ici {v}', { v: best.label }) : '')) + '</small></span>' + (auto ? ICON.check : '') + '</div>' +
     m.versions.map(function (v) {
@@ -2579,8 +2581,17 @@ function versionPanel(m, onDone) {
                  v.playable ? '' : (v.note || tr('Format non lu par le téléviseur'))].filter(Boolean).join(' · ');
       return '<div class="opt focusable' + (on ? ' sel' : '') + (v.playable ? '' : ' dim') + '" data-file="' + v.id + '"' + (on ? ' data-default' : '') + '>' +
         '<span>' + esc(v.label) + (sub ? '<small class="t2">' + esc(sub) + '</small>' : '') + '</span>' + (on ? ICON.check : '') + '</div>';
-    }).join('') + '</div></div>') };
+    }).join('') + '</div></div></div>') };
   ov.onEnter = function (n) { var f = n.getAttribute('data-file'); if (f !== null) go(Number(f)); };
+  var menu = $('.popmenu', ov.el);
+  if (anchor && anchor.getBoundingClientRect) {
+    var r = anchor.getBoundingClientRect(), x = r.left / SCALE, y = r.bottom / SCALE + 12;
+    menu.style.left = Math.round(Math.min(x, 1920 - 760)) + 'px';
+    // pas assez de place en dessous : le menu s'ouvre au-dessus du bouton
+    menu.style.top = Math.round(y) + 'px';
+    menu.style.maxHeight = Math.round(1080 - y - 40) + 'px';
+    if (1080 - y < 360) { menu.style.top = 'auto'; menu.style.bottom = Math.round(1080 - r.top / SCALE + 12) + 'px'; menu.style.maxHeight = Math.round(r.top / SCALE - 52) + 'px'; }
+  }
   Router.overlay(ov);
 }
 

@@ -1,5 +1,10 @@
 # Changements
 
+## Remix (branche remix) — retouches
+
+- TV, fiche d'un film : le choix de la version s'ouvre en **petit menu sous le bouton** de la version, plus en panneau à droite.
+- TV, lecteur du direct : le carré du logo est **semi-transparent**, l'image passe à travers.
+
 ## Remix (branche remix) — étapes 4 et 5
 
 - Page web façon IPTVnator, couleur Luciole : **barre d'icônes** à gauche (Tableau de bord, TV en direct, Chaînes
