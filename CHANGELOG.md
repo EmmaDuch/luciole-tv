@@ -1,5 +1,21 @@
 # Changements
 
+## Remix (branche remix) — étapes 4 et 5
+
+- Page web façon IPTVnator, couleur Luciole : **barre d'icônes** à gauche (Tableau de bord, TV en direct, Chaînes
+  favorites, Bibliothèque, Chaînes, Guide, Médiathèque, Paramètres) et **barre du haut** avec la recherche (Ctrl+K),
+  le thème et la langue.
+- **Tableau de bord** : la dernière chaîne regardée en grand (programme, résumé, progression, « Regarder en direct »),
+  les chaînes récentes et favorites en cartes, puis l'état du serveur (abonnements, catalogue, téléviseur, Bibliothèque).
+- **TV en direct** dans la page : catégories avec leur nombre de chaînes (et un filtre), chaînes avec programme,
+  progression, favori (cœur) et infos, tri de A à Z, et le **lecteur** à droite. La recherche du haut cherche les chaînes.
+- **Lecture dans le navigateur par le serveur** : ffmpeg recopie le flux en MP4 (vidéo telle quelle, son en AAC).
+  Une seule connexion par abonnement : avant chaque nouvelle chaîne, l'ancienne est fermée et ffmpeg arrêté ;
+  fermer la page ou « Arrêter » libère aussi la connexion. `install.sh` installe ffmpeg s'il manque.
+- **Paramètres** : les onglets deviennent un menu de sections à gauche (Application, Bibliothèque, Chaînes et guide)
+  avec un titre et une description ; la recherche du haut filtre les sections. Rien ne change dans les sections.
+- Correction : l'onglet Abonnements affichait les fiches de la Configuration (deux fonctions portaient le même nom).
+
 ## Remix (branche remix) — étape 3
 
 - TV : les autres écrans prennent le style du remix. Films, Séries, Bibliothèque, Favoris, Historique, Recherche

@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import UA, __version__, artwork, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
+from . import UA, __version__, relay, artwork, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
 from .common import CONFIG_PATH, connect, load_config, merge_hosts, norm, now, to_float, to_int
 from .filters import visible
 from .images import ImageCache
@@ -2164,7 +2164,10 @@ ROUTES = {
 PAGE = (Path(__file__).with_name("reglages.html")).read_text(encoding="utf-8")
 HOME_PAGE = (Path(__file__).with_name("accueil.html")).read_text(encoding="utf-8")
 PAGE_JS = (Path(__file__).with_name("reglages.js")).read_text(encoding="utf-8")
-STATIC = {"/reglages.js": PAGE_JS, "/i18n.js": (Path(__file__).with_name("i18n.js")).read_text(encoding="utf-8")}
+STATIC = {"/reglages.js": PAGE_JS, "/i18n.js": (Path(__file__).with_name("i18n.js")).read_text(encoding="utf-8"),
+          # remix : l'habillage commun aux pages web (barre d'icônes, barre du haut, couleurs)
+          "/remix.css": (Path(__file__).with_name("remix.css")).read_text(encoding="utf-8"),
+          "/remix.js": (Path(__file__).with_name("remix.js")).read_text(encoding="utf-8")}
 TRAILER_PAGE = (Path(__file__).with_name("trailer.html")).read_text(encoding="utf-8")
 
 
@@ -2230,10 +2233,15 @@ def make_handler(app):
                 return
             if url.path in STATIC and self.command == "GET":
                 data = STATIC[url.path].encode()
-                self._headers(200, "application/javascript; charset=utf-8", len(data), {"Cache-Control": "no-store"})
+                mime = "text/css" if url.path.endswith(".css") else "application/javascript"
+                self._headers(200, mime + "; charset=utf-8", len(data), {"Cache-Control": "no-store"})
                 return self.wfile.write(data)
             if url.path == "/trailer" and self.command == "GET":
                 return self._trailer(q)
+            if url.path == "/relay" and self.command == "GET":
+                return self._relay(q)
+            if url.path == "/relay/stop" and self.command == "POST":
+                return self._json(200, {"ok": True, "stopped": relay.stop_all()})
             if url.path.startswith("/media/") and self.command in ("GET", "HEAD"):
                 return self._media(url.path[7:])
             if url.path == "/api/art/upload" and self.command == "POST":
@@ -2289,6 +2297,42 @@ def make_handler(app):
             data = page.encode()
             self._headers(200, "text/html; charset=utf-8", len(data), {"Cache-Control": "no-store"})
             self.wfile.write(data)
+
+        def _relay(self, q):
+            """Lecture d'une chaîne dans la page web : flux du fournisseur recopié en MP4 par ffmpeg."""
+            if not relay.have_ffmpeg():
+                return self._json(503, {"error": "ffmpeg n'est pas installé sur le serveur"})
+            item_id = to_int(q.get("id"))
+            try:
+                if not app.db.execute("SELECT 1 FROM live WHERE id=?", (item_id,)).fetchone():
+                    return self._json(404, {"error": "chaîne inconnue"})
+                if manual.is_manual(item_id):
+                    url, src = manual.url_of(app.db, item_id), 0
+                else:
+                    xt, raw, src = app._resolve(item_id)
+                    url = xt.live_url(raw)
+                with app.db:
+                    app.db.execute("INSERT OR REPLACE INTO recent_live VALUES (?,?)", (item_id, now()))
+            except ApiError as e:
+                return self._json(e.status, {"error": str(e)})
+            proc = relay.start(src, url, UA)
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            try:
+                while True:
+                    chunk = proc.stdout.read(65536)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass                                    # le navigateur a changé de chaîne ou fermé la page
+            finally:
+                relay.release(src, proc)
 
         def _media(self, raw):
             """Sert un fichier de la médiathèque, en gérant les sauts dans le flux."""

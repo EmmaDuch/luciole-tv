@@ -1680,7 +1680,7 @@
       return cfPost('/api/config/read').then(showConf);
     }).catch(fail('cfmsg'));
   }
-  function subCard(x) {
+  function cfSubCard(x) {
     var p = mk('div', 'panel cfsub'); p._x = x;
     var h = mk('h3'); var title = mk('span', '', x.nom || tr('Nouvel abonnement')); h.append(title);
     var del = mk('button', 'link danger', tr('Retirer'));
@@ -1745,7 +1745,7 @@
     $('cfpath').textContent = d.path;
     if (!d.writable) say('cfmsg', tr('Le serveur n’a pas encore le droit d’écrire ce fichier : relancez install.sh une fois (mise à jour), puis revenez ici.'), true);
     var box = $('cfsubs'); box.textContent = '';
-    d.xtream.forEach(function (x) { box.append(subCard(x)); });
+    d.xtream.forEach(function (x) { box.append(cfSubCard(x)); });
     $('cf-listen').value = d.server.listen; $('cf-port').value = d.server.port;
     $('cf-tmdb').value = ''; $('cf-tmdb').placeholder = d.medias.tmdb_key_set ? tr('●●●●●● enregistrée : vide pour la garder') : tr('aucune');
     $('cf-tmdbclear').checked = false; $('cf-tmdbclear').parentNode.hidden = !d.medias.tmdb_key_set;
@@ -1758,7 +1758,7 @@
     $('cfbody').hidden = false;
   }
   $('cfadd').onclick = function () {
-    var c = subCard({ _was: -1, live_format: 'ts', replay_format: 'path', decalage: 0 });
+    var c = cfSubCard({ _was: -1, live_format: 'ts', replay_format: 'path', decalage: 0 });
     $('cfsubs').append(c); c.querySelector('input').focus();
   };
   $('cfadminset').onclick = function () {
@@ -1824,6 +1824,11 @@
     b.onclick = function () {
       document.querySelectorAll('[data-tab]').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
       tab = b.dataset.tab;
+      // remix : titre de la section et adresse, pour les liens de la barre d'icônes
+      $('set-title').textContent = b.querySelector('span') ? b.querySelector('span').textContent : b.textContent;
+      $('set-sub').textContent = tr(b.getAttribute('data-sub') || '');
+      if (location.hash.replace('#', '') !== tab) history.replaceState(null, '', '#' + tab);
+      window.scrollTo(0, 0);
       ['subs', 'lib', 'bq', 'chans', 'items', 'medias', 'tv', 'names', 'guide', 'cats', 'conf'].forEach(function (t) { $('t-' + t).hidden = t !== tab; });
       LOAD[tab]();
     };
@@ -1859,8 +1864,23 @@
   var want = location.hash.replace('#', '');
   var btn = want && document.querySelector('[data-tab="' + want + '"]');
   if (btn) btn.click(); else loadSubs();
-  if (token) Array.prototype.forEach.call(document.querySelectorAll('.topnav a'), function (a) {
-    a.href = a.getAttribute('href') + '?token=' + encodeURIComponent(token);
+  // la barre d'icônes change seulement l'ancre (#lib, #chans…) : on ouvre la section demandée
+  window.addEventListener('hashchange', function () {
+    var b = document.querySelector('[data-tab="' + location.hash.replace('#', '') + '"]');
+    if (b && b.getAttribute('aria-selected') !== 'true') b.click();
   });
+  // recherche dans les paramètres : on ne garde que les sections dont le nom ou la description correspond
+  $('gq').oninput = function () {
+    var q = this.value.trim().toLowerCase();
+    Array.prototype.forEach.call(document.querySelectorAll('.setnav [data-tab]'), function (b) {
+      var txt = (b.textContent + ' ' + tr(b.getAttribute('data-sub') || '')).toLowerCase();
+      b.hidden = !!q && txt.indexOf(q) < 0;
+    });
+  };
+  $('gq').onkeydown = function (e) {
+    if (e.key !== 'Enter') return;
+    var b = document.querySelector('.setnav [data-tab]:not([hidden])');
+    if (b) { b.click(); this.blur(); }
+  };
   status();
 })();

@@ -45,7 +45,7 @@ id luciole >/dev/null 2>&1 || useradd --system --home-dir /var/lib/luciole --she
 install -d -o luciole -g luciole -m 750 /var/lib/luciole
 install -d -m 755 /opt/luciole /opt/luciole/luciole
 rm -f /opt/luciole/luciole/*.py /opt/luciole/luciole/*.pyc
-install -m 644 luciole/*.py luciole/*.html luciole/*.js /opt/luciole/luciole/
+install -m 644 luciole/*.py luciole/*.html luciole/*.js luciole/*.css /opt/luciole/luciole/
 
 install -d -m 750 -g luciole /etc/luciole
 if [ ! -f /etc/luciole/config.toml ]; then
@@ -92,6 +92,8 @@ if [ "$CURRENT_W" = true ]; then
 else
     echo "   lecture seule (LUCIOLE_ECRITURE=oui sh install.sh pour changer)"
 fi
+# lecture des chaînes dans la page web : ffmpeg recopie le flux en MP4 pour le navigateur
+command -v ffmpeg >/dev/null 2>&1 || { echo "   installation de ffmpeg (lecture dans le navigateur)"; apt-get install -y -q ffmpeg; }
 
 echo "== Services"
 # le service peut réécrire ce fichier depuis la page web (onglet Configuration) ; personne d'autre ne le lit
