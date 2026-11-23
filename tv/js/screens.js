@@ -209,12 +209,12 @@ function SetupScreen(first) {
 function HomeScreen() {
   var s = baseScreen('home', headerHTML('home') +
     '<div class="home-scroll scroll-y" data-pad="0"><div class="home-in">' +
-    '<div class="hero2"><div class="hero2-img"></div><div class="hero2-shade"></div><div class="hero2-float hidden"></div>' +
+    '<div class="hero2"><div class="hero2-img"></div><div class="hero2-shade"></div>' +
     '<div class="hero2-txt"></div><div class="dots"></div></div>' +
     '<div class="home-rows"></div></div></div><div class="state"></div>');
   var data = null, hero = $('.hero2-txt', s.el), rows = $('.home-rows', s.el), state = $('.state', s.el);
   var art = $('.hero2-img', s.el), dots = $('.dots', s.el), heroList = [], heroIdx = 0, heroTimer = null, heroTouched = 0;
-  var scroller = $('.home-scroll', s.el), flt = $('.hero2-float', s.el), refreshT = null;
+  var scroller = $('.home-scroll', s.el), refreshT = null;
 
   function load(quiet) {
     if (!quiet) { state.innerHTML = loadingHTML(); state.classList.remove('hidden'); }
@@ -233,16 +233,13 @@ function HomeScreen() {
                plot: m.plot || '', added: m.added, fresh: true };
     });
   }
-  function renderHero() {
-    var h = heroList[heroIdx];
-    if (!h) {
-      art.style.backgroundImage = '';
-      hero.innerHTML = '<div class="h2-kick">' + tr('Bienvenue') + '</div><h1>Luciole</h1>' +
-        '<p class="h2-plot">' + tr('Le catalogue est vide pour l’instant. Vérifiez la synchronisation dans les Réglages.') + '</p>' +
-        '<div class="actions"><button class="btn light focusable" data-default data-nav="settings" data-key="hero-play">' + tr('Réglages') + '</button></div>';
-      dots.innerHTML = '';
-      return;
-    }
+  /* La bannière : chaque nouveauté est une « couche » (fond, et jaquette flottante s'il n'y a pas de vrai fond).
+     La nouvelle couche est posée invisible ; le texte ne change qu'une fois ses images chargées par le téléviseur,
+     puis elle apparaît en fondu par-dessus l'ancienne. Ainsi le résumé et l'image changent ensemble. */
+  var heroGen = 0;
+  function heroBg(h) { return h ? (h.posterOnly ? h.posterBig : (h.backdrop || h.poster)) : ''; }
+  function heroText(h) {
+    var keep = Focus.current && hero.contains(Focus.current) ? Focus.current.getAttribute('data-key') : null;
     var meta = !h.added ? '' : tr(h.kind === 'series' ? 'Mise à jour {d}' : 'Ajouté {d}', { d: dayLabel(h.added) });
     hero.innerHTML = '<div class="h2-kick">' + tr('Nouveauté') + ' · ' + tr(h.kind === 'series' ? 'Série' : 'Film') + '</div>' +
       '<h1>' + esc(h.name) + '</h1>' +
@@ -251,33 +248,73 @@ function HomeScreen() {
       '<div class="actions"><button class="btn light focusable" data-default data-act="hero-play" data-key="hero-play">' +
       ICON.play + tr('Regarder') + '</button>' +
       '<button class="btn focusable" data-act="hero-open" data-key="hero-open">' + tr('Découvrir') + ICON.arrowRight + '</button></div>';
-    var bg = h.posterOnly ? h.posterBig : (h.backdrop || h.poster);
-    art.style.backgroundImage = bg ? 'url("' + API.img(bg) + '")' : '';
-    art.classList.toggle('blurred', !!h.posterOnly);
-    flt.innerHTML = h.posterOnly && h.posterBig ? '<img src="' + esc(API.img(h.posterBig)) + '" alt="">' : '';
-    flt.classList.toggle('hidden', !h.posterOnly);
-    preload(heroIdx + 1);
+    chainRows();
+    if (keep) { var n = hero.querySelector('[data-key="' + keep + '"]'); if (n) Focus.set(n, true); }
     dots.innerHTML = heroList.length > 1 ? heroList.map(function (_, i) {
       return '<i class="' + (i === heroIdx ? 'on' : '') + '"></i>';
     }).join('') : '';
   }
-  /* l'image de la nouveauté suivante est chargée d'avance : le texte et l'image changent ensemble */
-  var loaded = {};
-  function heroBg(h) { return h ? (h.posterOnly ? h.posterBig : (h.backdrop || h.poster)) : ''; }
-  function preload(i, done) {
-    var h = heroList[(i + heroList.length) % (heroList.length || 1)], u = heroBg(h);
-    if (!u || loaded[u] === true) { if (done) done(); return; }
-    var im = new Image(), fin = false;
-    var end = function () { if (fin) return; fin = true; loaded[u] = true; if (done) done(); };
-    im.onload = end;
-    // le fond ne se charge pas : on met la jaquette en avant plutôt qu'un fond noir
-    im.onerror = function () { if (!h.posterOnly) { h.posterOnly = true; h.failed = true; } end(); };
-    setTimeout(end, 4000);                  // trop long : on passe quand même
-    im.src = API.img(u);
+  function renderHero(after) {
+    var h = heroList[heroIdx], my = ++heroGen;
+    if (!h) {
+      art.innerHTML = '';
+      hero.innerHTML = '<div class="h2-kick">' + tr('Bienvenue') + '</div><h1>Luciole</h1>' +
+        '<p class="h2-plot">' + tr('Le catalogue est vide pour l’instant. Vérifiez la synchronisation dans les Réglages.') + '</p>' +
+        '<div class="actions"><button class="btn light focusable" data-default data-nav="settings" data-key="hero-play">' + tr('Réglages') + '</button></div>';
+      dots.innerHTML = '';
+      return;
+    }
+    var bg = heroBg(h);
+    var layer = el('<div class="hl">' +
+      (bg ? '<img class="hl-bg' + (h.posterOnly ? ' blurred' : '') + '" alt="" src="' + esc(API.img(bg)) + '">' : '') +
+      (h.posterOnly && h.posterBig ? '<div class="hero2-float"><img alt="" src="' + esc(API.img(h.posterBig)) + '"></div>' : '') + '</div>');
+    art.appendChild(layer);
+    var imgs = $$('img', layer), left = imgs.length, done = false;
+    art.setAttribute('data-shown', h.kind + ':' + h.id);
+    // première affichage : le texte tout de suite (les boutons doivent exister), l'image suit en fondu
+    var first = !hero.querySelector('h1');
+    if (first) heroText(h);
+    function commit() {
+      if (done) return; done = true;
+      if (my !== heroGen) { if (layer.parentNode) layer.parentNode.removeChild(layer); return; }
+      if (!first) heroText(h);
+      layer.classList.add('on');
+      // les anciennes couches disparaissent après le fondu
+      setTimeout(function () {
+        $$('.hl', art).forEach(function (l) { if (l !== layer && l.parentNode) l.parentNode.removeChild(l); });
+      }, 600);
+      if (after) after();
+      preload(heroIdx + 1);
+    }
+    if (!left) return commit();
+    imgs.forEach(function (im) {
+      var fin = function () { if (--left <= 0) commit(); };
+      im.onload = fin;
+      im.onerror = function () {
+        // le fond ne se charge pas : on recommence avec la jaquette mise en avant, plutôt qu'un fond noir
+        if (im.classList.contains('hl-bg') && !h.posterOnly) {
+          h.posterOnly = true; done = true;
+          if (layer.parentNode) layer.parentNode.removeChild(layer);
+          if (my === heroGen) renderHero(after);
+          return;
+        }
+        fin();
+      };
+    });
+    setTimeout(commit, 5000);                 // trop long : on passe quand même
   }
-  function showHero(i) {
-    var want = (i + heroList.length) % heroList.length;
-    preload(want, function () { heroIdx = want; renderHero(); });
+  /* la nouveauté suivante est demandée d'avance au serveur (cache du navigateur du téléviseur) */
+  var warmed = {};
+  function preload(i) {
+    var h = heroList[(i + heroList.length) % (heroList.length || 1)], u = heroBg(h);
+    if (!u || warmed[u]) return;
+    warmed[u] = true;
+    var im = new Image(); im.src = API.img(u);
+    if (h.posterOnly && h.posterBig) { var p2 = new Image(); p2.src = API.img(h.posterBig); }
+  }
+  function showHero(i, after) {
+    heroIdx = (i + heroList.length) % heroList.length;
+    renderHero(after);
   }
   /* rotation toutes les 8 secondes ; elle s'arrête tant qu'on est sur les boutons de la bannière ou dans les rangées */
   function rotate() {
@@ -302,8 +339,9 @@ function HomeScreen() {
   function render() {
     buildHeroList();
     if (heroIdx >= heroList.length) heroIdx = 0;
-    renderHero();
-    if (heroList.length) preload(heroIdx, function () { if (heroList[heroIdx] && heroList[heroIdx].failed) renderHero(); });
+    // au rafraîchissement, on ne refait la bannière que si la nouveauté affichée a changé
+    var shown = art.getAttribute('data-shown'), cur = heroList[heroIdx];
+    if (!cur || shown !== cur.kind + ':' + cur.id) renderHero();
     rotate();
     var out = '', rc = data.recent_channels || [];
     if (rc.length) out += section(tr('Chaînes récentes'), 'recent', rc.map(function (c, i) { return chanCardHTML(c, i, 'rc'); }).join(''));
@@ -376,9 +414,8 @@ function HomeScreen() {
     }
     // droite sur « Découvrir » : nouveauté suivante
     if (heroList.length > 1 && n && n.getAttribute('data-act') === 'hero-open' && k === KEY.RIGHT) {
-      preload(heroIdx + 1, function () {
-        heroIdx = (heroIdx + 1) % heroList.length;
-        renderHero(); rotate(); chainRows();
+      showHero(heroIdx + 1, function () {
+        rotate();
         var f = $('[data-key="hero-open"]', s.el); if (f) Focus.set(f, true);
       });
       return true;

@@ -2,8 +2,9 @@
 
 ## Remix (branche remix) — accueil de la TV
 
-- Bannière : l'image de la nouveauté suivante est chargée d'avance ; le texte et l'image changent **ensemble**
-  (le résumé n'est plus en avance sur l'image).
+- Bannière : chaque nouveauté est une couche d'images posée invisible ; le texte ne change qu'une fois ces images
+  chargées par le téléviseur, puis la couche apparaît en fondu : le texte et l'image changent **ensemble**
+  (sur la TV de 2017, l'image arrivait une à deux secondes après le résumé).
 - Bannière sans vrai fond (ou fond introuvable) : la jaquette n'est plus étirée et floue ; elle **flotte, nette, à droite**,
   sur un fond flouté tiré d'elle.
 - Les programmes des chaînes récentes et favorites se mettent à jour toutes les 3 minutes et au réveil du téléviseur
