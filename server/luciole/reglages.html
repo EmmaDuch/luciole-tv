@@ -212,6 +212,8 @@
   .pick .lib { margin-top:6px; display:inline-block; max-width:100%; font-size:12px; padding:2px 8px; border-radius:6px;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:rgba(var(--accent-rgb),.15); color:var(--accent); }
   .pick .lib.none { background:rgba(255,255,255,.06); color:var(--muted); }
+  .pl-opt { flex:1; min-width:220px; padding:12px 14px; border-radius:12px; background:var(--card); border:1px solid var(--line); cursor:pointer; }
+  .pl-opt:has(input:checked) { border-color:rgba(var(--accent-rgb),.6); background:rgba(var(--accent-rgb),.08); }
 </style>
 <link rel="stylesheet" href="remix.css">
 </head>
@@ -228,10 +230,11 @@
 </header>
 <div class="page"><div class="setlayout">
   <nav class="setnav" role="tablist">
-    <div class="sn-title">Paramètres</div>
+    <div class="sn-title">Configuration</div>
     <div class="sn-grp">Application</div>
     <button role="tab" data-tab="subs" data-sub="État de vos abonnements, échéances et connexions." aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4z"/><path d="M4 10h16"/></svg><span>Abonnements</span></button>
-    <button role="tab" data-tab="conf" data-sub="Abonnements, réseau, TMDB et synchronisation, sans terminal." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></svg><span>Configuration</span></button>
+    <button role="tab" data-tab="conf" data-sub="Abonnements, réseau, TMDB et synchronisation, sans terminal." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></svg><span>Serveur</span></button>
+    <button role="tab" data-tab="play" data-sub="Le lecteur de la page web et la façon de relayer les flux." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg><span>Lecture</span></button>
     <button role="tab" data-tab="tv" data-sub="Démarrage automatique de Luciole avec le téléviseur." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Téléviseur</span></button>
     <div class="sn-grp">Bibliothèque</div>
     <button role="tab" data-tab="lib" data-sub="Vos catégories et les titres que vous gardez." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M15.5 5.1l3.8-1 3 15.4-3.8 1z"/></svg><span>Bibliothèque</span></button>
@@ -439,6 +442,28 @@
   </section>
 
   <!-- ================= CONFIGURATION ================= -->
+  <!-- ================= LECTURE (page web) ================= -->
+  <section id="t-play" hidden>
+    <div class="panel">
+      <h3 style="margin-top:0">Lecteur</h3>
+      <p class="muted">Comme dans IPTVnator. Réglage propre à ce navigateur.</p>
+      <div class="row" style="gap:16px;flex-wrap:wrap">
+        <label class="pl-opt"><input type="radio" name="wplayer" value="html5"> <b>HTML5</b><br><span class="muted">Le lecteur du navigateur : le plus léger.</span></label>
+        <label class="pl-opt"><input type="radio" name="wplayer" value="videojs"> <b>Video.js</b><br><span class="muted">Commandes plus complètes, vitesse de lecture.</span></label>
+        <label class="pl-opt"><input type="radio" name="wplayer" value="artplayer"> <b>ArtPlayer</b><br><span class="muted">Image dans l'image, plein écran dans la page, réglages.</span></label>
+      </div>
+      <h3>Relais par le serveur</h3>
+      <div class="row" style="gap:16px;flex-wrap:wrap">
+        <label class="pl-opt"><input type="radio" name="wrelay" value="auto"> <b>Automatique</b><br><span class="muted">Le flux tel quel (rapide) ; ffmpeg seulement si le navigateur ne sait pas le lire.</span></label>
+        <label class="pl-opt"><input type="radio" name="wrelay" value="direct"> <b>Toujours direct</b><br><span class="muted">Jamais de conversion.</span></label>
+        <label class="pl-opt"><input type="radio" name="wrelay" value="ffmpeg"> <b>Toujours ffmpeg</b><br><span class="muted">Plus lent à démarrer, mais lit presque tout.</span></label>
+      </div>
+      <p class="ok" id="wpsaved"></p>
+      <p class="muted" id="wpnote">Video.js, ArtPlayer et mpegts.js (pour le direct en .ts) sont chargés depuis internet (jsDelivr) par ce navigateur.
+        Sans internet, la page reste sur le lecteur HTML5 et la conversion par ffmpeg.</p>
+    </div>
+  </section>
+
   <section id="t-conf" hidden>
     <p class="help">Le fichier <code id="cfpath">config.toml</code> du serveur, sans terminal. Les mots de passe et la clé TMDB
       ne sont jamais renvoyés à cette page : laissez le champ vide pour garder celui enregistré.

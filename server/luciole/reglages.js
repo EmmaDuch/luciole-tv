@@ -1811,7 +1811,23 @@
     }).catch(function (e) { $('cfsave').disabled = false; say('cfsavemsg', tr('Erreur : {m}', { m: e.message }), true); });
   };
 
+  /* Lecture : réglages de ce navigateur (lecteur et relais), lus par webplayer.js */
+  function loadPlay() {
+    function get(k, d) { try { var v = JSON.parse(localStorage.getItem('luciole.web.' + k)); return v == null ? d : v; } catch (e) { return d; } }
+    [['wplayer', 'player', 'html5'], ['wrelay', 'relay', 'auto']].forEach(function (x) {
+      var cur = get(x[1], x[2]);
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="' + x[0] + '"]'), function (r) {
+        r.checked = r.value === cur;
+        r.onchange = function () {
+          try { localStorage.setItem('luciole.web.' + x[1], JSON.stringify(r.value)); } catch (e) { /* navigation privée */ }
+          say('wpsaved', tr('Enregistré pour ce navigateur.'));
+        };
+      });
+    });
+    return Promise.resolve();
+  }
   var LOAD = {
+    play: loadPlay,
     subs: loadSubs, lib: loadLib,
     bq: function () { return loadBouquets(true); },
     chans: function () { return fillCatSelect('ccat').then(loadChans); },
@@ -1829,7 +1845,7 @@
       $('set-sub').textContent = tr(b.getAttribute('data-sub') || '');
       if (location.hash.replace('#', '') !== tab) history.replaceState(null, '', '#' + tab);
       window.scrollTo(0, 0);
-      ['subs', 'lib', 'bq', 'chans', 'items', 'medias', 'tv', 'names', 'guide', 'cats', 'conf'].forEach(function (t) { $('t-' + t).hidden = t !== tab; });
+      ['subs', 'lib', 'bq', 'chans', 'items', 'medias', 'tv', 'names', 'guide', 'cats', 'conf', 'play'].forEach(function (t) { $('t-' + t).hidden = t !== tab; });
       LOAD[tab]();
     };
   });

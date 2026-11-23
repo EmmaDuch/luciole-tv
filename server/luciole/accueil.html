@@ -133,6 +133,83 @@
   .pl-info .nx b { color:var(--accent); font-weight:600; }
   .pl-acts { display:flex; gap:8px; flex-shrink:0; }
   @media (max-width: 1250px) { .live3 { grid-template-columns:240px 340px 1fr; } }
+  /* ---------- lecteur (HTML5, Video.js, ArtPlayer) ---------- */
+  .wp-box { position:absolute; inset:0; background:#000; }
+  .wp-box video { width:100%; height:100%; background:#000; display:block; }
+  .wp-box .video-js { width:100%; height:100%; }
+  .wp-box .wp-art { width:100%; height:100%; }
+  .video-js .vjs-play-progress, .video-js .vjs-volume-level { background-color:var(--accent); }
+  .video-js .vjs-big-play-button { border-color:var(--accent); }
+
+  /* ---------- Films / Séries : catégories à gauche, affiches à droite ---------- */
+  .vod2 { display:grid; grid-template-columns:280px 1fr; height:calc(100vh - 62px); }
+  .vmain { min-width:0; overflow:auto; padding:22px 30px 60px; }
+  .vtop { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+  .vtop h1 { margin:0; font-size:26px; }
+  .vtop input { margin-left:auto; width:260px; padding:8px 12px; border-radius:9px; border:1px solid var(--line); background:var(--card);
+    color:var(--text); font:inherit; font-size:14px; outline:none; }
+  .vtop input:focus { border-color:rgba(var(--accent-rgb),.7); }
+  .pgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:22px 16px; }
+  .pc { cursor:pointer; min-width:0; }
+  .pc .art { position:relative; aspect-ratio:2/3; border-radius:10px; overflow:hidden; background:var(--card2);
+    display:flex; align-items:flex-end; padding:10px; font-weight:700; color:var(--soft); transition:transform .15s, box-shadow .15s; }
+  .pc .art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .pc:hover .art { transform:translateY(-3px); box-shadow:0 0 0 2px var(--accent), 0 12px 30px rgba(0,0,0,.4); }
+  .pc .pg { position:absolute; left:0; right:0; bottom:0; height:4px; background:rgba(0,0,0,.5); }
+  .pc .pg i { display:block; height:100%; background:var(--accent); }
+  .pc .t { margin-top:8px; font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pc .s { font-size:12px; color:var(--muted); }
+  .more { display:block; margin:26px auto 0; }
+  .lchips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
+  .lchip { border:1px solid var(--line); background:var(--card); color:var(--soft); border-radius:999px; padding:6px 14px; cursor:pointer; font:inherit; font-size:13.5px; }
+  .lchip.on { background:rgba(var(--accent-rgb),.14); border-color:rgba(var(--accent-rgb),.55); color:var(--text); font-weight:600; }
+  .lchip .n { color:var(--muted); margin-left:6px; font-size:12px; }
+
+  /* ---------- fiche ---------- */
+  .modal { position:fixed; inset:0; z-index:40; background:rgba(8,10,12,.72); display:flex; align-items:flex-start; justify-content:center;
+    overflow:auto; padding:50px 20px; }
+  .sheet { position:relative; width:min(1100px, 100%); background:var(--panel); border-radius:18px; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.6); }
+  .sh-hero { position:relative; min-height:360px; padding:40px 40px 30px; display:flex; gap:30px; align-items:flex-end;
+    background:#101215 center/cover no-repeat; }
+  .sh-hero::before { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(20,22,26,.96) 30%, rgba(20,22,26,.55) 70%, rgba(20,22,26,.3)),
+    linear-gradient(180deg, rgba(32,35,41,0) 55%, var(--panel)); }
+  .sh-hero > * { position:relative; }
+  .sh-poster { width:190px; aspect-ratio:2/3; border-radius:12px; overflow:hidden; flex-shrink:0; background:var(--card2); box-shadow:0 14px 40px rgba(0,0,0,.5); }
+  .sh-poster img { width:100%; height:100%; object-fit:cover; }
+  .sh-txt { min-width:0; display:flex; flex-direction:column; gap:10px; }
+  .sh-txt h2 { margin:0; font-size:34px; line-height:1.1; }
+  .sh-logo { max-width:420px; max-height:120px; object-fit:contain; object-position:left; }
+  .sh-meta { color:var(--soft); font-size:14px; }
+  .sh-plot { color:var(--soft); margin:0; max-width:760px; }
+  .sh-cast { color:var(--muted); font-size:13px; max-width:760px; }
+  .sh-acts { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:6px; }
+  .sh-acts select { padding:9px 10px; border-radius:10px; background:var(--card2); color:var(--text); border:1px solid var(--line); font:inherit; font-size:14px; }
+  .sh-close { position:absolute; right:14px; top:14px; z-index:2; width:38px; height:38px; border-radius:50%; border:0; background:rgba(0,0,0,.45);
+    color:#fff; font-size:20px; cursor:pointer; }
+  .sh-body { padding:6px 40px 34px; }
+  .seasons { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 16px; }
+  .eps { display:flex; flex-direction:column; gap:8px; }
+  .ep { display:flex; align-items:center; gap:14px; padding:10px 12px; border-radius:10px; background:var(--card); cursor:pointer; }
+  .ep:hover { background:var(--card2); box-shadow:inset 3px 0 0 var(--accent); }
+  .ep .no { width:40px; text-align:center; font-weight:800; color:var(--muted); }
+  .ep .mid { flex:1; min-width:0; }
+  .ep .t { font-weight:600; }
+  .ep .s { font-size:12.5px; color:var(--muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .ep .pg { width:90px; height:4px; border-radius:4px; background:rgba(255,255,255,.1); overflow:hidden; }
+  .ep .pg i { display:block; height:100%; background:var(--accent); }
+
+  /* ---------- lecture d'un film ou d'un épisode ---------- */
+  .pmodal { position:fixed; inset:0; z-index:50; background:#000; display:flex; flex-direction:column; }
+  .pm-head { position:absolute; left:0; right:0; top:0; z-index:3; display:flex; align-items:center; gap:14px; padding:14px 18px;
+    background:linear-gradient(180deg, rgba(0,0,0,.75), transparent); transition:opacity .3s; }
+  .pmodal.idle .pm-head { opacity:0; }
+  .pm-head h3 { margin:0; font-size:17px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pm-head .mode { font-size:12px; color:var(--muted); }
+  .pm-box { position:relative; flex:1; }
+  .pm-head .back { width:38px; height:38px; border:0; border-radius:10px; background:rgba(255,255,255,.1); color:#fff; display:flex;
+    align-items:center; justify-content:center; cursor:pointer; }
+  .pm-head .back svg { width:20px; height:20px; }
+
 </style>
 <link rel="stylesheet" href="remix.css">
 </head>
@@ -188,7 +265,7 @@
     </div>
     <div class="col player">
       <div class="pl-video" id="plv">
-        <video id="vid" controls playsinline hidden></video>
+        <div class="wp-box" id="plbox" hidden></div>
         <div class="pl-empty" id="plempty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 3l4 3 4-3M10 10v5l4-2.5z"/></svg>
           <span>Veuillez sélectionner une chaîne pour démarrer la lecture</span></div>
         <div class="pl-msg" id="plmsg" hidden></div>
@@ -196,9 +273,41 @@
       <div class="pl-info" id="plinfo" hidden></div>
     </div>
   </div>
+
+  <!-- ================= FILMS / SÉRIES ================= -->
+  <div class="vod2" id="v-vod" hidden>
+    <div class="col cats">
+      <div class="col-h"><h2 id="vcats-h">Catégories</h2><button class="ibtn" id="vfind" aria-label="Filtrer les catégories"></button></div>
+      <input class="cfilter" id="vcq" type="search" placeholder="Filtrer les catégories" aria-label="Filtrer les catégories" hidden>
+      <div class="list" id="vcats"></div>
+    </div>
+    <div class="vmain" id="vmain">
+      <div class="vtop"><h1 id="vtitle">Films</h1><span class="badge-n" id="vcount">0</span>
+        <input id="vq" type="search" placeholder="Rechercher un titre…" aria-label="Rechercher un titre"></div>
+      <div class="pgrid" id="vgrid"></div>
+      <button class="btn more" id="vmore" hidden>Afficher plus</button>
+    </div>
+  </div>
+
+  <!-- ================= BIBLIOTHÈQUE ================= -->
+  <div class="vmain" id="v-lib" hidden style="height:calc(100vh - 62px)">
+    <div class="vtop"><h1>Bibliothèque</h1><span class="badge-n" id="lcount">0</span></div>
+    <div class="lchips" id="lkind"><button class="lchip on" data-k="movie">Films</button><button class="lchip" data-k="series">Séries</button></div>
+    <div class="lchips" id="lcats"></div>
+    <div class="pgrid" id="lgrid"></div>
+  </div>
+</div>
+
+<!-- fiche d'un film ou d'une série -->
+<div class="modal" id="sheet" hidden></div>
+<!-- lecture d'un film ou d'un épisode -->
+<div class="pmodal" id="pmodal" hidden>
+  <div class="pm-head"><button class="back" id="pmclose" aria-label="Fermer"></button><h3 id="pmtitle"></h3><span class="mode" id="pmmode"></span></div>
+  <div class="pm-box"><div class="wp-box" id="pmbox"></div><div class="pl-msg" id="pmmsg" hidden></div></div>
 </div>
 
 <script src="i18n.js"></script>
+<script src="webplayer.js"></script>
 <script src="remix.js"></script>
 <script>
 (function () {
@@ -438,38 +547,237 @@
   }
   function msg(t) { $('plmsg').hidden = !t; $('plmsg').textContent = t || ''; }
 
-  /* ----- lecture : le serveur relaie le flux (une seule connexion par abonnement) ----- */
-  var vid = $('vid');
-  function hardStop() {
-    // on coupe vraiment : sans ça, le navigateur garde la connexion ouverte et l'abonnement reste occupé
-    try { vid.pause(); } catch (e) { /* rien */ }
-    vid.removeAttribute('src');
-    try { vid.load(); } catch (e) { /* rien */ }
-  }
+  /* ----- lecture : HTML5, Video.js ou ArtPlayer (Configuration → Lecture) ; le serveur relaie le flux ----- */
+  var wp = WebPlayer.create($('plbox'));
   function play(ch) {
     if (!ch) return;
-    hardStop();
+    wp.stop();
     playing = ch; sel = ch;
-    $('plempty').hidden = true; vid.hidden = false;
+    $('plempty').hidden = true; $('plbox').hidden = false;
     msg(tr('Connexion à {n}…', { n: ch.name }));
-    vid.src = 'relay?id=' + ch.id + '&t=' + Date.now() + (token ? '&token=' + encodeURIComponent(token) : '');
-    var pr = vid.play(); if (pr && pr.catch) pr.catch(function () { /* lecture lancée par le bouton du lecteur */ });
     renderChans(); info(ch);
+    api('GET', '/api/webplay?kind=live&id=' + ch.id).then(function (d) {
+      if (playing !== ch) return;
+      wp.load({ direct: d.direct, mp4: d.mp4, type: d.type, live: true, ffmpeg: d.ffmpeg, token: token,
+        onState: function (t) { msg(t ? tr(t) : ''); }, onFail: function (t) { msg(tr(t)); } });
+    }).catch(function (e) { msg(e.message); });
   }
   function stop() {
-    hardStop(); playing = null; msg('');
-    vid.hidden = true; $('plempty').hidden = false;
+    wp.stop(); playing = null; msg('');
+    $('plbox').hidden = true; $('plempty').hidden = false;
     api('POST', '/relay/stop', {}).catch(function () {});
     renderChans(); info(sel);
   }
-  vid.addEventListener('playing', function () { msg(''); });
-  vid.addEventListener('waiting', function () { if (playing) msg(tr('Mise en mémoire…')); });
-  vid.addEventListener('error', function () {
-    if (!playing) return;
-    msg(tr('Lecture impossible : flux illisible par le navigateur, ffmpeg absent ou abonnement déjà occupé.'));
-  });
   window.addEventListener('pagehide', function () {
-    if (playing) navigator.sendBeacon('relay/stop' + (token ? '?token=' + encodeURIComponent(token) : ''));
+    navigator.sendBeacon('relay/stop' + (token ? '?token=' + encodeURIComponent(token) : ''));
+  });
+
+  /* ================= Films, Séries, Bibliothèque ================= */
+  function posterCard(it) {
+    var p = it.progress;
+    return '<div class="pc" data-kind="' + it.kind + '" data-id="' + it.id + '"><div class="art">' + esc(it.name) +
+      (it.poster ? '<img loading="lazy" src="' + esc(img(it.poster)) + '" alt="" onerror="this.remove()">' : '') +
+      (p && p.pct ? '<span class="pg"><i style="width:' + p.pct + '%"></i></span>' : '') + '</div>' +
+      '<div class="t">' + esc(it.name) + '</div>' + (it.year ? '<div class="s">' + esc(it.year) + '</div>' : '') + '</div>';
+  }
+  var V = { kind: 'vod', cats: [], cat: 'all', items: [], total: 0, q: '', req: 0, loaded: {} };
+  function vodRoute(kind) {
+    var first = V.kind !== kind || !V.loaded[kind];
+    V.kind = kind;
+    $('vtitle').textContent = tr(kind === 'vod' ? 'Films' : 'Séries');
+    if (!first) return;
+    V.loaded[kind] = true; V.cat = 'all'; V.q = ''; $('vq').value = '';
+    api('GET', '/api/categories?kind=' + kind).then(function (d) {
+      V.cats = [{ id: 'all', name: tr(kind === 'vod' ? 'Tous les films' : 'Toutes les séries') }].concat(d);
+      renderVCats();
+    }).catch(function () {});
+    loadV(true);
+  }
+  function renderVCats() {
+    var f = ($('vcq').value || '').toLowerCase();
+    $('vcats').innerHTML = V.cats.filter(function (c) { return !f || (c.name || '').toLowerCase().indexOf(f) >= 0; }).map(function (c) {
+      return '<button class="cat' + (c.id === V.cat ? ' on' : '') + '" data-cat="' + esc(c.id) + '"><span class="nm">' + esc(c.name) + '</span>' +
+        (c.locked ? '<span class="lk">🔒</span>' : '') + (c.count ? '<span class="n">' + c.count + '</span>' : '') + '</button>';
+    }).join('');
+  }
+  function loadV(reset) {
+    var my = ++V.req;
+    if (reset) { V.items = []; $('vgrid').innerHTML = '<div class="empty">' + tr('Chargement…') + '</div>'; $('vmain').scrollTop = 0; }
+    var path = V.q ? '/api/search?q=' + encodeURIComponent(V.q)
+      : '/api/' + (V.kind === 'vod' ? 'vod' : 'series') + '?cat=' + encodeURIComponent(V.cat) + '&offset=' + V.items.length + '&limit=60';
+    api('GET', path).then(function (d) {
+      if (my !== V.req) return;
+      var list = V.q ? (V.kind === 'vod' ? d.vod : d.series) || [] : d.items;
+      V.items = V.items.concat(list); V.total = V.q ? list.length : d.total;
+      $('vcount').textContent = V.total;
+      $('vgrid').innerHTML = V.items.length ? V.items.map(posterCard).join('')
+        : '<div class="empty">' + tr(V.q ? 'Aucun titre trouvé.' : 'Aucun titre dans cette catégorie.') + '</div>';
+      $('vmore').hidden = V.q || V.items.length >= V.total;
+    }).catch(function (e) { $('vgrid').innerHTML = '<div class="empty bad">' + esc(e.message) + '</div>'; });
+  }
+  $('vcats').onclick = function (e) {
+    var b = e.target.closest('[data-cat]'); if (!b) return;
+    V.cat = b.getAttribute('data-cat'); V.q = ''; $('vq').value = ''; renderVCats(); loadV(true);
+  };
+  $('vfind').innerHTML = S.svg('search');
+  $('vfind').onclick = function () { $('vcq').hidden = !$('vcq').hidden; if (!$('vcq').hidden) $('vcq').focus(); else { $('vcq').value = ''; renderVCats(); } };
+  $('vcq').oninput = renderVCats;
+  var vqt;
+  $('vq').oninput = function () {
+    clearTimeout(vqt); var q = this.value.trim();
+    vqt = setTimeout(function () { V.q = q.length >= 2 ? q : ''; loadV(true); }, 300);
+  };
+  $('vmore').onclick = function () { loadV(false); };
+  $('vmain').addEventListener('scroll', function () {
+    var m = this; if (!V.q && V.items.length < V.total && m.scrollTop + m.clientHeight > m.scrollHeight - 600 && !$('vmore').hidden) { $('vmore').hidden = true; loadV(false); }
+  });
+
+  var L = { kind: 'movie', cat: 0, data: null };
+  function loadLib() {
+    api('GET', '/api/library?kind=' + L.kind + '&cat=' + L.cat).then(function (d) {
+      L.data = d;
+      $('lcount').textContent = d.total;
+      $('lcats').innerHTML = '<button class="lchip' + (!L.cat ? ' on' : '') + '" data-c="0">' + tr('Tout') + '</button>' +
+        d.cats.filter(function (c) { return c.count; }).map(function (c) {
+          return '<button class="lchip' + (c.id === L.cat ? ' on' : '') + '" data-c="' + c.id + '">' + esc(c.name) + '<span class="n">' + c.count + '</span></button>';
+        }).join('');
+      $('lgrid').innerHTML = d.items.length ? d.items.map(posterCard).join('')
+        : '<div class="empty">' + tr('Rien ici pour l’instant. Ajoutez des titres depuis une fiche, bouton « Bibliothèque ».') + '</div>';
+    }).catch(function (e) { $('lgrid').innerHTML = '<div class="empty bad">' + esc(e.message) + '</div>'; });
+  }
+  $('lkind').onclick = function (e) {
+    var b = e.target.closest('[data-k]'); if (!b) return;
+    L.kind = b.getAttribute('data-k'); L.cat = 0;
+    Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+    loadLib();
+  };
+  $('lcats').onclick = function (e) { var b = e.target.closest('[data-c]'); if (!b) return; L.cat = Number(b.getAttribute('data-c')); loadLib(); };
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('.pc[data-id]'); if (!c) return;
+    openSheet(c.getAttribute('data-kind'), Number(c.getAttribute('data-id')));
+  });
+
+  /* ----- fiche ----- */
+  function mins(sec) { var m = Math.round((sec || 0) / 60); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; }
+  function closeSheet() { $('sheet').hidden = true; $('sheet').innerHTML = ''; }
+  $('sheet').onclick = function (e) { if (e.target === this) closeSheet(); };
+  function openSheet(kind, id) {
+    var box = $('sheet');
+    box.hidden = false; box.innerHTML = '<div class="sheet"><div class="sh-body" style="padding:40px">' + tr('Chargement…') + '</div></div>';
+    api('GET', kind === 'series' ? '/api/series/detail?id=' + id : '/api/movie?id=' + id).then(function (m) {
+      var meta = [m.year, m.genre, m.duration ? mins(m.duration) : '', m.rating ? '★ ' + String(m.rating).replace('.', LANG === 'en' ? '.' : ',') : '']
+        .filter(Boolean).join(' · ');
+      var p = m.progress, resume = p && !p.done && p.position > 30;
+      var acts = '';
+      if (kind === 'series') {
+        var r = m.resume;
+        acts += '<button class="pbtn" id="shplay">' + tr(r ? 'Reprendre S{s} · É{e}' : 'Regarder', r ? { s: r.season, e: r.episode } : {}) + '</button>';
+      } else {
+        acts += '<button class="pbtn" id="shplay">' + (resume ? tr('Reprendre') + ' · ' + mins(p.position) : tr('Regarder')) + '</button>' +
+          (resume ? '<button class="btn" id="shstart">' + tr('Depuis le début') + '</button>' : '');
+        if (m.versions && m.versions.length > 1) {
+          acts += '<select id="shver" aria-label="' + tr('Version') + '"><option value="">' + tr('Version automatique') + '</option>' +
+            m.versions.map(function (v) { return '<option value="' + v.id + '"' + (v.id === m.version_pref ? ' selected' : '') + '>' + esc(v.label) + '</option>'; }).join('') + '</select>';
+        }
+      }
+      if (m.trailer) acts += '<a class="btn" target="_blank" rel="noopener" href="' + esc(S.link('trailer?v=' + encodeURIComponent(m.trailer))) + '">' + tr('Bande-annonce') + '</a>';
+      var bg = m.backdrop ? 'background-image:url(\'' + esc(img(m.backdrop)) + '\')' : '';
+      box.innerHTML = '<div class="sheet"><button class="sh-close" aria-label="' + tr('Fermer') + '">✕</button>' +
+        '<div class="sh-hero" style="' + bg + '">' +
+        '<div class="sh-poster">' + (m.poster ? '<img src="' + esc(img(m.poster.replace(/([?&])w=\d+/, '$1w=400'))) + '" alt="">' : '') + '</div>' +
+        '<div class="sh-txt">' + (m.logo ? '<img class="sh-logo" src="' + esc(img(m.logo)) + '" alt="' + esc(m.name) + '">' : '<h2>' + esc(m.name) + '</h2>') +
+        (meta ? '<div class="sh-meta">' + esc(meta) + '</div>' : '') +
+        (m.plot ? '<p class="sh-plot">' + esc(m.plot) + '</p>' : '') +
+        (m.director || m.cast ? '<div class="sh-cast">' + esc([m.director ? tr('Réalisation : {n}', { n: m.director }) : '', m.cast ? tr('Avec : {n}', { n: m.cast }) : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
+        '<div class="sh-acts">' + acts + '</div></div></div>' +
+        '<div class="sh-body" id="shbody"></div></div>';
+      box.querySelector('.sh-close').onclick = closeSheet;
+      if (kind === 'series') {
+        seasonsUI(m);
+        $('shplay').onclick = function () {
+          var r = m.resume, ep = null, sn = null;
+          (m.seasons || []).forEach(function (s) { s.episodes.forEach(function (e) {
+            if (!ep && (!r || (s.season === r.season && e.episode === r.episode))) { ep = e; sn = s.season; } }); });
+          if (ep) playEp(m, sn, ep, !!r);
+        };
+      } else {
+        var ver = function () { var v = $('shver'); return v && v.value ? v.value : ''; };
+        $('shplay').onclick = function () { playVod({ kind: 'movie', id: m.id, version: ver(), title: m.name, duration: m.duration, start: resume ? p.position : 0 }); };
+        if ($('shstart')) $('shstart').onclick = function () { playVod({ kind: 'movie', id: m.id, version: ver(), title: m.name, duration: m.duration, start: 0 }); };
+      }
+    }).catch(function (e) { box.innerHTML = '<div class="sheet"><div class="sh-body bad" style="padding:40px">' + esc(e.message) + '</div></div>'; });
+  }
+  function seasonsUI(m) {
+    var body = $('shbody'), seasons = m.seasons || [], cur = m.resume ? m.resume.season : (seasons[0] && seasons[0].season);
+    function draw() {
+      var s = seasons.filter(function (x) { return x.season === cur; })[0] || seasons[0];
+      body.innerHTML = '<div class="seasons">' + seasons.map(function (x) {
+        return '<button class="lchip' + (x.season === cur ? ' on' : '') + '" data-s="' + x.season + '">' + tr('Saison {n}', { n: x.season }) + '</button>';
+      }).join('') + '</div><div class="eps">' + (s ? s.episodes.map(function (e, i) {
+        var pg = e.progress;
+        return '<div class="ep" data-i="' + i + '"><span class="no">' + e.episode + '</span><div class="mid"><div class="t">' + esc(e.title) + '</div>' +
+          (e.plot ? '<div class="s">' + esc(e.plot) + '</div>' : '') + '</div>' +
+          (e.duration ? '<span class="muted">' + mins(e.duration) + '</span>' : '') +
+          (pg ? '<span class="pg"><i style="width:' + pg.pct + '%"></i></span>' : '') + '</div>';
+      }).join('') : '') + '</div>';
+      body.querySelector('.seasons').onclick = function (e) { var b = e.target.closest('[data-s]'); if (b) { cur = Number(b.getAttribute('data-s')); draw(); } };
+      body.querySelector('.eps').onclick = function (e) {
+        var r = e.target.closest('[data-i]'); if (!r || !s) return;
+        playEp(m, s.season, s.episodes[Number(r.getAttribute('data-i'))], true);
+      };
+    }
+    draw();
+  }
+  function playEp(m, season, e, resume) {
+    var p = e.progress;
+    playVod({ kind: 'episode', id: e.id, series: m.id, ext: e.ext, duration: e.duration,
+      title: m.name + ' · ' + tr('S{s} · É{e}', { s: season, e: e.episode }) + (e.title ? ' · ' + e.title : ''),
+      start: resume && p && !p.done ? p.position : 0 });
+  }
+
+  /* ----- lecture plein écran d'un film ou d'un épisode ----- */
+  var pw = WebPlayer.create($('pmbox')), pItem = null, idleT;
+  function pmsg(t) { $('pmmsg').hidden = !t; $('pmmsg').textContent = t || ''; }
+  function saveProg(pos, dur) {
+    if (!pItem || !pos) return;
+    var b = { kind: pItem.kind, id: pItem.id, position: Math.floor(pos), duration: Math.floor(dur || pItem.duration || 0) };
+    if (pItem.kind === 'episode') b.series_id = pItem.series;
+    api('POST', '/api/progress', b).catch(function () {});
+  }
+  function playVod(it) {
+    if (playing) stop();
+    pItem = it;
+    $('pmodal').hidden = false; $('pmtitle').textContent = it.title; $('pmmode').textContent = '';
+    pmsg(tr('Connexion…'));
+    var q = 'kind=' + it.kind + '&id=' + it.id + (it.series ? '&series=' + it.series : '') + (it.ext ? '&ext=' + encodeURIComponent(it.ext) : '') +
+      (it.version ? '&version=' + it.version : '');
+    api('GET', '/api/webplay?' + q).then(function (d) {
+      if (pItem !== it) return;
+      var direct = d.type === 'file' && d.direct.indexOf('media/') === 0 ? d.direct : d.direct;
+      pw.load({ direct: direct, mp4: d.mp4, type: d.type, live: false, ffmpeg: d.ffmpeg, token: token, start: it.start || 0, duration: it.duration,
+        onState: function (t) { pmsg(t ? tr(t) : ''); $('pmmode').textContent = pwMode(); },
+        onFail: function (t) { pmsg(tr(t)); }, onTime: saveProg });
+    }).catch(function (e) { pmsg(e.message); });
+  }
+  function pwMode() {
+    var P = WebPlayer.prefs();
+    return { html5: 'HTML5', videojs: 'Video.js', artplayer: 'ArtPlayer' }[P.player] || '';
+  }
+  function closePlayer() {
+    if (pItem) saveProg(pw.position(), pw.duration());
+    pw.stop(); pItem = null; pmsg('');
+    $('pmodal').hidden = true;
+    api('POST', '/relay/stop', {}).catch(function () {});
+  }
+  $('pmclose').innerHTML = S.svg('back');
+  $('pmclose').onclick = closePlayer;
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!$('pmodal').hidden && !document.fullscreenElement) closePlayer();
+    else if (!$('sheet').hidden) closeSheet();
+  });
+  $('pmodal').addEventListener('mousemove', function () {
+    var m = this; m.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(function () { m.classList.add('idle'); }, 2500);
   });
 
   /* ----- recherche (barre du haut) ----- */
@@ -493,10 +801,13 @@
   function openLive(o) { pending = o || null; if (location.hash === '#live') route(); else location.hash = '#live'; }
   function route() {
     var h = location.hash.replace('#', '');
-    var live = h === 'live' || h === 'fav';
-    $('v-dash').hidden = live; $('v-live').hidden = !live;
-    document.title = 'Luciole – ' + tr(live ? 'TV en direct' : 'Tableau de bord');
-    if (!live) { if (playing) stop(); loadDash(); return; }
+    var live = h === 'live' || h === 'fav', vod = h === 'films' || h === 'series', lib = h === 'lib';
+    $('v-dash').hidden = live || vod || lib; $('v-live').hidden = !live; $('v-vod').hidden = !vod; $('v-lib').hidden = !lib;
+    document.title = 'Luciole – ' + tr(live ? 'TV en direct' : vod ? (h === 'films' ? 'Films' : 'Séries') : lib ? 'Bibliothèque' : 'Tableau de bord');
+    if (!live && playing) stop();
+    if (vod) return vodRoute(h === 'films' ? 'vod' : 'series');
+    if (lib) return loadLib();
+    if (!live) { loadDash(); return; }
     if (h === 'fav') cat = 'fav';
     var go = function () {
       if (searchQ) doSearch(searchQ);

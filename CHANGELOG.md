@@ -1,5 +1,21 @@
 # Changements
 
+## Remix (branche remix) — page web : regarder, et Configuration à part
+
+- La barre d'icônes sert à **regarder** : Tableau de bord, TV en direct, Chaînes favorites, puis **Films**, **Séries**
+  et **Bibliothèque**. Tout le réglage est sous l'engrenage, qui ouvre la **Configuration** (l'ancien onglet
+  « Configuration », qui édite config.toml, s'appelle maintenant « Serveur »).
+- Films et Séries : catégories à gauche (avec filtre), affiches à droite (recherche, chargement au fil du défilement) ;
+  Bibliothèque : Films / Séries et vos catégories. Un clic ouvre la **fiche** (fond, affiche ou logo, résumé,
+  distribution, version pour les films de la médiathèque, saisons et épisodes) ; **Regarder**, **Reprendre**, **Depuis le début**.
+  La progression est enregistrée comme sur la TV (reprise d'un appareil à l'autre).
+- **Trois lecteurs** au choix, comme IPTVnator : HTML5, Video.js, ArtPlayer (Configuration → Lecture, par navigateur).
+- **Relais direct** : le serveur passe le flux tel quel et le navigateur le décode (mpegts.js pour le direct en .ts,
+  lecture native pour les films en MP4, avance rapide comprise) : démarrage nettement plus rapide.
+  En automatique, si rien ne démarre, la page repasse d'elle-même par **ffmpeg** (son AC3, .mkv…). Toujours une seule
+  connexion par abonnement. Les fichiers lisibles de la médiathèque sont lus sans relais.
+- Video.js, ArtPlayer et mpegts.js sont chargés depuis jsDelivr par le navigateur ; sans internet, HTML5 et ffmpeg.
+
 ## Remix (branche remix) — retouches
 
 - TV : le choix de la version, la liste des **bonus** et la **catégorie de la Bibliothèque** s'ouvrent en **petit menu sous leur bouton**

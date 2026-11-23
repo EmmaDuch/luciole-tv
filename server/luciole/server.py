@@ -10,6 +10,7 @@ import os
 import re
 import threading
 import urllib.parse
+import urllib.error
 import sys
 import time
 from pathlib import Path
@@ -1815,6 +1816,57 @@ class Luciole:
             return {"url": self._replay_url(item_id, start, stop), "start": 0}
         raise ApiError(400, "kind doit valoir live, movie, episode ou replay")
 
+    # ---------- lecture dans la page web ----------
+    WEB_EXT = {".mp4", ".m4v", ".webm", ".mov"}
+    WEB_V = {"h264", "avc", "avc1", "vp8", "vp9", "av1"}
+    WEB_A = {"aac", "mp3", "opus", "vorbis", "mp4a"}
+
+    def _relay_src(self, kind, item_id):
+        """L'abonnement qui porte ce flux : une seule lecture web à la fois sur chacun."""
+        if kind == "live" and manual.is_manual(item_id):
+            return "manual"
+        return self._resolve(item_id)[2]
+
+    def relay_target(self, q):
+        """Le flux à relayer : adresse du fournisseur (ou chemin du fichier local) et abonnement concerné."""
+        kind, item_id = q.get("kind") or "live", to_int(q.get("id"))
+        if kind not in ("live", "movie", "episode"):
+            raise ApiError(400, "kind doit valoir live, movie ou episode")
+        d = self.play(dict(q, kind=kind))
+        if d.get("local"):
+            m = re.search(r"/media/(\d+)", d["url"])
+            f = m and self.db.execute("SELECT path FROM media_file WHERE id=?", (int(m.group(1)),)).fetchone()
+            if not f:
+                raise ApiError(404, "fichier inconnu")
+            return {"src": None, "input": f["path"], "play": d}
+        return {"src": self._relay_src(kind, item_id), "input": d["url"], "play": d}
+
+    def webplay(self, q):
+        """Ce que la page web doit lire : le flux direct si le navigateur sait le lire, sinon la copie MP4 par ffmpeg.
+        La page tente « direct » d'abord et repasse d'elle-même par ffmpeg en cas d'échec."""
+        kind, item_id = q.get("kind") or "live", to_int(q.get("id"))
+        d = self.play(dict(q, kind=kind, preview="1"))
+        keep = {k: q[k] for k in ("series", "ext", "version") if q.get(k)}
+        if d.get("version"):
+            keep["version"] = d["version"]
+        base = "kind=%s&id=%d%s" % (kind, item_id, "".join("&%s=%s" % (k, urllib.parse.quote(str(v))) for k, v in keep.items()))
+        out = {"start": d.get("start") or 0, "mp4": "relay?" + base + "&mode=mp4", "ffmpeg": relay.have_ffmpeg()}
+        if d.get("local"):
+            m = re.search(r"/media/(\d+)", d["url"])
+            f = m and self.db.execute("SELECT vcodec, acodec FROM media_file WHERE id=?", (int(m.group(1)),)).fetchone()
+            ext = os.path.splitext(d["url"])[1].lower()
+            ok = ext in self.WEB_EXT and (not f or (
+                (f["vcodec"] or "h264").lower() in self.WEB_V and (f["acodec"] or "aac").lower() in self.WEB_A))
+            out.update({"type": "file" if ok else "mp4", "direct": d["url"].lstrip("/")})
+            return out
+        if kind == "live":
+            fmt = os.path.splitext(urllib.parse.urlsplit(d["url"]).path)[1].lower()
+            out.update({"type": "ts" if fmt == ".ts" else "mp4", "direct": "relay?" + base + "&mode=direct", "live": True})
+            return out
+        ext = os.path.splitext(urllib.parse.urlsplit(d["url"]).path)[1].lower()
+        out.update({"type": "file" if ext in self.WEB_EXT else "mp4", "direct": "relay?" + base + "&mode=direct"})
+        return out
+
     def save_progress(self, q, body):
         kind, item_id = body.get("kind"), to_int(body.get("id"))
         pos, dur = to_float(body.get("position"), 0), to_float(body.get("duration"), 0)
@@ -2103,6 +2155,7 @@ ROUTES = {
     ("GET", "/api/series/detail"): "series",
     ("GET", "/api/search"): "search",
     ("GET", "/api/play"): "play",
+    ("GET", "/api/webplay"): "webplay",
     ("POST", "/api/progress"): "save_progress",
     ("GET", "/api/history"): "history",
     ("DELETE", "/api/history"): "delete_history",
@@ -2167,7 +2220,8 @@ PAGE_JS = (Path(__file__).with_name("reglages.js")).read_text(encoding="utf-8")
 STATIC = {"/reglages.js": PAGE_JS, "/i18n.js": (Path(__file__).with_name("i18n.js")).read_text(encoding="utf-8"),
           # remix : l'habillage commun aux pages web (barre d'icônes, barre du haut, couleurs)
           "/remix.css": (Path(__file__).with_name("remix.css")).read_text(encoding="utf-8"),
-          "/remix.js": (Path(__file__).with_name("remix.js")).read_text(encoding="utf-8")}
+          "/remix.js": (Path(__file__).with_name("remix.js")).read_text(encoding="utf-8"),
+          "/webplayer.js": (Path(__file__).with_name("webplayer.js")).read_text(encoding="utf-8")}
 TRAILER_PAGE = (Path(__file__).with_name("trailer.html")).read_text(encoding="utf-8")
 
 
@@ -2299,40 +2353,51 @@ def make_handler(app):
             self.wfile.write(data)
 
         def _relay(self, q):
-            """Lecture d'une chaîne dans la page web : flux du fournisseur recopié en MP4 par ffmpeg."""
-            if not relay.have_ffmpeg():
-                return self._json(503, {"error": "ffmpeg n'est pas installé sur le serveur"})
-            item_id = to_int(q.get("id"))
+            """Lecture dans la page web. mode=direct : le flux tel quel (le lecteur du navigateur le décode) ;
+            mode=mp4 : ffmpeg le recopie en MP4 (vidéo telle quelle, son en AAC). Une connexion par abonnement."""
+            mode = q.get("mode") or "mp4"
             try:
-                if not app.db.execute("SELECT 1 FROM live WHERE id=?", (item_id,)).fetchone():
-                    return self._json(404, {"error": "chaîne inconnue"})
-                if manual.is_manual(item_id):
-                    url, src = manual.url_of(app.db, item_id), 0
-                else:
-                    xt, raw, src = app._resolve(item_id)
-                    url = xt.live_url(raw)
-                with app.db:
-                    app.db.execute("INSERT OR REPLACE INTO recent_live VALUES (?,?)", (item_id, now()))
+                t = app.relay_target(q)
             except ApiError as e:
                 return self._json(e.status, {"error": str(e)})
-            proc = relay.start(src, url, UA)
-            self.send_response(200)
-            self.send_header("Content-Type", "video/mp4")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Connection", "close")
-            self.end_headers()
-            self.close_connection = True
+            src, url = t["src"], t["input"]
+            if mode == "direct":
+                try:
+                    resp, handle = relay.open_direct(src, url, UA, self.headers.get("Range"))
+                except urllib.error.HTTPError as e:
+                    return self._json(502, {"error": "le fournisseur refuse la lecture (code %d)" % e.code})
+                except OSError as e:
+                    return self._json(502, {"error": "fournisseur injoignable : %s" % e})
+                self.send_response(resp.status)
+                for h in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
+                    if resp.headers.get(h):
+                        self.send_header(h, resp.headers.get(h))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                reader = resp
+            else:
+                if not relay.have_ffmpeg():
+                    return self._json(503, {"error": "ffmpeg n'est pas installé sur le serveur"})
+                handle = relay.start(src, url, UA, ss=to_int(q.get("ss")))
+                self.send_response(200)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                reader = handle.stdout
             try:
                 while True:
-                    chunk = proc.stdout.read(65536)
+                    chunk = reader.read(65536)
                     if not chunk:
                         break
                     self.wfile.write(chunk)
-            except (BrokenPipeError, ConnectionResetError, OSError):
-                pass                                    # le navigateur a changé de chaîne ou fermé la page
+            except (BrokenPipeError, ConnectionResetError, OSError, ValueError):
+                pass                                    # le navigateur a changé de titre, avancé, ou fermé la page
             finally:
-                relay.release(src, proc)
+                relay.release(src, handle)
 
         def _media(self, raw):
             """Sert un fichier de la médiathèque, en gérant les sauts dans le flux."""
