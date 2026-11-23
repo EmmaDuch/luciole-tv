@@ -75,9 +75,21 @@
   document.addEventListener('visibilitychange', function () {
     var s = Router.screen();
     if (document.hidden) { if (s && s.suspend) s.suspend(); else Player.stop(); }
-    else if (s && s.resume) s.resume();
-    else if (s && s.name === 'live' && s.show) s.show(true);
+    else {
+      refreshNow();
+      if (s && s.resume) s.resume();
+      else if (s && (s.name === 'live' || s.name === 'home') && s.show) s.show(true);   // après une nuit en veille
+    }
   });
+  /* la pastille « En cours » : le programme suit l'heure (il restait celui de la veille) */
+  function refreshNow() {
+    var ch = Now.channel;
+    if (!ch || (Now.prog && Now.prog.stop > nowSec())) return;
+    API.get('/api/channel?id=' + ch.id).then(function (d) {
+      if (Now.channel && Now.channel.id === ch.id) { Now.prog = d.now || null; refreshNowPill(); }
+    }).catch(function () {});
+  }
+  setInterval(refreshNow, 60000);
 
   /* horloge */
   setInterval(function () {

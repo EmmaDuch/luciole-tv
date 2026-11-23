@@ -630,7 +630,7 @@ body.mosaic-up [data-screen="player"] .player-ui, body.mosaic-up .p-status, body
 /* ---------- accueil ---------- */
 .home-scroll { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .home-in { padding-bottom: 120px; }
-.hero2 { position: relative; height: 790px; }
+.hero2 { position: relative; height: 790px; overflow: hidden; }
 .hero2-img { position: absolute; left: 380px; right: 0; top: 0; height: 790px; background: var(--card) center 20%/cover no-repeat;
   transition: background-image .4s; }
 .hero2-shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0;
@@ -869,3 +869,10 @@ body.mosaic-up [data-screen="player"] .player-ui, body.mosaic-up .p-status, body
 .popmenu .lbl { color: var(--muted); font-size: 17px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; margin: 0 8px 10px; }
 .popmenu .scroll-y { flex: 1; min-height: 0; margin: 0 -6px; padding: 4px 6px; }
 .popmenu .opt { padding: 14px 18px; font-size: 22px; align-items: center; }
+
+/* bannière sans vrai fond : la jaquette, nette, flotte à droite sur un fond flouté */
+.hero2-img.blurred { filter: blur(26px) brightness(.55) saturate(1.2); transform: scale(1.08); }
+.hero2-float { position: absolute; right: 120px; top: 70px; height: 640px; width: 427px; border-radius: 18px; overflow: hidden;
+  box-shadow: 0 30px 70px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08); }
+.hero2-float img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hero2-img.blurred { left: 0; }

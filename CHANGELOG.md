@@ -1,5 +1,14 @@
 # Changements
 
+## Remix (branche remix) — accueil de la TV
+
+- Bannière : l'image de la nouveauté suivante est chargée d'avance ; le texte et l'image changent **ensemble**
+  (le résumé n'est plus en avance sur l'image).
+- Bannière sans vrai fond (ou fond introuvable) : la jaquette n'est plus étirée et floue ; elle **flotte, nette, à droite**,
+  sur un fond flouté tiré d'elle.
+- Les programmes des chaînes récentes et favorites se mettent à jour toutes les 3 minutes et au réveil du téléviseur
+  (ils restaient ceux de la veille). La pastille « En cours » suit aussi l'heure.
+
 ## Remix (branche remix) — page web : regarder, et Configuration à part
 
 - La barre d'icônes sert à **regarder** : Tableau de bord, TV en direct, Chaînes favorites, puis **Films**, **Séries**

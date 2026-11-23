@@ -368,6 +368,10 @@ class Luciole:
                     r = rows[i]
                     out.append({"kind": kind, "id": r["id"], "name": r["name"], "poster": self.img(r["poster"], 240),
                                 "backdrop": self._hero_backdrop("vod" if kind == "movie" else "series", r),
+                                # pas de vrai fond : la TV met la jaquette en avant au lieu de l'étirer
+                                "poster_only": self._hero_backdrop("vod" if kind == "movie" else "series", r)
+                                               == self.img(r["poster"], 780),
+                                "poster_big": self.img(r["poster"], 780),
                                 "plot": self._hero_plot("vod" if kind == "movie" else "series", r),
                                 "added": r[col] or 0, "local": False})
         return out

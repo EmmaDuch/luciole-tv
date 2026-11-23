@@ -209,11 +209,12 @@ function SetupScreen(first) {
 function HomeScreen() {
   var s = baseScreen('home', headerHTML('home') +
     '<div class="home-scroll scroll-y" data-pad="0"><div class="home-in">' +
-    '<div class="hero2"><div class="hero2-img"></div><div class="hero2-shade"></div><div class="hero2-txt"></div><div class="dots"></div></div>' +
+    '<div class="hero2"><div class="hero2-img"></div><div class="hero2-shade"></div><div class="hero2-float hidden"></div>' +
+    '<div class="hero2-txt"></div><div class="dots"></div></div>' +
     '<div class="home-rows"></div></div></div><div class="state"></div>');
   var data = null, hero = $('.hero2-txt', s.el), rows = $('.home-rows', s.el), state = $('.state', s.el);
   var art = $('.hero2-img', s.el), dots = $('.dots', s.el), heroList = [], heroIdx = 0, heroTimer = null, heroTouched = 0;
-  var scroller = $('.home-scroll', s.el);
+  var scroller = $('.home-scroll', s.el), flt = $('.hero2-float', s.el), refreshT = null;
 
   function load(quiet) {
     if (!quiet) { state.innerHTML = loadingHTML(); state.classList.remove('hidden'); }
@@ -228,6 +229,7 @@ function HomeScreen() {
   function buildHeroList() {
     heroList = (data.hero || []).map(function (m) {
       return { kind: m.kind, id: m.id, name: m.name, poster: m.poster, backdrop: m.backdrop || m.poster,
+               posterOnly: !!m.poster_only, posterBig: m.poster_big || m.poster,
                plot: m.plot || '', added: m.added, fresh: true };
     });
   }
@@ -249,11 +251,33 @@ function HomeScreen() {
       '<div class="actions"><button class="btn light focusable" data-default data-act="hero-play" data-key="hero-play">' +
       ICON.play + tr('Regarder') + '</button>' +
       '<button class="btn focusable" data-act="hero-open" data-key="hero-open">' + tr('Découvrir') + ICON.arrowRight + '</button></div>';
-    var bg = h.backdrop || h.poster;
+    var bg = h.posterOnly ? h.posterBig : (h.backdrop || h.poster);
     art.style.backgroundImage = bg ? 'url("' + API.img(bg) + '")' : '';
+    art.classList.toggle('blurred', !!h.posterOnly);
+    flt.innerHTML = h.posterOnly && h.posterBig ? '<img src="' + esc(API.img(h.posterBig)) + '" alt="">' : '';
+    flt.classList.toggle('hidden', !h.posterOnly);
+    preload(heroIdx + 1);
     dots.innerHTML = heroList.length > 1 ? heroList.map(function (_, i) {
       return '<i class="' + (i === heroIdx ? 'on' : '') + '"></i>';
     }).join('') : '';
+  }
+  /* l'image de la nouveauté suivante est chargée d'avance : le texte et l'image changent ensemble */
+  var loaded = {};
+  function heroBg(h) { return h ? (h.posterOnly ? h.posterBig : (h.backdrop || h.poster)) : ''; }
+  function preload(i, done) {
+    var h = heroList[(i + heroList.length) % (heroList.length || 1)], u = heroBg(h);
+    if (!u || loaded[u] === true) { if (done) done(); return; }
+    var im = new Image(), fin = false;
+    var end = function () { if (fin) return; fin = true; loaded[u] = true; if (done) done(); };
+    im.onload = end;
+    // le fond ne se charge pas : on met la jaquette en avant plutôt qu'un fond noir
+    im.onerror = function () { if (!h.posterOnly) { h.posterOnly = true; h.failed = true; } end(); };
+    setTimeout(end, 4000);                  // trop long : on passe quand même
+    im.src = API.img(u);
+  }
+  function showHero(i) {
+    var want = (i + heroList.length) % heroList.length;
+    preload(want, function () { heroIdx = want; renderHero(); });
   }
   /* rotation toutes les 8 secondes ; elle s'arrête tant qu'on est sur les boutons de la bannière ou dans les rangées */
   function rotate() {
@@ -261,8 +285,7 @@ function HomeScreen() {
     if (heroList.length < 2) return;
     heroTimer = setTimeout(function () {
       if (Date.now() - heroTouched < 8000 || Router.top() !== s) { rotate(); return; }
-      heroIdx = (heroIdx + 1) % heroList.length;
-      renderHero();
+      showHero(heroIdx + 1);
       rotate();
     }, 8000);
   }
@@ -280,6 +303,7 @@ function HomeScreen() {
     buildHeroList();
     if (heroIdx >= heroList.length) heroIdx = 0;
     renderHero();
+    if (heroList.length) preload(heroIdx, function () { if (heroList[heroIdx] && heroList[heroIdx].failed) renderHero(); });
     rotate();
     var out = '', rc = data.recent_channels || [];
     if (rc.length) out += section(tr('Chaînes récentes'), 'recent', rc.map(function (c, i) { return chanCardHTML(c, i, 'rc'); }).join(''));
@@ -352,9 +376,11 @@ function HomeScreen() {
     }
     // droite sur « Découvrir » : nouveauté suivante
     if (heroList.length > 1 && n && n.getAttribute('data-act') === 'hero-open' && k === KEY.RIGHT) {
-      heroIdx = (heroIdx + 1) % heroList.length;
-      renderHero(); rotate(); chainRows();
-      var f = $('[data-key="hero-open"]', s.el); if (f) Focus.set(f, true);
+      preload(heroIdx + 1, function () {
+        heroIdx = (heroIdx + 1) % heroList.length;
+        renderHero(); rotate(); chainRows();
+        var f = $('[data-key="hero-open"]', s.el); if (f) Focus.set(f, true);
+      });
       return true;
     }
     if (k === KEY.INFO && n && n.getAttribute('data-act') === 'channel') {
@@ -372,9 +398,14 @@ function HomeScreen() {
     var top = (sec.getBoundingClientRect().top - scroller.getBoundingClientRect().top) / SCALE;
     scroller.scrollTop = Math.max(0, scroller.scrollTop + top - 48);
   });
-  s.show = function (returning) { load(returning); rotate(); };
-  s.hide = function () { clearTimeout(heroTimer); };
-  s.destroy = function () { clearTimeout(heroTimer); };
+  s.show = function (returning) {
+    load(returning); rotate();
+    clearInterval(refreshT);
+    // toutes les 3 minutes : les programmes en cours et leur progression restent à l'heure
+    refreshT = setInterval(function () { if (Router.top() === s && !document.hidden) load(true); }, 180000);
+  };
+  s.hide = function () { clearTimeout(heroTimer); clearInterval(refreshT); };
+  s.destroy = function () { clearTimeout(heroTimer); clearInterval(refreshT); };
   return s;
 }
 

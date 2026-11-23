@@ -1,7 +1,7 @@
 /* Luciole — socle : stockage, API, touches, focus, navigation entre écrans */
 'use strict';
 
-var VERSION = '1.1.0-remix8';
+var VERSION = '1.1.0-remix9';
 var IS_TV = typeof window.tizen !== 'undefined';
 var SCALE = 1;
 
