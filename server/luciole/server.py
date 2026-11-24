@@ -1853,6 +1853,8 @@ class Luciole:
         keep = {k: q[k] for k in ("series", "ext", "version") if q.get(k)}
         if d.get("version"):
             keep["version"] = d["version"]
+        if q.get("_unlock"):
+            keep["unlock"] = q["_unlock"]      # le relais doit pouvoir rouvrir un bouquet verrouillé
         base = "kind=%s&id=%d%s" % (kind, item_id, "".join("&%s=%s" % (k, urllib.parse.quote(str(v))) for k, v in keep.items()))
         out = {"start": d.get("start") or 0, "mp4": "relay?" + base + "&mode=mp4", "ffmpeg": relay.have_ffmpeg()}
         if d.get("local"):
@@ -2287,7 +2289,11 @@ def make_handler(app):
                     self.close_connection = True   # l'image n'a pas été lue : on ferme plutôt que de la laisser traîner
                 return self._json(401, {"error": "jeton manquant ou incorrect"})
             # code parental : la page des réglages voit tout ; le téléviseur, seulement s'il a ouvert les verrous
-            lock.begin(self.headers.get("X-Luciole-Admin") == "1" or lock.token_ok(self.headers.get("X-Luciole-Unlock")))
+            # le jeton d'ouverture vient de l'en-tête, ou de l'adresse pour les flux lus par la balise <video> de la page web
+            unlock = self.headers.get("X-Luciole-Unlock") or q.pop("unlock", None)
+            if lock.token_ok(unlock):
+                q["_unlock"] = unlock
+            lock.begin(self.headers.get("X-Luciole-Admin") == "1" or lock.token_ok(unlock))
             if url.path == "/img" and self.command == "GET":
                 return self._image(q)
             if url.path in ("/", "/accueil") and self.command == "GET":

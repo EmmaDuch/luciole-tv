@@ -1,5 +1,12 @@
 # Changements
 
+## Remix 13 (branche remix) — code parental dans la page web
+
+- Ouvrir un bouquet verrouillé dans la page web (Direct, Films, Séries, Favoris) demande maintenant le code parental
+  au lieu d'afficher « verrouillé par le code parental ». L'ouverture vaut pour l'onglet : un bouton « 🔓 Refermer »
+  apparaît en haut, et fermer l'onglet referme aussi. La lecture (relais direct ou ffmpeg) suit cette ouverture.
+- Le nombre affiché à côté du nom d'une catégorie n'est plus celui de la catégorie précédente.
+
 ## Remix 12 (branche remix) — page « Error response 501 »
 
 - La page web affichait parfois « Error code: 501 — Unsupported method ('{}GET') ». Le serveur répondait à certaines

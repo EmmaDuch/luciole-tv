@@ -149,3 +149,5 @@ a { color:inherit; }
   .ed3 > #ed-right .ed-d { border:1px solid var(--line); border-radius:12px; padding:4px 14px; }
 }
 .editor .btn { white-space:nowrap; }
+.pbtn.ghost { background:rgba(255,255,255,.07); color:var(--text); font-weight:500; }
+.pbtn.ghost:hover { background:rgba(255,255,255,.13); color:var(--text); }
