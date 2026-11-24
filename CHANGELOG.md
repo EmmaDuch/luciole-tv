@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 12 (branche remix) — page « Error response 501 »
+
+- La page web affichait parfois « Error code: 501 — Unsupported method ('{}GET') ». Le serveur répondait à certaines
+  requêtes POST (arrêt du relais à la fermeture du lecteur, jeton refusé, adresse inconnue) sans lire leur contenu `{}` ;
+  sur la même connexion, ce reste se collait devant la page suivante. Le contenu est maintenant toujours lu.
+
 ## Remix 11 (branche remix) — Configuration de la page web
 
 - **Éditeur IPTV** : une seule fenêtre en 3 colonnes remplace Mes bouquets, Chaînes, Noms, Guide et Bouquets du fournisseur.

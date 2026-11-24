@@ -2276,7 +2276,15 @@ def make_handler(app):
             url = urllib.parse.urlsplit(self.path)
             q = dict(urllib.parse.parse_qsl(url.query))
             q["_ip"] = self.client_address[0]
+            # Le corps d'un POST est toujours lu ici, même quand la réponse n'en a pas besoin (/relay/stop, 401, 404) :
+            # laissé dans la connexion (keep-alive), il se collait devant la requête suivante (« Unsupported method ('{}GET') »).
+            self._raw = b""
+            if self.command in ("POST", "DELETE", "PUT") and url.path != "/api/art/upload":
+                length = to_int(self.headers.get("Content-Length"))
+                self._raw = self.rfile.read(length) if length and length > 0 else b""
             if token and token not in (self.headers.get("X-Luciole-Token"), q.get("token")):
+                if url.path == "/api/art/upload":
+                    self.close_connection = True   # l'image n'a pas été lue : on ferme plutôt que de la laisser traîner
                 return self._json(401, {"error": "jeton manquant ou incorrect"})
             # code parental : la page des réglages voit tout ; le téléviseur, seulement s'il a ouvert les verrous
             lock.begin(self.headers.get("X-Luciole-Admin") == "1" or lock.token_ok(self.headers.get("X-Luciole-Unlock")))
@@ -2309,8 +2317,7 @@ def make_handler(app):
                 return self._json(404, {"error": "inconnu"})
             try:
                 if self.command in ("POST", "DELETE"):
-                    length = to_int(self.headers.get("Content-Length"))
-                    raw = self.rfile.read(length) if length else b""
+                    raw = self._raw
                     body = json.loads(raw) if raw.strip() else {}
                     if not isinstance(body, dict):
                         raise ApiError(400, "corps JSON attendu")
@@ -2332,6 +2339,7 @@ def make_handler(app):
             if not length:
                 return self._json(400, {"error": "aucun fichier reçu"})
             if length > artwork.MAX:
+                self.close_connection = True   # image refusée sans la lire : la connexion ne resservira pas
                 return self._json(413, {"error": "image trop lourde (maximum %d Mo)"
                                                  % (artwork.MAX // (1024 * 1024))})
             raw = self.rfile.read(length)
