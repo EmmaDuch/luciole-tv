@@ -28,17 +28,17 @@
   .dhero { position:relative; min-height:430px; padding:72px 64px 48px 160px; overflow:hidden; display:flex; align-items:center; }
   .dhero::before { content:""; position:absolute; right:-6%; top:-30%; width:70%; height:150%; pointer-events:none;
     background:radial-gradient(closest-side, rgba(var(--accent-rgb),.22), transparent 70%),
-               radial-gradient(closest-side at 70% 60%, rgba(239,91,91,.20), transparent 70%); filter:blur(10px); }
+               radial-gradient(closest-side at 70% 60%, rgba(var(--accent-rgb),.10), transparent 70%); filter:blur(10px); }
   .dh-txt { position:relative; z-index:1; max-width:640px; display:flex; flex-direction:column; gap:12px; }
   .dh-kick { font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--soft); }
-  .dh-kick .lv { color:var(--red); }
+  .dh-kick .lv { color:var(--accent); }
   .dh-txt h1 { margin:0; font-size:46px; line-height:1.05; font-weight:800; }
   .chips { display:flex; gap:8px; flex-wrap:wrap; }
   .chips span { font-size:13px; padding:4px 10px; border-radius:8px; background:var(--card2); color:var(--soft); }
   .dh-prog { font-weight:700; font-size:17px; margin-top:4px; }
   .dh-desc { color:var(--soft); margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .pbar { width:220px; height:4px; border-radius:4px; background:rgba(255,255,255,.12); overflow:hidden; }
-  .pbar i { display:block; height:100%; background:var(--red); }
+  .pbar i { display:block; height:100%; background:var(--accent); }
   .dh-logo { position:absolute; right:12%; top:50%; transform:translateY(-50%); width:280px; height:180px; z-index:1;
     display:flex; align-items:center; justify-content:center; }
   .dh-logo img { max-width:100%; max-height:100%; object-fit:contain; filter:drop-shadow(0 12px 40px rgba(0,0,0,.5)); }
@@ -59,9 +59,9 @@
   .rc .t { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .rc .s { font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .rc .bot { display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); }
-  .rc .bot b { color:var(--red); font-size:11px; letter-spacing:.06em; }
+  .rc .bot b { color:var(--accent); font-size:11px; letter-spacing:.06em; }
   .rc .bot .bar { flex:1; height:3px; border-radius:3px; background:rgba(255,255,255,.1); overflow:hidden; }
-  .rc .bot .bar i { display:block; height:100%; background:var(--red); }
+  .rc .bot .bar i { display:block; height:100%; background:var(--accent); }
   .empty { color:var(--muted); padding:10px 0; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:12px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; display:flex; flex-direction:column; gap:9px; }
@@ -421,7 +421,7 @@
     var top = d.cats.filter(function (x) { return x.count; }).sort(function (a, b) { return b.count - a.count; }).slice(0, 4);
     c.append(mk('div', 'muted', top.length ? top.map(function (x) { return x.name + ' (' + x.count + ')'; }).join(' · ')
       : tr('Ajoutez des titres depuis le téléviseur, bouton « Bibliothèque ».')));
-    var a = mk('a', 'btn', tr('Organiser')); a.href = S.link('reglages#lib'); c.append(a);
+    var a = mk('a', 'btn', tr('Organiser')); a.href = S.link('reglages#biblio'); c.append(a);
   }
   function loadDash() {
     api('GET', '/api/home').then(function (d) {

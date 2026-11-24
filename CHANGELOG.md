@@ -1,10 +1,22 @@
 # Changements
 
+## Remix 11 (branche remix) — Configuration de la page web
+
+- **Éditeur IPTV** : une seule fenêtre en 3 colonnes remplace Mes bouquets, Chaînes, Noms, Guide et Bouquets du fournisseur.
+  À gauche vos bouquets et ceux du fournisseur (« Voir › » ouvre une catégorie), au centre la liste des chaînes ou des titres
+  à éditer, à droite les outils (code parental, association au guide, sources du guide, règles des noms).
+  Un sélecteur Direct / Films / Séries en tête. Les fonctions d'édition sont inchangées.
+- **Ma bibliothèque** : une seule fenêtre remplace Bibliothèque, Films et séries et Médiathèque : catégories et dossiers
+  à gauche, titres rangés, choix de titres ou fichiers au centre. Sélecteur Films / Séries.
+- Sur un écran moyen, le menu de la Configuration se réduit à ses icônes et les outils passent sous la liste.
+- Le rouge du tableau de bord (direct, barres de progression) suit la couleur du thème (vert ou ambre).
+- Onglets « Serveur » (ex-Configuration) et « Lecture » ; anciens liens (#chans, #lib…) redirigés vers les éditeurs.
+
 ## Remix (branche remix) — accueil de la TV
 
 - Bannière : chaque nouveauté est une couche d'images posée invisible ; le texte ne change qu'une fois ces images
   chargées par le téléviseur, puis la couche apparaît en fondu : le texte et l'image changent **ensemble**
-  (sur la TV de 2017, l'image arrivait une à deux secondes après le résumé).
+  (sur la TV, l’image arrivait une à deux secondes après le résumé).
 - Bannière sans vrai fond (ou fond introuvable) : la jaquette n'est plus étirée et floue ; elle **flotte, nette, à droite**,
   sur un fond flouté tiré d'elle.
 - Les programmes des chaînes récentes et favorites se mettent à jour toutes les 3 minutes et au réveil du téléviseur

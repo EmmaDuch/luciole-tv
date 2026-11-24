@@ -53,8 +53,8 @@ a { color:inherit; }
 .pbtn svg { width:16px; height:16px; }
 .badge-n { display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:22px; padding:0 7px;
   border-radius:999px; background:var(--card2); color:var(--soft); font-size:12px; font-weight:600; vertical-align:middle; }
-.live-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--red); margin-right:6px;
-  box-shadow:0 0 0 3px rgba(239,91,91,.18); vertical-align:middle; }
+.live-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--accent); margin-right:6px;
+  box-shadow:0 0 0 3px rgba(var(--accent-rgb),.22); vertical-align:middle; }
 ::-webkit-scrollbar { width:10px; height:10px; }
 ::-webkit-scrollbar-thumb { background:#3A414C; border-radius:10px; border:2px solid transparent; background-clip:padding-box; }
 ::-webkit-scrollbar-track { background:transparent; }
@@ -85,3 +85,67 @@ a { color:inherit; }
 .setlayout .btn.main { background:var(--accent); color:var(--on-accent); }
 .setlayout .btn.danger { background:rgba(229,87,92,.16); }
 @media (max-width: 1000px) { .setlayout { grid-template-columns:1fr; } .setnav { position:static; height:auto; } }
+
+/* ---------- éditeurs (Éditeur IPTV, Ma bibliothèque) : une seule fenêtre, en colonnes ---------- */
+.setlayout main:has(.editor:not([hidden])) { max-width:none; padding:22px 24px 24px; }
+.editor .ed-bar { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+.seg { display:inline-flex; gap:2px; padding:3px; border-radius:11px; background:var(--card); border:1px solid var(--line); }
+.seg button { border:0; background:none; color:var(--soft); padding:7px 18px; border-radius:8px; font:inherit; font-size:14px; cursor:pointer; }
+.seg button[aria-selected="true"] { background:rgba(var(--accent-rgb),.16); color:var(--text); font-weight:600; }
+.ed3, .ed2 { display:grid; gap:14px; height:calc(100vh - 62px - 170px); min-height:520px; }
+.ed3 { grid-template-columns:minmax(260px, 330px) minmax(0, 1fr) minmax(300px, 400px); }
+.ed2 { grid-template-columns:minmax(270px, 330px) minmax(0, 1fr); }
+.ed-col { min-height:0; overflow:auto; padding:10px 12px 16px; border-radius:14px; background:var(--panel); border:1px solid var(--line); }
+.ed-h { font-size:11.5px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:16px 4px 8px; }
+.ed-col > .ed-h:first-child { margin-top:6px; }
+.ed-all { display:block; width:100%; text-align:left; margin-bottom:4px; padding:8px 11px; border-radius:9px; border:1px solid transparent;
+  background:none; color:var(--soft); font:inherit; font-size:14px; cursor:pointer; }
+.ed-all:hover { background:var(--card); }
+.ed-all.on { background:rgba(var(--accent-rgb),.12); border-color:rgba(var(--accent-rgb),.45); color:var(--text); font-weight:600; }
+/* les blocs déplacés : sans cadres en plus, plus serrés */
+.editor .help { display:none; }
+.editor .panel { background:none; border:0; padding:0; margin:0 !important; }
+.editor .scroll { max-height:none; overflow:visible; }
+.editor ul { border-radius:10px; }
+.editor li { padding:7px 10px; gap:9px; font-size:14px; }
+.editor .tools { gap:6px; margin-bottom:8px; }
+.editor .tools input[type=search], .editor .tools input[type=text], .editor .tools select { min-width:0; flex:1 1 140px; }
+.editor .summary { margin:4px 2px 8px; font-size:12.5px; }
+.editor .row .btn, .editor .tools .btn { padding:7px 12px; font-size:13px; }
+.editor .cols { display:block; }
+.editor .cols > .panel + .panel { margin-top:16px !important; }
+.editor h2 { font-size:16px; margin:4px 0 10px; }
+#ed-mid-bq .row:first-child h2 { margin:0; }
+.ed-d { border-bottom:1px solid var(--line); padding:4px 0 10px; }
+.ed-d summary { cursor:pointer; padding:8px 4px; font-weight:600; font-size:14px; color:var(--soft); list-style:none; }
+.ed-d summary::before { content:"▸"; display:inline-block; width:16px; color:var(--muted); transition:transform .15s; }
+.ed-d[open] summary::before { transform:rotate(90deg); }
+.ed-d[hidden] { display:none; }
+#ed-cats li .see { margin-left:auto; color:var(--accent); white-space:nowrap; }
+#ed-cats li { flex-wrap:wrap; }
+#bi-pick .pick-grid { grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); }
+@media (max-width: 1300px) { .ed3 { grid-template-columns:260px minmax(0, 1fr); } #ed-right { grid-column:1 / -1; height:auto; } .ed3 { height:auto; } }
+/* en mode éditeur, sur un écran moyen, le menu de la Configuration se réduit à ses icônes */
+@media (max-width: 1750px) {
+  .setlayout:has(.editor:not([hidden])) { grid-template-columns:62px 1fr; }
+  .setlayout:has(.editor:not([hidden])) .setnav { padding:18px 8px; align-items:center; }
+  .setlayout:has(.editor:not([hidden])) .setnav [role=tab] { width:42px; justify-content:center; padding:10px 0; }
+  .setlayout:has(.editor:not([hidden])) .setnav [role=tab] span,
+  .setlayout:has(.editor:not([hidden])) .sn-title,
+  .setlayout:has(.editor:not([hidden])) .sn-grp,
+  .setlayout:has(.editor:not([hidden])) .sn-foot { display:none; }
+}
+.editor li .acts { flex-wrap:wrap; row-gap:4px; }
+#ed-cats li .name { flex:1 1 60%; min-width:0; }
+#ed-cats li .name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#ed-lock .lockbox { margin:0; }
+#ed-mid-live li .orig, #ed-mid-items li .orig { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* écran moyen : bouquets + liste côte à côte, les outils (code, guide, noms) passent dessous en cartes */
+.editor #clist .edit.num { width:64px; }
+@media (max-width: 1600px) {
+  .ed3 { grid-template-columns:270px minmax(0, 1fr); height:auto; }
+  .ed3 > #ed-left, .ed3 > #ed-mid { height:calc(100vh - 62px - 170px); min-height:520px; }
+  .ed3 > #ed-right { grid-column:1 / -1; height:auto; display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:14px; align-content:start; }
+  .ed3 > #ed-right .ed-d { border:1px solid var(--line); border-radius:12px; padding:4px 14px; }
+}
+.editor .btn { white-space:nowrap; }

@@ -1457,7 +1457,7 @@
      mêmes motifs que la recherche du serveur */
   var SEPARATOR = /---|▼|►|###|===|\*\*\*|═|~~|●★|★●/;
   function loadMapping() {
-    return api('GET', '/api/channels/admin?cat=all&q=' + encodeURIComponent($('gq').value.trim())).then(function (d) {
+    return api('GET', '/api/channels/admin?cat=all&q=' + encodeURIComponent($('gmq').value.trim())).then(function (d) {
       d = d.filter(function (c) { return !SEPARATOR.test(c.name || '') && !SEPARATOR.test(c.orig_name || ''); });
       maps = $('only-unmapped').checked ? d.filter(function (c) { return !c.epg; }) : d;
       var ul = $('maplist'); ul.textContent = '';
@@ -1533,7 +1533,7 @@
       say('epgsum', tr('{n} chaînes associées', { n: r.mapped })); loadGuide();
     }).catch(fail('epgsum'));
   };
-  var mt; $('gq').oninput = function () { clearTimeout(mt); mt = setTimeout(loadMapping, 300); };
+  var mt; $('gmq').oninput = function () { clearTimeout(mt); mt = setTimeout(loadMapping, 300); };
   $('only-unmapped').onchange = loadMapping;
 
   /* ================= BOUQUETS DU FOURNISSEUR ================= */
@@ -1561,6 +1561,10 @@
         });
       };
       li.append(box, srcNode(c), name, mk('span', 'count', tr('{n} titres', { n: c.count })), lockButton(catKind, c.id, renderCats));
+      // éditeur IPTV : afficher ce bouquet dans la colonne du milieu
+      var see = mk('button', 'link see', tr('Voir ›'));
+      see.onclick = function () { if (window.edShowCat) window.edShowCat(c); };
+      li.append(see);
       if (c.name !== c.orig_name) {
         var r = mk('button', 'link', tr('Nom d’origine'));
         r.onclick = function () { api('POST', '/api/categories/rename', { kind: catKind, id: c.id, name: null }).then(loadCats); };
@@ -1834,8 +1838,97 @@
     items: function () { return fillCatSelect('icat', iKind).then(loadItems); },
     medias: function () { return loadMedias().then(loadMediaItems).then(loadPick); },
     tv: loadTv,
-    names: loadRules, guide: loadGuide, cats: loadCats, conf: loadConf
+    names: loadRules, guide: loadGuide, cats: loadCats, conf: loadConf,
+    iptv: function () {
+      var k = edKind;
+      return Promise.all([loadBouquets(true), loadCats(), loadGuide(), loadRules(),
+        k === 'live' ? fillCatSelect('ccat').then(loadChans) : fillCatSelect('icat', iKind).then(loadItems)]);
+    },
+    biblio: function () { return Promise.all([loadLib(), loadMedias().then(loadMediaItems).then(loadPick)]); }
   };
+
+  /* ================= REMIX : les deux éditeurs =================
+     Les blocs des anciennes sections sont déplacés dans une seule fenêtre ; ils gardent leurs identifiants,
+     donc toutes les fonctions d'édition restent les mêmes. Seule la présentation change. */
+  var edKind = 'live', edCat = null;
+  function moveIn(dest, src, skip) {
+    Array.prototype.slice.call(src.children).forEach(function (n) {
+      if (skip && n.matches(skip)) return;
+      $(dest).appendChild(n);
+    });
+  }
+  (function assemble() {
+    var bqP = document.querySelectorAll('#t-bq .panel'), libP = document.querySelectorAll('#t-lib .panel');
+    var mP = document.querySelectorAll('#t-medias .cols .panel'), gP = document.querySelectorAll('#t-guide .panel');
+    moveIn('ed-bq', bqP[0], 'h2, .tabs, .help');
+    moveIn('ed-cats', $('t-cats'), '.tabs, .help');
+    $('ed-lock').appendChild($('lockbox'));
+    moveIn('ed-mid-bq', bqP[1]);
+    moveIn('ed-mid-live', $('t-chans'));
+    moveIn('ed-mid-items', $('t-items'), '.tabs');
+    moveIn('ed-src', gP[0], 'h2');
+    moveIn('ed-map', gP[1], 'h2');
+    moveIn('ed-names', $('t-names'));
+    moveIn('bi-cats', libP[0], 'h2, .help');
+    moveIn('bi-lib', libP[1]);
+    moveIn('bi-roots', mP[0], 'h2');
+    moveIn('bi-files', mP[1]);
+    $('bi-pick').appendChild($('mpick'));
+  })();
+  function click(sel) { var b = document.querySelector(sel); if (b) b.click(); }
+  function edMid(view, title) {
+    $('ed-mid-bq').hidden = view !== 'bq';
+    $('ed-mid-live').hidden = view !== 'cat' || edKind !== 'live';
+    $('ed-mid-items').hidden = view !== 'cat' || edKind === 'live';
+    if (title) $('ed-mid-h').textContent = title;
+    $('ed-all').classList.toggle('on', view === 'cat' && !edCat);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ek]'), function (b) {
+    b.onclick = function () {
+      edKind = b.getAttribute('data-ek'); edCat = null;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-ek]'), function (x) { x.setAttribute('aria-selected', x === b); });
+      click('[data-bqk="' + edKind + '"]'); click('[data-kind="' + edKind + '"]'); click('[data-prev="' + edKind + '"]');
+      if (edKind !== 'live') click('[data-ikind="' + edKind + '"]');
+      else { $('ccat').value = 'all'; loadChans(); }
+      $('ed-d-map').hidden = edKind !== 'live'; $('ed-d-src').hidden = edKind !== 'live';
+      edMid('cat', tr('Tout le catalogue'));
+    };
+  });
+  $('ed-all').onclick = function () {
+    edCat = null;
+    if (edKind === 'live') { $('ccat').value = 'all'; loadChans(); } else { $('icat').value = 'all'; loadItems(); }
+    edMid('cat', tr('Tout le catalogue'));
+  };
+  window.edShowCat = function (c) {
+    edCat = c.id;
+    var sel = edKind === 'live' ? 'ccat' : 'icat';
+    fillCatSelect(sel, edKind).then(function () {
+      $(sel).value = c.id;
+      return edKind === 'live' ? loadChans() : loadItems();
+    });
+    edMid('cat', c.name);
+  };
+  // un bouquet à moi choisi à gauche : son contenu au milieu
+  $('bqlist').addEventListener('click', function (e) {
+    if (e.target.closest('.name')) setTimeout(function () { edMid('bq', tr('Mon bouquet : {n}', { n: $('bq-title').textContent })); }, 0);
+  });
+  $('bq-new').addEventListener('click', function () { edMid('bq'); });
+
+  /* Bibliothèque : Films / Séries pour tous les blocs, et la vue du milieu */
+  function biView(v) {
+    ['lib', 'pick', 'files'].forEach(function (x) { $('bi-' + x).hidden = x !== v; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-bv]'), function (x) { x.classList.toggle('on', x.getAttribute('data-bv') === v); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-bv]'), function (b) { b.onclick = function () { biView(b.getAttribute('data-bv')); }; });
+  $('libcats').addEventListener('click', function (e) { if (e.target.closest('button')) biView('lib'); });
+  $('mroots').addEventListener('click', function () { biView('files'); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-bk]'), function (b) {
+    b.onclick = function () {
+      var k = b.getAttribute('data-bk');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-bk]'), function (x) { x.setAttribute('aria-selected', x === b); });
+      click('[data-lk="' + k + '"]'); click('[data-pk="' + k + '"]'); click('[data-mk="' + (k === 'movie' ? 'movie' : 'episode') + '"]');
+    };
+  });
   document.querySelectorAll('[data-tab]').forEach(function (b) {
     b.onclick = function () {
       document.querySelectorAll('[data-tab]').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
@@ -1845,7 +1938,7 @@
       $('set-sub').textContent = tr(b.getAttribute('data-sub') || '');
       if (location.hash.replace('#', '') !== tab) history.replaceState(null, '', '#' + tab);
       window.scrollTo(0, 0);
-      ['subs', 'lib', 'bq', 'chans', 'items', 'medias', 'tv', 'names', 'guide', 'cats', 'conf', 'play'].forEach(function (t) { $('t-' + t).hidden = t !== tab; });
+      ['subs', 'lib', 'bq', 'chans', 'items', 'medias', 'tv', 'names', 'guide', 'cats', 'conf', 'play', 'iptv', 'biblio'].forEach(function (t) { $('t-' + t).hidden = t !== tab; });
       LOAD[tab]();
     };
   });
@@ -1877,7 +1970,9 @@
 
   translatePage();
   // la page d'accueil envoie directement vers une section : reglages#lib, reglages#tv…
+  var OLD = { lib: 'biblio', items: 'iptv', medias: 'biblio', bq: 'iptv', chans: 'iptv', names: 'iptv', guide: 'iptv', cats: 'iptv' };
   var want = location.hash.replace('#', '');
+  if (OLD[want]) { want = OLD[want]; history.replaceState(null, '', '#' + want); }
   var btn = want && document.querySelector('[data-tab="' + want + '"]');
   if (btn) btn.click(); else loadSubs();
   // la barre d'icônes change seulement l'ancre (#lib, #chans…) : on ouvre la section demandée

@@ -237,24 +237,62 @@
     <button role="tab" data-tab="play" data-sub="Le lecteur de la page web et la façon de relayer les flux." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg><span>Lecture</span></button>
     <button role="tab" data-tab="tv" data-sub="Démarrage automatique de Luciole avec le téléviseur." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Téléviseur</span></button>
     <div class="sn-grp">Bibliothèque</div>
-    <button role="tab" data-tab="lib" data-sub="Vos catégories et les titres que vous gardez." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M15.5 5.1l3.8-1 3 15.4-3.8 1z"/></svg><span>Bibliothèque</span></button>
-    <button role="tab" data-tab="items" data-sub="Titres, résumés, jaquettes, logos et bandes-annonces." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><span>Films et séries</span></button>
-    <button role="tab" data-tab="medias" data-sub="Vos dossiers de films et de séries sur le serveur." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Médiathèque</span></button>
+    <button role="tab" data-tab="biblio" data-sub="Vos catégories, vos titres et vos dossiers de films et de séries, dans une seule fenêtre." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M15.5 5.1l3.8-1 3 15.4-3.8 1z"/></svg><span>Ma bibliothèque</span></button>
     <div class="sn-grp">Chaînes et guide</div>
-    <button role="tab" data-tab="bq" data-sub="Vos listes de chaînes, de films et de séries." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="1.5"/><circle cx="14" cy="12" r="1.5"/><circle cx="10" cy="18" r="1.5"/></svg><span>Mes bouquets</span></button>
-    <button role="tab" data-tab="chans" data-sub="Numéros, noms, logos et chaînes ajoutées à la main." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Chaînes</span></button>
-    <button role="tab" data-tab="names" data-sub="Règles de nettoyage des noms de chaînes et de titres." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg><span>Noms</span></button>
-    <button role="tab" data-tab="guide" data-sub="Sources du guide des programmes et association des chaînes." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg><span>Guide</span></button>
-    <button role="tab" data-tab="cats" data-sub="Ce qui s'affiche sur la TV, et le code parental." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 13h6"/></svg><span>Bouquets du fournisseur</span></button>
+    <button role="tab" data-tab="iptv" data-sub="Bouquets, chaînes, titres, guide et noms, dans une seule fenêtre." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M3 10h6M3 15h6"/></svg><span>Éditeur IPTV</span></button>
     <div class="sn-foot"><button class="btn main" id="sync">Synchroniser maintenant</button><span id="status"></span></div>
   </nav>
 <main>
   <div class="sethead"><h2 id="set-title">Abonnements</h2><p id="set-sub">État de vos abonnements, échéances et connexions.</p></div>
 
+  <!-- ================= ÉDITEUR IPTV : une seule fenêtre en trois colonnes ================= -->
+  <section id="t-iptv" class="editor" hidden>
+    <div class="ed-bar"><div class="seg" id="ed-kind">
+      <button data-ek="live" aria-selected="true">Direct</button><button data-ek="vod" aria-selected="false">Films</button><button data-ek="series" aria-selected="false">Séries</button>
+    </div></div>
+    <div class="ed3">
+      <div class="ed-col" id="ed-left">
+        <div class="ed-h">Mes bouquets</div><div id="ed-bq"></div>
+        <div class="ed-h">Bouquets du fournisseur</div>
+        <button class="ed-all" id="ed-all">Tout le catalogue</button>
+        <div id="ed-cats"></div>
+      </div>
+      <div class="ed-col" id="ed-mid">
+        <div class="ed-h" id="ed-mid-h">Tout le catalogue</div>
+        <div id="ed-mid-bq" hidden></div><div id="ed-mid-live"></div><div id="ed-mid-items" hidden></div>
+      </div>
+      <div class="ed-col" id="ed-right">
+        <details class="ed-d"><summary>Code parental</summary><div id="ed-lock"></div></details>
+        <details class="ed-d" id="ed-d-map" open><summary>Association au guide</summary><div id="ed-map"></div></details>
+        <details class="ed-d" id="ed-d-src"><summary>Sources du guide</summary><div id="ed-src"></div></details>
+        <details class="ed-d"><summary>Règles des noms</summary><div id="ed-names"></div></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= BIBLIOTHÈQUE : une seule fenêtre ================= -->
+  <section id="t-biblio" class="editor" hidden>
+    <div class="ed-bar"><div class="seg" id="bi-kind">
+      <button data-bk="movie" aria-selected="true">Films</button><button data-bk="series" aria-selected="false">Séries</button>
+    </div></div>
+    <div class="ed2">
+      <div class="ed-col" id="bi-left">
+        <div class="ed-h">Ma bibliothèque</div>
+        <button class="ed-all on" data-bv="lib">Titres rangés</button>
+        <div id="bi-cats"></div>
+        <div class="ed-h">Médiathèque</div>
+        <button class="ed-all" data-bv="pick">Ajouter depuis mes dossiers</button>
+        <button class="ed-all" data-bv="files">Fichiers et vérifications</button>
+        <div id="bi-roots"></div>
+      </div>
+      <div class="ed-col" id="bi-mid"><div id="bi-lib"></div><div id="bi-pick" hidden></div><div id="bi-files" hidden></div></div>
+    </div>
+  </section>
+
   <!-- ================= ABONNEMENTS ================= -->
   <section id="t-subs">
     <p class="help">Cette page montre l'état de chaque abonnement. Pour en ajouter, en modifier ou en retirer :
-      onglet <b>Configuration</b>.</p>
+      section <b>Serveur</b>.</p>
     <div class="acct" id="subs"></div>
   </section>
 
@@ -553,7 +591,7 @@
       <h2>Association des chaînes</h2>
       <p class="help">Les chaînes sans guide externe apparaissent ici. Cliquez sur « Associer » pour la chercher à la main.</p>
       <div class="tools">
-        <input id="gq" type="search" placeholder="Rechercher une chaîne" aria-label="Rechercher une chaîne">
+        <input id="gmq" type="search" placeholder="Rechercher une chaîne" aria-label="Rechercher une chaîne">
         <label class="row" style="gap:6px"><input type="checkbox" id="only-unmapped" checked> Seulement les non associées</label>
       </div>
       <ul id="maplist" class="scroll"></ul>
