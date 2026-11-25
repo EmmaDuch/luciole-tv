@@ -1,5 +1,10 @@
 # Changements
 
+## Remix 23 (branche remix, serveur seulement) — « Avec replay »
+
+- La catégorie « Avec replay » du direct prend aussi les chaînes rangées dans vos bouquets personnels. Elle ne
+  regardait que les bouquets visibles du fournisseur : quand ils sont tous masqués, elle restait vide.
+
 ## Remix 22 (branche remix) — quatre thèmes de couleur en plus
 
 - En plus de Luciole (vert) et Ambre : **Océan** (bleu), **Violet**, **Corail** (rose-orangé) et **Menthe** (turquoise),

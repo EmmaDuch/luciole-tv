@@ -1350,8 +1350,11 @@ class Luciole:
                         " ORDER BY " + order), ()
             return f"SELECT l.* FROM live l WHERE {visible('live', 'l.cat')}{only} ORDER BY {order}", ()
         if cat == "replay":
-            return (f"SELECT l.* FROM live l WHERE l.archive = 1 AND {visible('live', 'l.cat')}{only} "
-                    f"ORDER BY {order}"), ()
+            # les chaînes avec replay des bouquets visibles du fournisseur, et celles rangées dans vos bouquets
+            # (quand les bouquets du fournisseur sont masqués, la liste était vide)
+            return (f"SELECT l.* FROM live l WHERE l.archive = 1 AND ({visible('live', 'l.cat')} "
+                    f"OR l.id IN (SELECT i.chan FROM bouquet_items i JOIN bouquets b ON b.id = i.bouquet "
+                    f"WHERE b.kind = 'live')){only} ORDER BY {order}"), ()
         return (f"SELECT l.* FROM live l WHERE l.cat=? AND {visible('live', 'l.cat')}{only} ORDER BY {order}",
                 (str(cat),))
 
