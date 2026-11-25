@@ -878,3 +878,24 @@ body.mosaic-up [data-screen="player"] .player-ui, body.mosaic-up .p-status, body
 .hero2-float { position: absolute; right: 120px; top: 70px; height: 640px; width: 427px; border-radius: 18px; overflow: hidden;
   box-shadow: 0 30px 70px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08); }
 .hero2-float img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* remix : distribution (photos rondes) et qualité réelle dans la fiche */
+.cast { position:absolute; left:0; right:0; top:790px; height:270px; }
+.has-side .cast { top:770px; }
+.cast .row { display:flex; gap:30px; padding:14px 56px 20px; }
+.pc { width:150px; flex:0 0 150px; text-align:center; border-radius:18px; padding:10px 0 8px; }
+.pc .ph { position:relative; width:132px; height:132px; margin:0 auto 12px; border-radius:50%; overflow:hidden;
+          display:flex; align-items:center; justify-content:center; font-size:40px; font-weight:700; color:rgba(255,255,255,.75); }
+.pc .ph img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.pc .n { font-size:20px; font-weight:600; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 4px; }
+.pc .r { font-size:17px; color:var(--muted); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 4px; }
+.pc.focused { background:rgba(255,255,255,.08); box-shadow:0 0 0 4px var(--sel); }
+.pc.focused .ph { box-shadow:0 0 0 4px var(--sel); }
+.cast-back { position:absolute; inset:0; background:linear-gradient(to top, rgba(8,11,10,.96) 0, rgba(8,11,10,.9) 380px, rgba(8,11,10,.25) 640px); z-index:50; }
+.cast-sheet { position:absolute; left:0; right:0; bottom:40px; }
+.cast-sheet .lbl { margin:0 0 6px 56px; font-size:30px; font-weight:700; }
+.cast-sheet .cast { position:relative; top:auto; }
+.qbadge { display:inline-block; margin-left:22px; padding:3px 12px; border-radius:8px; font-size:19px; font-weight:800; letter-spacing:.04em;
+          border:2px solid rgba(255,255,255,.75); color:#fff; vertical-align:2px; }
+.qbadge.q2160 { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+.qinfo { margin-left:12px; font-size:19px; color:var(--muted); vertical-align:2px; }

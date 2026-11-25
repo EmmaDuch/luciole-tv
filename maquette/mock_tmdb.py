@@ -56,6 +56,16 @@ class H(BaseHTTPRequestHandler):
                                "iso_639_1": langs[i % 3], "vote_average": rnd.random() * 10} for i in range(9)],
                 "posters": [{"file_path": "/p%d.jpg" % rnd.randrange(1, 999), "width": 1000, "height": 1500,
                              "iso_639_1": langs[i % 3], "vote_average": rnd.random() * 10} for i in range(12)]}).encode())
+        if u.path.startswith(("/3/movie/", "/3/tv/")) and u.path.count("/") == 3:
+            rnd = random.Random(u.path)
+            names = ["Camille Laurent", "Hugo Mercier", "Léa Fontaine", "Nathan Roche", "Inès Moreau", "Paul Garnier",
+                     "Sarah Lambert", "Lucas Dubois", "Emma Girard", "Jules Bonnet", "Chloé Martin", "Adam Faure"]
+            roles = ["Elle-même", "Le commissaire", "Marie", "Thomas", "La voisine", "Le père", "Julie", "Le chef", "Alex"]
+            cast = [{"name": n, "character": rnd.choice(roles),
+                     "profile_path": ("/p%d.jpg" % rnd.randrange(1, 999)) if i % 5 != 4 else None}
+                    for i, n in enumerate(rnd.sample(names, 10))]
+            return self.send("application/json", json.dumps({
+                "credits": {"cast": cast, "crew": [{"name": "Claire Vidal", "job": "Director"}]}}).encode())
         self.send("application/json", b"{}")
 
 

@@ -1505,6 +1505,52 @@ class Luciole:
                             (kind, tmdb, direct, cast, ts))
         return direct, cast
 
+    VCODEC = {"hevc": "HEVC", "h265": "HEVC", "h264": "H.264", "avc": "H.264", "av1": "AV1", "vp9": "VP9",
+              "mpeg4": "MPEG-4", "mpeg2video": "MPEG-2"}
+    ACODEC = {"aac": "AAC", "ac3": "Dolby Digital", "eac3": "Dolby Digital+", "truehd": "Dolby TrueHD", "dts": "DTS",
+              "mp3": "MP3", "flac": "FLAC", "opus": "Opus"}
+
+    @classmethod
+    def _quality(cls, width, height, vcodec, acodec):
+        """Qualité réelle d'un fichier de la bibliothèque, pour la fiche : définition, codecs vidéo et son."""
+        t = medias.tier(width, height)
+        if not t:
+            return None
+        v, a = (vcodec or "").lower(), (acodec or "").lower()
+        return {"tier": t, "label": medias.TIER_LABEL.get(t, ""), "width": to_int(width), "height": to_int(height),
+                "video": cls.VCODEC.get(v, v.upper()), "audio": cls.ACODEC.get(a, a.upper())}
+
+    def _tmdb_cast(self, kind, tmdb):
+        """Distribution d'un titre sur TMDB avec photos, gardée 30 jours en base (comme les logos)."""
+        if not tmdb:
+            return []
+        t = now()
+        r = self.db.execute("SELECT json, ts FROM tmdb_cast WHERE kind=? AND tmdb=?", (kind, tmdb)).fetchone()
+        if r and t - r["ts"] < 30 * 86400:
+            return json.loads(r["json"] or "[]")
+        tm = medias.Tmdb(self.cfg)
+        if not tm.ready():
+            return json.loads(r["json"] or "[]") if r else []
+        try:
+            cast, ts = medias.cast_list(tm.movie(tmdb) if kind == "movie" else tm.tv(tmdb), img=tm.img), t
+        except Exception as e:
+            log.info("distribution TMDB %s %s : %s", kind, tmdb, e)
+            if r:
+                return json.loads(r["json"] or "[]")
+            cast, ts = [], t - 29 * 86400          # nouvel essai le lendemain
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO tmdb_cast(kind, tmdb, json, ts) VALUES (?,?,?,?)",
+                            (kind, tmdb, json.dumps(cast, ensure_ascii=False), ts))
+        return cast
+
+    def _people_list(self, kind, tmdb, names):
+        """Acteurs de la fiche : ceux de TMDB (photo et rôle), sinon les noms donnés par le fournisseur."""
+        cast = self._tmdb_cast(kind, tmdb)
+        if cast:
+            return [{"name": c["name"], "role": c.get("role") or "",
+                     "photo": self.img(c["photo"], 240) if c.get("photo") else ""} for c in cast]
+        return [{"name": n.strip(), "role": "", "photo": ""} for n in (names or "").split(",") if n.strip()][:15]
+
     def _title_extras(self, kind, item_id, item, tmdb, local_logo=""):
         """Logo du titre et bande-annonce : ce qui est choisi à la main, sinon le fichier posé à côté,
         sinon TMDB."""
@@ -1513,6 +1559,7 @@ class Luciole:
         item["logo"] = self.img(logo, 800) if logo else ""
         if not item.get("director") and not item.get("cast"):
             item["director"], item["cast"] = self._tmdb_people("movie" if kind == "vod" else "tv", tmdb)
+        item["people"] = self._people_list("movie" if kind == "vod" else "tv", tmdb, item.get("cast"))
         if over.get("trailer"):
             item["trailer"] = _youtube_id(over["trailer"])
 
@@ -1542,6 +1589,8 @@ class Luciole:
                                  "size": v["size"], "playable": bool(v["playable"]), "note": v["note"] or "",
                                  "audio": v["acodec"] or ""} for v in vers]
             item["version"] = best["id"] if best else 0
+            if best:
+                item["quality"] = self._quality(best["width"], best["height"], best["vcodec"], best["acodec"])
             item["version_pref"] = pref if any(v["id"] == pref for v in vers) else 0
             # bonus et bandes-annonces posés à côté (Kodi, Plex, Jellyfin), logo du titre
             ex = medias.extras(self.db, sorted({os.path.dirname(v["path"]) for v in vers}))
@@ -1612,6 +1661,17 @@ class Luciole:
                                "playable": bool(e["playable"])} for e in ex]
             tr_ = next((e for e in ex if e["eptitle"] == "trailer" and e["playable"]), None)
             item["local_trailer"] = tr_["id"] if tr_ else 0
+            # qualité : la définition la plus courante des épisodes (puis la plus haute à égalité)
+            rows = self.db.execute("SELECT width, height, vcodec, acodec FROM media_file WHERE kind='episode' AND show=? AND playable=1",
+                                   (sid - medias.BASE,)).fetchall()
+            if rows:
+                count = {}
+                for r in rows:
+                    k = medias.tier(r["width"], r["height"])
+                    count[k] = count.get(k, 0) + 1
+                top = max(count, key=lambda k: (count[k], k))
+                r = next(r for r in rows if medias.tier(r["width"], r["height"]) == top)
+                item["quality"] = self._quality(r["width"], r["height"], r["vcodec"], r["acodec"])
             tmdb = self.db.execute("SELECT tmdb FROM media_show WHERE id=?", (sid - medias.BASE,)).fetchone()
             tmdb = tmdb["tmdb"] if tmdb else 0
             logo = medias.local_logo(os.path.join(show["folder"], "x")) if show and show["folder"] else ""

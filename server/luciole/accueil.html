@@ -43,6 +43,16 @@
     display:flex; align-items:center; justify-content:center; }
   .dh-logo img { max-width:100%; max-height:100%; object-fit:contain; filter:drop-shadow(0 12px 40px rgba(0,0,0,.5)); }
   .dh-empty { color:var(--muted); }
+  /* image du programme en cours, à la place du grand logo de la chaîne */
+  .dh-pic { position:absolute; right:6%; top:50%; transform:translateY(-50%); width:min(46%, 620px); aspect-ratio:16/9; z-index:1;
+    border-radius:16px; overflow:hidden; background:#14171B; box-shadow:0 24px 70px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06); }
+  .dh-pic > img { width:100%; height:100%; object-fit:cover; display:block; }
+  .dh-mini { position:absolute; left:14px; bottom:14px; width:64px; height:64px; border-radius:12px; background:rgba(12,17,16,.62);
+    backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:7px; box-sizing:border-box; }
+  .dh-mini img { max-width:100%; max-height:100%; object-fit:contain; }
+  .dh-pic.off { background:transparent; box-shadow:none; }
+  .dh-pic.off .dh-mini { position:static; width:100%; height:100%; background:none; backdrop-filter:none; padding:20%; }
+  @media (max-width: 1250px) { .dh-pic { display:none; } }
   .sec { padding:0 64px 0 160px; margin-top:34px; }
   .sec-h { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
   .sec-h h2 { margin:0; font-size:20px; font-weight:700; }
@@ -52,10 +62,15 @@
   .rc { display:flex; flex-direction:column; gap:10px; padding:14px 14px 12px; border-radius:12px; background:var(--card);
     border:1px solid var(--line); cursor:pointer; text-align:left; color:inherit; font:inherit; }
   .rc:hover { border-color:rgba(var(--accent-rgb),.6); background:var(--card2); }
-  .rc .top { display:flex; gap:12px; align-items:center; min-width:0; }
+  .rc .top { display:flex; gap:12px; align-items:center; min-width:0; min-height:63px; }
   .rc .lg { width:42px; height:42px; border-radius:9px; background:#14171B; display:flex; align-items:center; justify-content:center;
     flex-shrink:0; overflow:hidden; font-weight:800; font-size:14px; color:var(--soft); }
   .rc .lg img { width:100%; height:100%; object-fit:contain; padding:3px; }
+  .rc .pg { position:relative; width:112px; height:63px; flex-shrink:0; border-radius:9px; overflow:hidden; background:#14171B; }
+  .rc .pg > img { width:100%; height:100%; object-fit:cover; display:block; }
+  .rc .pg .lg.mini { position:absolute; left:5px; bottom:5px; width:28px; height:28px; border-radius:7px; font-size:10px;
+    background:rgba(12,17,16,.72); }
+  .rc .pg.off .lg.mini { position:static; width:100%; height:100%; margin:0; background:#14171B; font-size:14px; }
   .rc .t { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .rc .s { font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .rc .bot { display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); }
@@ -196,6 +211,19 @@
   .sh-close { position:absolute; right:14px; top:14px; z-index:2; width:38px; height:38px; border-radius:50%; border:0; background:rgba(0,0,0,.45);
     color:#fff; font-size:20px; cursor:pointer; }
   .sh-body { padding:6px 40px 34px; }
+  .qb { display:inline-block; margin-left:12px; padding:1px 8px; border-radius:6px; border:1.5px solid rgba(255,255,255,.7); color:var(--text);
+    font-size:12px; font-weight:800; letter-spacing:.04em; vertical-align:1px; }
+  .qb.uhd { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+  .qi { margin-left:8px; color:var(--muted); font-size:13px; }
+  .sh-people { padding:22px 40px 4px; }
+  .sh-people h3 { margin:0 0 14px; font-size:17px; }
+  .pp-row { display:flex; gap:18px; overflow-x:auto; padding-bottom:10px; scrollbar-width:thin; }
+  .pp { width:104px; flex:0 0 104px; text-align:center; }
+  .pp .ph { position:relative; width:92px; height:92px; margin:0 auto 8px; border-radius:50%; overflow:hidden; background:var(--card2);
+    display:flex; align-items:center; justify-content:center; font-weight:800; font-size:24px; color:var(--muted); }
+  .pp .ph img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .pp b { display:block; font-size:13px; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pp small { display:block; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
   .seasons { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 16px; }
   .eps { display:flex; flex-direction:column; gap:8px; }
   .ep { display:flex; align-items:center; gap:14px; padding:10px 12px; border-radius:10px; background:var(--card); cursor:pointer; }
@@ -420,7 +448,9 @@
         '<div class="pbar"><i style="width:' + pct(p) + '%"></i></div>' : '<p class="dh-desc">' + tr('Pas de guide pour cette chaîne.') + '</p>') +
       '<div style="margin-top:12px"><button class="pbtn" id="hplay"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>' +
       tr('Regarder en direct') + '</button></div></div>' +
-      (ch.logo ? '<div class="dh-logo"><img src="' + esc(img(ch.logo.replace(/([?&])w=\d+/, '$1w=480'))) + '" alt=""></div>' : '');
+      (p && p.image ? '<div class="dh-pic"><img src="' + esc(img(p.image.replace(/([?&])w=\d+/, '$1w=1280'))) + '" alt="" ' +
+          'onerror="var b=this.parentNode;b.classList.add(\'off\');this.remove()">' + (ch.logo ? '<span class="dh-mini"><img src="' + esc(img(ch.logo)) + '" alt=""></span>' : '') + '</div>'
+        : ch.logo ? '<div class="dh-logo"><img src="' + esc(img(ch.logo.replace(/([?&])w=\d+/, '$1w=480'))) + '" alt=""></div>' : '');
     $('hplay').onclick = function () { openLive({ play: ch }); };
   }
   function cards(box, list, empty) {
@@ -428,7 +458,10 @@
     if (!list.length) { box.append(mk('div', 'empty', empty)); return; }
     list.forEach(function (ch) {
       var b = mk('button', 'rc'), p = ch.now;
-      b.innerHTML = '<div class="top">' + logo(ch) + '<div style="min-width:0"><div class="t">' + esc(ch.name) + '</div>' +
+      // l'image du programme en cours quand le guide en donne une, sinon le logo de la chaîne
+      var pic = p && p.image ? '<div class="pg"><img src="' + esc(img(p.image)) + '" alt="" onerror="this.parentNode.classList.add(\'off\');this.remove()">' +
+        logo(ch, 'lg mini') + '</div>' : logo(ch);
+      b.innerHTML = '<div class="top">' + pic + '<div style="min-width:0"><div class="t">' + esc(ch.name) + '</div>' +
         '<div class="s">' + esc(p ? p.title : tr('Pas de guide')) + '</div></div></div>' +
         '<div class="bot"><b><span class="live-dot"></span>' + tr('DIRECT') + '</b><span class="bar"><i style="width:' + pct(p) + '%"></i></span>' +
         (p ? '<span>' + hm(p.start) + ' – ' + hm(p.stop) + '</span>' : '') + '</div>';
@@ -728,13 +761,19 @@
   function mins(sec) { var m = Math.round((sec || 0) / 60); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; }
   function closeSheet() { $('sheet').hidden = true; $('sheet').innerHTML = ''; }
   $('sheet').onclick = function (e) { if (e.target === this) closeSheet(); };
+  /* qualité réelle d'un titre de la bibliothèque (définition du fichier, codecs) */
+  function qualityBadge(q) {
+    if (!q || !q.label) return '';
+    var info = [q.video, q.audio].filter(Boolean).join(' · ');
+    return '<span class="qb' + (q.tier >= 2160 ? ' uhd' : '') + '">' + esc(q.label) + '</span>' + (info ? '<span class="qi">' + esc(info) + '</span>' : '');
+  }
   function openSheet(kind, id) {
     var box = $('sheet');
     box.hidden = false; box.innerHTML = '<div class="sheet"><div class="sh-body" style="padding:40px">' + tr('Chargement…') + '</div></div>';
     api('GET', kind === 'series' ? '/api/series/detail?id=' + id : '/api/movie?id=' + id).then(function (m) {
       var meta = [m.year, m.genre, m.duration ? mins(m.duration) : '', m.rating ? '★ ' + String(m.rating).replace('.', LANG === 'en' ? '.' : ',') : '']
         .filter(Boolean).join(' · ');
-      var p = m.progress, resume = p && !p.done && p.position > 30;
+      var p = m.progress, resume = p && !p.done && p.position > 30, people = m.people || [];
       var acts = '';
       if (kind === 'series') {
         var r = m.resume;
@@ -753,10 +792,15 @@
         '<div class="sh-hero" style="' + bg + '">' +
         '<div class="sh-poster">' + (m.poster ? '<img src="' + esc(img(m.poster.replace(/([?&])w=\d+/, '$1w=400'))) + '" alt="">' : '') + '</div>' +
         '<div class="sh-txt">' + (m.logo ? '<img class="sh-logo" src="' + esc(img(m.logo)) + '" alt="' + esc(m.name) + '">' : '<h2>' + esc(m.name) + '</h2>') +
-        (meta ? '<div class="sh-meta">' + esc(meta) + '</div>' : '') +
+        (meta || m.quality ? '<div class="sh-meta">' + esc(meta) + qualityBadge(m.quality) + '</div>' : '') +
         (m.plot ? '<p class="sh-plot">' + esc(m.plot) + '</p>' : '') +
-        (m.director || m.cast ? '<div class="sh-cast">' + esc([m.director ? tr('Réalisation : {n}', { n: m.director }) : '', m.cast ? tr('Avec : {n}', { n: m.cast }) : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
+        (m.director || (m.cast && !people.length) ? '<div class="sh-cast">' + esc([m.director ? tr(kind === 'series' ? 'Création : {n}' : 'Réalisation : {n}', { n: m.director }) : '',
+          m.cast && !people.length ? tr('Avec : {n}', { n: m.cast }) : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
         '<div class="sh-acts">' + acts + '</div></div></div>' +
+        (people.length ? '<div class="sh-people"><h3>' + tr('Distribution') + '</h3><div class="pp-row">' + people.map(function (a) {
+          return '<div class="pp"><div class="ph">' + (a.photo ? '<img loading="lazy" src="' + esc(img(a.photo)) + '" alt="" onerror="this.remove()">' : '') +
+            '<span>' + esc(ini(a.name)) + '</span></div><b>' + esc(a.name) + '</b>' + (a.role ? '<small>' + esc(a.role) + '</small>' : '') + '</div>';
+        }).join('') + '</div></div>' : '') +
         '<div class="sh-body" id="shbody"></div></div>';
       box.querySelector('.sh-close').onclick = closeSheet;
       if (kind === 'series') {

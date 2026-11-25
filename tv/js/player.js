@@ -59,7 +59,8 @@ var Player = {
           // tampon : plus long = démarrage et zapping plus lents, mais moins de coupures sur un flux irrégulier
           var buf = opts.buffer || 3;
           try { av.setBufferingParam('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', buf); } catch (e) { /* optionnel */ }
-          try { av.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', Math.max(5, buf + 2)); } catch (e) { /* optionnel */ }
+          // tampon minimal (1 s) : la reprise après une coupure garde un peu de marge, pour ne pas hacher
+          try { av.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', buf <= 1 ? 3 : Math.max(5, buf + 2)); } catch (e) { /* optionnel */ }
         }
         // certains flux ne rappellent jamais prepareAsync : on abandonne au bout de 25 s
         var myUrl = url;

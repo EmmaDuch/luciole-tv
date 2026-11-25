@@ -1,5 +1,18 @@
 # Changements
 
+## Remix 14 (branche remix) — acteurs, qualité, zapping, image du programme
+
+- **Acteurs avec photos** dans la fiche des films et des séries, sur la TV et sur la page web (photos et rôles de TMDB,
+  gardés 30 jours). Sur la TV : une rangée de portraits en bas de la fiche d'un film ; bouton « Distribution » sur une série.
+  Sans fiche TMDB, la liste des noms du fournisseur reste affichée comme avant.
+- **Qualité réelle** des titres de la bibliothèque dans la fiche : 4K, 1080p, 720p ou SD, d'après le fichier, avec les codecs
+  vidéo et son. Une série affiche la définition de la plupart de ses épisodes. Les titres du fournisseur ne changent pas.
+- **Zapping plus rapide** sur la TV : l'adresse des chaînes voisines est préparée pendant la lecture, une seule pression sur
+  P+/P− part presque tout de suite (les pressions rapprochées attendent toujours la dernière), et la mémoire tampon du direct
+  propose « Minimal (1 s) ».
+- **Tableau de bord web** : l'image du programme en cours remplace le grand logo de la chaîne en tête, et le petit logo
+  dans les cartes des chaînes (le logo reste en coin). Sans image dans le guide, le logo revient.
+
 ## Remix 13 (branche remix) — code parental dans la page web
 
 - Ouvrir un bouquet verrouillé dans la page web (Direct, Films, Séries, Favoris) demande maintenant le code parental

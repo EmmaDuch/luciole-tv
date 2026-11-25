@@ -481,6 +481,16 @@ def _trailer(data):
     return ""
 
 
+def cast_list(data, n=15, img=TMDB_IMG):
+    """Distribution avec rôles et photos : [{name, role, photo}] (photo : adresse TMDB complète ou '')."""
+    out = []
+    for p in ((data.get("credits") or {}).get("cast") or [])[:n]:
+        if p.get("name"):
+            out.append({"name": p["name"], "role": p.get("character") or "",
+                        "photo": (img + p["profile_path"]) if p.get("profile_path") else ""})
+    return out
+
+
 def _people(data):
     c = data.get("credits") or {}
     direct = [p.get("name") for p in (c.get("crew") or []) if p.get("job") in ("Director", "Realisator")]

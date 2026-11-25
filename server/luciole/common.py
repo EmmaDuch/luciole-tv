@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS locked(kind TEXT, ref TEXT, PRIMARY KEY(kind, ref));
 CREATE TABLE IF NOT EXISTS tmdb_logo(kind TEXT, tmdb INT, url TEXT, ts INT, PRIMARY KEY(kind, tmdb));
 -- réalisation et distribution prises sur TMDB quand le fournisseur n'en donne pas
 CREATE TABLE IF NOT EXISTS tmdb_people(kind TEXT, tmdb INT, director TEXT, cast_ TEXT, ts INT, PRIMARY KEY(kind, tmdb));
+CREATE TABLE IF NOT EXISTS tmdb_cast(kind TEXT, tmdb INT, json TEXT, ts INT, PRIMARY KEY(kind, tmdb));
 -- Chaînes ajoutées à la main (lien de flux ou liste M3U), voir manual.py
 CREATE TABLE IF NOT EXISTS manual_live(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, url TEXT, logo TEXT,
                                        num INT, pos INT);

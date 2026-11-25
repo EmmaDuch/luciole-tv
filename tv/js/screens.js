@@ -1119,7 +1119,7 @@ function PlayerScreen(o) {
     '</div><div class="p-status hidden"></div><div class="zap hidden"></div>');
   s.el.classList.add('see-through');
   var ui = $('.player-ui', s.el), status = $('.p-status', s.el), zapBox = $('.zap', s.el);
-  var idx = o.index || 0, hideTimer = null, zapTimer = null, numBuf = '', numTimer = null;
+  var idx = o.index || 0, hideTimer = null, zapTimer = null, numBuf = '', numTimer = null, lastZap = 0;
 
   /* titre et infos trop longs : ils défilent lentement (pause, défilement, pause, retour) au lieu d'être coupés */
   function marquee(el) {
@@ -1452,8 +1452,14 @@ function PlayerScreen(o) {
       return;
     }
     readyOnce = false;
-    API.get(q).then(function (d) {
+    // zapping : l'adresse de la chaîne voisine est souvent déjà connue (préparée pendant la lecture précédente) ;
+    // on lance alors le flux tout de suite, et la demande au serveur ne sert plus qu'à « Chaînes récentes »
+    var known = live && !retries && LiveUrls.get(cur.id);
+    var ask = known ? Promise.resolve(known) : API.get(q);
+    if (known) API.get(q).catch(function () {});
+    ask.then(function (d) {
       if (!alive || myIdx !== idx) return;
+      if (live && !d.local) LiveUrls.put(cur.id, d);
       curVer = d.version || null; verLeft = d.left || 0; verLabel = d.version_label || '';
       if (d.local && d.playable === false) setStatus('<div class="warn">' + esc(d.note || tr('Format non lu par le téléviseur')) + '</div>');
       Player.play(d.local ? API.media(d.url) : d.url, Object.assign(callbacks(), {
@@ -1490,6 +1496,7 @@ function PlayerScreen(o) {
         if (!alive) return;
         if (!readyOnce) setTimeout(function () { if (alive) Player.applyLang(langPref()); }, 400);
         readyOnce = true;
+        if (live) prefetchNeighbours();
         setStatus(''); setToggleIcon(); showUI(); grabInfo();
         lastTick = Date.now();
         clearTimeout(healthyTimer); healthyTimer = setTimeout(function () { retries = 0; quickRetried = false; }, 60000);
@@ -1592,6 +1599,13 @@ function PlayerScreen(o) {
     }
     zap(0, i);
   }
+  function prefetchNeighbours() {
+    var n = o.channels.length; if (n < 2) return;
+    [1, -1].forEach(function (d) {
+      var c = o.channels[(idx + d + n) % n];
+      if (c && !LiveUrls.get(c.id)) API.get('/api/play?kind=live&preview=1&id=' + c.id).then(function (r) { if (!r.local) LiveUrls.put(c.id, r); }).catch(function () {});
+    });
+  }
   function zap(delta, absolute) {
     if (!live) return;
     var n = o.channels.length;
@@ -1599,10 +1613,11 @@ function PlayerScreen(o) {
     ensureNow(o.channels[idx], function () { if (alive) { liveInfo(); popular(); } });
     liveInfo(); showUI(false, !ui.classList.contains('compact'));
     zapBox.textContent = o.channels[idx].num || o.channels[idx].name; zapBox.classList.remove('hidden');
+    var t = Date.now(), burst = t - lastZap < 700; lastZap = t;
     clearTimeout(zapTimer);
     zapTimer = setTimeout(function () {
       zapBox.classList.add('hidden'); retries = 0; quickRetried = false; resumeAt = null; setStatus(''); Player.stop(); start();
-    }, 450);
+    }, burst ? 450 : 120);
   }
   function seekBy(sec) {
     if (live) return;
@@ -2302,16 +2317,17 @@ function MovieScreen(id) {
     var p = m.progress, resumable = p && !p.done && p.position > 30;
     $('.backdrop', s.el).style.backgroundImage = m.backdrop ? 'url("' + API.img(m.backdrop) + '")' : '';
     var meta = [m.year, m.genre, dur(m.duration), fmtRating(m.rating) ? '★ ' + fmtRating(m.rating) : ''].filter(Boolean)
-      .map(esc).join(' <span class="sep">|</span> ');
+      .map(esc).join(' <span class="sep">|</span> ') + qualityHTML(m.quality);
+    var people = m.people || [];
     box.innerHTML = (m.logo ? '<h1 class="has-logo"><img class="title-logo" src="' + esc(API.img(m.logo)) + '" alt="' + esc(m.name) +
         '" onerror="var h=this.parentNode;h.classList.remove(\'has-logo\');h.textContent=this.alt"></h1>' : '<h1>' + esc(m.name) + '</h1>') +
       '<div class="meta">' + meta + '</div>' +
       (m.plot ? '<p class="plot">' + esc(m.plot) + '</p>' : '') +
-      (m.director || m.cast ? '<div class="meta" style="font-size:19px">' +
-        esc([m.director ? tr('Réalisation : {n}', { n: m.director }) : '', m.cast ? tr('Avec : {n}', { n: m.cast }) : ''].filter(Boolean).join(' · ')).slice(0, 220) + '</div>' : '') +
+      (m.director || (m.cast && !people.length) ? '<div class="meta" style="font-size:19px">' +
+        esc([m.director ? tr('Réalisation : {n}', { n: m.director }) : '', m.cast && !people.length ? tr('Avec : {n}', { n: m.cast }) : ''].filter(Boolean).join(' · ')).slice(0, 220) + '</div>' : '') +
       (resumable ? '<div style="display:flex;align-items:center;gap:16px"><div class="bar" style="width:440px"><i style="width:' + p.pct + '%"></i></div>' +
         '<span class="meta" style="font-size:19px">' + esc(remainingLabel(p)) + '</span></div>' : '') +
-      '<div class="actions" data-group="act"><button class="btn focusable" data-default data-act="play" data-key="play">' +
+      '<div class="actions" data-group="act"' + (people.length ? ' data-nav-down="cast"' : '') + '><button class="btn focusable" data-default data-act="play" data-key="play">' +
       ICON.play + tr(resumable ? 'Reprendre' : 'Regarder') + '</button>' +
       (resumable ? '<button class="btn focusable" data-act="restart" data-key="restart">' + tr('Depuis le début') + '</button>' : '') +
       (m.local_trailer || m.trailer ? '<button class="btn focusable" data-act="trailer" data-key="trailer">' + ICON.film + tr('Bande-annonce') + '</button>' : '') +
@@ -2321,6 +2337,8 @@ function MovieScreen(id) {
       (m.watchlist ? ICON.bookmarkFill : ICON.bookmark) + '</button>' +
       '<button class="btn square focusable' + (m.fav ? ' on' : '') + '" data-act="fav" data-key="fav" aria-label="' + tr('Favori') + '">' +
       (m.fav ? ICON.starFill : ICON.star) + '</button></div>';
+    var old = $('.cast', s.el); if (old) old.remove();
+    if (people.length) box.parentNode.appendChild(el(castRowHTML(people, 'act')));
   }
   s.onEnter = function (n) {
     var act = n.getAttribute('data-act');
@@ -2370,18 +2388,18 @@ function SeriesScreen(id) {
     $('.backdrop', s.el).style.backgroundImage = d.backdrop ? 'url("' + API.img(d.backdrop) + '")' : '';
     var r = d.resume, label = r ? tr('{l} S{s} · É{e}', { l: tr(r.next ? 'Regarder' : 'Reprendre'), s: r.season, e: r.episode }) : tr('Regarder');
     var meta = [d.seasons.length ? tr(d.seasons.length > 1 ? '{n} saisons' : '{n} saison', { n: d.seasons.length }) : '', d.genre,
-      fmtRating(d.rating) ? '★ ' + fmtRating(d.rating) : ''].filter(Boolean).map(esc).join(' <span class="sep">|</span> ');
+      fmtRating(d.rating) ? '★ ' + fmtRating(d.rating) : ''].filter(Boolean).map(esc).join(' <span class="sep">|</span> ') + qualityHTML(d.quality);
     box.innerHTML = (d.logo ? '<h1 class="has-logo"><img class="title-logo sm" src="' + esc(API.img(d.logo)) + '" alt="' + esc(d.name) +
         '" onerror="var h=this.parentNode;h.classList.remove(\'has-logo\');h.style.fontSize=\'64px\';h.textContent=this.alt"></h1>'
         : '<h1 style="font-size:64px">' + esc(d.name) + '</h1>') + '<div class="meta">' + meta + '</div>' +
       (d.plot ? '<p class="plot" style="-webkit-line-clamp:2">' + esc(d.plot) + '</p>' : '') +
-      (d.director || d.cast ? '<div class="meta" style="font-size:19px">' +
-        esc([d.director ? tr('Création : {n}', { n: d.director }) : '', d.cast ? tr('Avec : {n}', { n: d.cast }) : ''].filter(Boolean).join(' · ').slice(0, 200)) + '</div>' : '') +
+      (d.director || (d.cast && !(d.people || []).length) ? '<div class="meta" style="font-size:19px">' +
+        esc([d.director ? tr('Création : {n}', { n: d.director }) : '', d.cast && !(d.people || []).length ? tr('Avec : {n}', { n: d.cast }) : ''].filter(Boolean).join(' · ').slice(0, 200)) + '</div>' : '') +
       '<div class="actions" data-group="act" data-nav-down="seasons">' +
       (flat.length ? '<button class="btn focusable" data-default data-act="play" data-key="play">' + ICON.play + esc(label) + '</button>' : '') +
       (r ? '<button class="btn focusable" data-act="restart" data-key="restart">' + tr('Depuis le début') + '</button>' : '') +
       (d.local_trailer || d.trailer ? '<button class="btn focusable" data-act="trailer" data-key="trailer">' + ICON.film + tr('Bande-annonce') + '</button>' : '') +
-      extrasButtonHTML(d) +
+      castButtonHTML(d) + extrasButtonHTML(d) +
       libButtonHTML(d.library) +
       '<button class="btn square focusable' + (d.watchlist ? ' on' : '') + '" data-act="later" data-key="later" aria-label="' + tr('À regarder plus tard') + '">' +
       (d.watchlist ? ICON.bookmarkFill : ICON.bookmark) + '</button>' +
@@ -2427,6 +2445,7 @@ function SeriesScreen(id) {
     if (act === 'trailer') return d.local_trailer ? App.playExtra(d, { id: d.local_trailer, title: 'Bande-annonce', kind: 'trailer' })
                                                   : openTrailer(d.trailer, d.name);
     if (act === 'extras') return extrasPanel(d);
+    if (act === 'cast') return castPanel(d);
     if (act === 'later') return App.toggleWatchlist(d, function () { keepFocus(s.el, render); });
     if (act === 'fav') return App.toggleFav(d, function () { keepFocus(s.el, render); });
     if (act === 'library') return libraryAction('series', d, function () { keepFocus(s.el, render); });
@@ -2585,6 +2604,34 @@ function WatchlistScreen(initial) {
    BIBLIOTHÈQUE : votre sélection, rangée dans vos catégories
    ===================================================================== */
 /* bonus du film (dossiers « Deleted Scenes », « Interviews »… ou fichiers « -featurette ») */
+/* remix : distribution avec photos (TMDB) et qualité réelle des fichiers de la bibliothèque */
+function initials(n) {
+  return String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
+}
+function castRowHTML(people, navUp) {
+  return '<div class="cast scroll-x" data-group="cast" data-padx="56"' + (navUp ? ' data-nav-up="' + navUp + '"' : '') + '><div class="row">' +
+    people.map(function (p, i) {
+      return '<div class="pc focusable" data-key="pc:' + i + '"' + (i ? '' : ' data-default') + '><div class="ph" style="background:' + tint(i + 7) + '">' +
+        '<span>' + esc(initials(p.name)) + '</span>' +
+        (p.photo ? '<img loading="lazy" src="' + esc(API.img(p.photo)) + '" alt="" onerror="this.remove()">' : '') + '</div>' +
+        '<div class="n">' + esc(p.name) + '</div>' + (p.role ? '<div class="r">' + esc(p.role) + '</div>' : '') + '</div>';
+    }).join('') + '</div></div>';
+}
+function castButtonHTML(m) {
+  if (!m.people || !m.people.length) return '';
+  return '<button class="btn focusable" data-act="cast" data-key="cast">' + tr('Distribution') + '<span class="ver-n">' + m.people.length + '</span></button>';
+}
+function castPanel(m) {
+  var ov = { el: el('<div class="cast-back"><div class="cast-sheet"><div class="lbl">' + tr('Distribution') + '</div>' +
+    castRowHTML(m.people) + '</div></div>') };
+  ov.onEnter = function () {};
+  Router.overlay(ov);
+}
+function qualityHTML(q) {
+  if (!q || !q.label) return '';
+  var info = [q.video, q.audio].filter(Boolean).join(' · ');
+  return '<span class="qbadge q' + q.tier + '">' + esc(q.label) + '</span>' + (info ? '<span class="qinfo">' + esc(info) + '</span>' : '');
+}
 function extrasButtonHTML(m) {
   var n = (m.extras || []).filter(function (e) { return e.kind !== 'trailer' || e.id !== m.local_trailer; }).length;
   if (!n) return '';
@@ -2908,8 +2955,8 @@ function SettingsScreen() {
       '<small>' + tr(API.unlock ? 'Les bouquets verrouillés sont ouverts. OK pour les refermer.' : 'Les bouquets verrouillés demandent le code. Il se choisit sur la page web.') + '</small></div>' +
       '<span class="val">' + ICON.lock + ' ' + tr(API.unlock ? 'ouvert' : 'fermé') + '</span></div>' : '') +
       '<div class="set-row focusable" data-act="buffer" data-key="buffer"><div>' + tr('Mémoire tampon du direct') +
-      '<small>' + tr('Plus longue : moins de coupures sur un flux irrégulier, mais un zapping plus lent') + '</small></div>' +
-      '<span class="val">' + tr('{n} s', { n: Store.get('liveBuffer', 3) }) + '</span></div>' +
+      '<small>' + tr('Minimal : zapping le plus rapide. Plus longue : moins de coupures sur un flux irrégulier') + '</small></div>' +
+      '<span class="val">' + (Store.get('liveBuffer', 3) === 1 ? tr('Minimal (1 s)') : tr('{n} s', { n: Store.get('liveBuffer', 3) })) + '</span></div>' +
       '<div class="set-row focusable" data-act="subsize" data-key="subsize"><div>' + tr('Taille des sous-titres') +
       '<small>' + tr('OK pour changer') + '</small></div>' +
       '<span class="val">' + esc(tr(SUB_SIZES[Store.get('subSize', 'm')] || 'Moyenne')) + '</span></div>' +
@@ -2947,7 +2994,7 @@ function SettingsScreen() {
       else Lock.ask(function () { Toast.show(tr('Bouquets verrouillés ouverts')); keepFocus(s.el, render); });
     }
     if (act === 'buffer') {
-      var steps = [3, 8, 15, 30], b = steps[(steps.indexOf(Store.get('liveBuffer', 3)) + 1) % steps.length];
+      var steps = [1, 3, 8, 15, 30], b = steps[(steps.indexOf(Store.get('liveBuffer', 3)) + 1) % steps.length];
       Store.set('liveBuffer', b); keepFocus(s.el, render);
     }
     if (act === 'subsize') {
@@ -3034,6 +3081,7 @@ var Lock = {
     Router.overlay(ov); draw();
   },
   close: function () {
+    LiveUrls.clear();
     if (!API.unlock) return;
     API.post('/api/lock/close', { token: API.unlock }).catch(function () {});
     API.unlock = '';

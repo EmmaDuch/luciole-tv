@@ -1,7 +1,7 @@
 /* Luciole — socle : stockage, API, touches, focus, navigation entre écrans */
 'use strict';
 
-var VERSION = '1.1.0-remix10';
+var VERSION = '1.1.0-remix14';
 var IS_TV = typeof window.tizen !== 'undefined';
 var SCALE = 1;
 
@@ -488,3 +488,11 @@ function applyTheme(name) {
   if (THEMES.indexOf(name) < 0) name = 'luciole';
   THEMES.forEach(function (t) { document.body.classList.toggle('theme-' + t, t === name); });
 }
+
+/* remix : adresses des flux du direct déjà demandées au serveur (10 min), pour zapper sans attendre */
+var LiveUrls = {
+  m: {},
+  get: function (id) { var e = this.m[id]; return e && Date.now() - e.t < 600000 ? e.d : null; },
+  put: function (id, d) { if (d && d.url) this.m[id] = { d: d, t: Date.now() }; },
+  clear: function () { this.m = {}; }
+};
