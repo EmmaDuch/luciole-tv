@@ -1,5 +1,13 @@
 # Changements
 
+## Remix 24 (branche remix, serveur seulement) — replay dans la page web
+
+- Nouvelle entrée **Replay** dans la barre de gauche : les chaînes avec replay ; un clic sur une chaîne ouvre ses
+  émissions passées, rangées par jour (aujourd'hui, hier, …), avec l'heure, le titre et le résumé.
+- Bouton **Replay** aussi sur toute chaîne qui en a, dans TV en direct.
+- Un clic sur une émission la lit dans le lecteur plein écran de la page (avance et recul possibles), par le relais
+  du serveur comme le reste : flux direct si le navigateur sait le lire, sinon copie MP4 par ffmpeg.
+
 ## Remix 23 (branche remix, serveur seulement) — « Avec replay »
 
 - La catégorie « Avec replay » du direct prend aussi les chaînes rangées dans vos bouquets personnels. Elle ne

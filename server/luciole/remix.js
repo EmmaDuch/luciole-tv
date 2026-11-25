@@ -6,6 +6,7 @@
     dash: '<path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/>',
     live: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 3l4 3 4-3"/>',
     fav: '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
+    replay: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',
     lib: '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M15.5 5.1l3.8-1 3 15.4-3.8 1z"/>',
     films: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/>',
     series: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
@@ -27,7 +28,7 @@
     return base + (base.indexOf('?') < 0 ? '?' : '&') + 'token=' + encodeURIComponent(token) + hash;
   }
   // regarder : tableau de bord, direct, favoris, films, séries, bibliothèque ; tout le réglage est dans Configuration
-  var RAIL = [['dash', './', 'Tableau de bord'], ['live', './#live', 'TV en direct'], ['fav', './#fav', 'Chaînes favorites'], null,
+  var RAIL = [['dash', './', 'Tableau de bord'], ['live', './#live', 'TV en direct'], ['fav', './#fav', 'Chaînes favorites'], ['replay', './#replay', 'Replay'], null,
     ['films', './#films', 'Films'], ['series', './#series', 'Séries'], ['lib', './#lib', 'Bibliothèque']];
   var tt = window.tr || function (s) { return s; };
   var rail = document.createElement('aside');
@@ -43,7 +44,7 @@
   var page = document.body.getAttribute('data-page');
   function mark() {
     var h = location.hash.replace('#', ''), on;
-    if (page === 'dash') on = ['live', 'fav', 'films', 'series', 'lib'].indexOf(h) >= 0 ? h : 'dash';
+    if (page === 'dash') on = ['live', 'fav', 'replay', 'films', 'series', 'lib'].indexOf(h) >= 0 ? h : 'dash';
     else on = 'set';
     Array.prototype.forEach.call(rail.querySelectorAll('[data-rail]'), function (a) {
       a.classList.toggle('on', a.getAttribute('data-rail') === on);

@@ -217,6 +217,31 @@
   .sh-close { position:absolute; right:14px; top:14px; z-index:2; width:38px; height:38px; border-radius:50%; border:0; background:rgba(0,0,0,.45);
     color:#fff; font-size:20px; cursor:pointer; }
   .sh-body { padding:6px 40px 34px; }
+  /* replay */
+  .sheet.rpl { width:min(860px, 100%); display:flex; flex-direction:column; max-height:calc(100vh - 80px); }
+  .rp-head { display:flex; gap:16px; align-items:center; padding:28px 32px 10px; }
+  .rp-head h2 { margin:0 0 2px; font-size:24px; }
+  .rp-head .lg { width:64px; height:64px; flex-shrink:0; border-radius:12px; background:#14171B; overflow:hidden;
+    display:flex; align-items:center; justify-content:center; padding:8px; font-weight:800; color:var(--muted); }
+  .rp-head .lg img { max-width:100%; max-height:100%; object-fit:contain; }
+  .rp-days { display:flex; gap:8px; overflow-x:auto; padding:10px 32px 14px; border-bottom:1px solid var(--line); flex-shrink:0; }
+  .rp-days .chip { flex-shrink:0; display:inline-flex; gap:8px; align-items:center; padding:7px 14px; border-radius:999px; border:1px solid var(--line);
+    background:transparent; color:var(--text); font:inherit; font-size:14px; cursor:pointer; }
+  .rp-days .chip span { color:var(--muted); font-size:12px; }
+  .rp-days .chip.on { background:rgba(var(--accent-rgb),.16); border-color:var(--accent); }
+  .rp-list { overflow-y:auto; padding:8px 18px 20px; }
+  .rp { display:flex; gap:16px; align-items:flex-start; padding:12px 14px; border-radius:12px; cursor:pointer; }
+  .rp:hover { background:rgba(255,255,255,.05); }
+  .rp.off { cursor:default; opacity:.5; } .rp.off:hover { background:none; }
+  .rp .tm { width:56px; flex-shrink:0; font-weight:700; font-variant-numeric:tabular-nums; }
+  .rp .tm small { display:block; color:var(--muted); font-weight:400; font-size:12px; }
+  .rp .tx { flex:1; min-width:0; } .rp .tx b { display:block; }
+  .rp .tx p { margin:3px 0 0; color:var(--muted); font-size:13px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .rp .st { flex-shrink:0; color:var(--muted); font-size:13px; padding-top:2px; }
+  .rp .st .go { display:inline-flex; width:32px; height:32px; border-radius:50%; align-items:center; justify-content:center;
+    background:rgba(var(--accent-rgb),.16); color:var(--accent); font-size:12px; }
+  .rp:hover .st .go { background:var(--accent); color:var(--on-accent); }
+  .rp .st .lv { color:var(--accent); font-weight:700; }
   .qb { display:inline-block; margin-left:12px; padding:1px 8px; border-radius:6px; border:1.5px solid rgba(255,255,255,.7); color:var(--text);
     font-size:12px; font-weight:800; letter-spacing:.04em; vertical-align:1px; }
   .qb.uhd { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
@@ -641,6 +666,7 @@
       return;
     }
     if (inf) { sel = byId(inf.getAttribute('data-info')); info(sel); return; }
+    if (row && location.hash === '#replay') { sel = byId(row.getAttribute('data-id')); info(sel); return openReplay(sel); }
     if (row) play(byId(row.getAttribute('data-id')));
   };
   function info(ch) {
@@ -655,7 +681,9 @@
       '<div class="pl-acts">' + (playing && playing.id === ch.id
         ? '<button class="btn" id="pstop">' + tr('Arrêter') + '</button>'
         : '<button class="btn main" id="pgo">' + tr('Regarder') + '</button>') +
+      (ch.archive ? '<button class="btn" id="prep">' + tr('Replay') + '</button>' : '') +
       '<button class="btn" id="pfav">' + tr(ch.fav ? 'Retirer des favoris' : 'Ajouter aux favoris') + '</button></div>';
+    if ($('prep')) $('prep').onclick = function () { openReplay(ch); };
     if ($('pstop')) $('pstop').onclick = stop;
     if ($('pgo')) $('pgo').onclick = function () { play(ch); };
     $('pfav').onclick = function () {
@@ -663,6 +691,53 @@
     };
   }
   function msg(t) { $('plmsg').hidden = !t; $('plmsg').textContent = t || ''; }
+
+  /* ----- replay : les émissions passées d'une chaîne, par jour ; lecture dans le lecteur plein écran ----- */
+  function dayKey(t) { var d = new Date(t * 1000); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function dayName(k) {
+    var today = dayKey(Date.now() / 1000), diff = Math.round((today - k) / 86400000);
+    if (diff === 0) return tr('Aujourd’hui');
+    if (diff === 1) return tr('Hier');
+    var s = new Date(k).toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  function openReplay(ch) {
+    var box = $('sheet');
+    box.innerHTML = '<div class="sheet rpl"><button class="sh-close" aria-label="Fermer">✕</button>' +
+      '<div class="rp-head">' + logo(ch) + '<div><h2>' + esc(ch.name) + '</h2><div class="muted" id="rpsub">' + tr('Chargement…') + '</div></div></div>' +
+      '<div class="rp-days" id="rpdays"></div><div class="rp-list" id="rplist"></div></div>';
+    box.hidden = false;
+    box.querySelector('.sh-close').onclick = closeSheet;
+    box.onclick = function (e) { if (e.target === box) closeSheet(); };
+    api('GET', '/api/replay?id=' + ch.id).then(function (d) {
+      var t = d.now, progs = (d.programmes || []).filter(function (p) { return p.start < t; });
+      $('rpsub').textContent = progs.length ? tr('Replay sur {n} jours', { n: d.days }) : tr('Aucune émission disponible en replay');
+      if (!progs.length) return;
+      var days = [], by = {};
+      progs.forEach(function (p) { var k = dayKey(p.start); if (!by[k]) { by[k] = []; days.push(k); } by[k].push(p); });
+      var cur = days[0];
+      function list() {
+        $('rpdays').innerHTML = days.map(function (k) {
+          return '<button class="chip' + (k === cur ? ' on' : '') + '" data-d="' + k + '">' + esc(dayName(k)) + '<span>' + by[k].length + '</span></button>';
+        }).join('');
+        $('rplist').innerHTML = by[cur].map(function (p, i) {
+          var live = p.stop > t, ok = p.available !== false && !live;
+          return '<div class="rp' + (ok ? '' : ' off') + '" data-i="' + i + '"><div class="tm">' + hm(p.start) + '<small>' + hm(p.stop) + '</small></div>' +
+            '<div class="tx"><b>' + esc(p.title || tr('Sans titre')) + '</b>' + (p.desc ? '<p>' + esc(p.desc) + '</p>' : '') + '</div>' +
+            '<div class="st">' + (live ? '<span class="lv">' + tr('En cours') + '</span>' : ok ? '<span class="go">▶</span>' : tr('indisponible')) + '</div></div>';
+        }).join('');
+      }
+      list();
+      $('rpdays').onclick = function (e) { var b = e.target.closest('[data-d]'); if (b) { cur = Number(b.getAttribute('data-d')); list(); $('rplist').scrollTop = 0; } };
+      $('rplist').onclick = function (e) {
+        var r = e.target.closest('.rp'); if (!r || r.classList.contains('off')) return;
+        var p = by[cur][Number(r.getAttribute('data-i'))];
+        closeSheet();
+        playVod({ kind: 'replay', id: ch.id, title: ch.name + ' · ' + (p.title || '') + ' · ' + hm(p.start),
+                  extra: '&start=' + p.start + '&stop=' + p.stop, duration: p.stop - p.start });
+      };
+    }).catch(function (e) { $('rpsub').textContent = e.message; });
+  }
 
   /* ----- lecture : HTML5, Video.js ou ArtPlayer (Configuration → Lecture) ; le serveur relaie le flux ----- */
   var wp = WebPlayer.create($('plbox'));
@@ -882,7 +957,7 @@
   var pw = WebPlayer.create($('pmbox')), pItem = null, idleT;
   function pmsg(t) { $('pmmsg').hidden = !t; $('pmmsg').textContent = t || ''; }
   function saveProg(pos, dur) {
-    if (!pItem || !pos) return;
+    if (!pItem || !pos || pItem.kind === 'replay') return;     // pas de reprise pour un replay
     var b = { kind: pItem.kind, id: pItem.id, position: Math.floor(pos), duration: Math.floor(dur || pItem.duration || 0) };
     if (pItem.kind === 'episode') b.series_id = pItem.series;
     api('POST', '/api/progress', b).catch(function () {});
@@ -893,7 +968,7 @@
     $('pmodal').hidden = false; $('pmtitle').textContent = it.title; $('pmmode').textContent = '';
     pmsg(tr('Connexion…'));
     var q = 'kind=' + it.kind + '&id=' + it.id + (it.series ? '&series=' + it.series : '') + (it.ext ? '&ext=' + encodeURIComponent(it.ext) : '') +
-      (it.version ? '&version=' + it.version : '');
+      (it.version ? '&version=' + it.version : '') + (it.extra || '');
     api('GET', '/api/webplay?' + q).then(function (d) {
       if (pItem !== it) return;
       var direct = d.type === 'file' && d.direct.indexOf('media/') === 0 ? d.direct : d.direct;
@@ -944,7 +1019,7 @@
   function openLive(o) { pending = o || null; if (location.hash === '#live') route(); else location.hash = '#live'; }
   function route() {
     var h = location.hash.replace('#', '');
-    var live = h === 'live' || h === 'fav', vod = h === 'films' || h === 'series', lib = h === 'lib';
+    var live = h === 'live' || h === 'fav' || h === 'replay', vod = h === 'films' || h === 'series', lib = h === 'lib';
     $('v-dash').hidden = live || vod || lib; $('v-live').hidden = !live; $('v-vod').hidden = !vod; $('v-lib').hidden = !lib;
     document.title = 'Luciole – ' + tr(live ? 'TV en direct' : vod ? (h === 'films' ? 'Films' : 'Séries') : lib ? 'Bibliothèque' : 'Tableau de bord');
     if (!live && playing) stop();
@@ -952,6 +1027,7 @@
     if (lib) return loadLib();
     if (!live) { loadDash(); return; }
     if (h === 'fav') cat = 'fav';
+    if (h === 'replay') cat = 'replay';      // l'entrée Replay : les chaînes avec replay, puis « Replay » sur l'une d'elles
     var go = function () {
       if (searchQ) doSearch(searchQ);
       else loadChans().then(function () {

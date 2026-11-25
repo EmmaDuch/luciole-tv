@@ -1941,15 +1941,15 @@ class Luciole:
 
     def _relay_src(self, kind, item_id):
         """L'abonnement qui porte ce flux : une seule lecture web à la fois sur chacun."""
-        if kind == "live" and manual.is_manual(item_id):
+        if kind in ("live", "replay") and manual.is_manual(item_id):
             return "manual"
         return self._resolve(item_id)[2]
 
     def relay_target(self, q):
         """Le flux à relayer : adresse du fournisseur (ou chemin du fichier local) et abonnement concerné."""
         kind, item_id = q.get("kind") or "live", to_int(q.get("id"))
-        if kind not in ("live", "movie", "episode"):
-            raise ApiError(400, "kind doit valoir live, movie ou episode")
+        if kind not in ("live", "movie", "episode", "replay"):
+            raise ApiError(400, "kind doit valoir live, movie, episode ou replay")
         d = self.play(dict(q, kind=kind))
         if d.get("local"):
             m = re.search(r"/media/(\d+)", d["url"])
@@ -1964,7 +1964,7 @@ class Luciole:
         La page tente « direct » d'abord et repasse d'elle-même par ffmpeg en cas d'échec."""
         kind, item_id = q.get("kind") or "live", to_int(q.get("id"))
         d = self.play(dict(q, kind=kind, preview="1"))
-        keep = {k: q[k] for k in ("series", "ext", "version") if q.get(k)}
+        keep = {k: q[k] for k in ("series", "ext", "version", "start", "stop") if q.get(k)}   # start/stop : un replay
         if d.get("version"):
             keep["version"] = d["version"]
         if q.get("_unlock"):
@@ -1984,6 +1984,11 @@ class Luciole:
             out.update({"type": "ts" if fmt == ".ts" else "mp4", "direct": "relay?" + base + "&mode=direct", "live": True})
             return out
         ext = os.path.splitext(urllib.parse.urlsplit(d["url"]).path)[1].lower()
+        if kind == "replay":
+            # replay du fournisseur : le plus souvent du MPEG-TS, lu par mpegts.js (sinon la copie MP4 par ffmpeg)
+            out.update({"type": "ts" if ext in (".ts", "") else ("file" if ext in self.WEB_EXT else "mp4"),
+                        "direct": "relay?" + base + "&mode=direct", "start": 0})
+            return out
         out.update({"type": "file" if ext in self.WEB_EXT else "mp4", "direct": "relay?" + base + "&mode=direct"})
         return out
 
