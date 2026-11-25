@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 21 (branche remix, serveur seulement) — listes déroulantes aux couleurs du thème
+
+- Page web : les listes déroulantes (tri, thème, langue, versions…) s'ouvrent aux couleurs de Luciole, la surbrillance
+  suit le vert ou l'ambre au lieu du bleu du système (Chrome et Edge récents ; les autres navigateurs gardent leur liste).
+- Cases à cocher et boutons radio aussi dans la couleur du thème.
+
 ## Remix 20 (branche remix) — un titre sur tous les emplacements
 
 - **Recherche** : vos fichiers (médiathèque) sont toujours trouvés, même si leur catégorie « Mes films » ou « Mes séries »

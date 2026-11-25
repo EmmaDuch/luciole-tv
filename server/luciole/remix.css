@@ -151,3 +151,20 @@ a { color:inherit; }
 .editor .btn { white-space:nowrap; }
 .pbtn.ghost { background:rgba(255,255,255,.07); color:var(--text); font-weight:500; }
 .pbtn.ghost:hover { background:rgba(255,255,255,.13); color:var(--text); }
+/* listes déroulantes aux couleurs du thème (Chrome, Edge 135 et plus) : la surbrillance suit le vert ou l'ambre
+   au lieu de la couleur du système. Les autres navigateurs gardent leur liste habituelle. */
+@supports (appearance: base-select) {
+  select:not([multiple]), ::picker(select) { appearance: base-select; }
+  select:not([multiple]) { display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
+  select:not([multiple]):focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  select::picker-icon { color:var(--muted); transition:rotate .15s; }
+  select:open::picker-icon { rotate:180deg; }
+  ::picker(select) { margin-top:4px; padding:5px; border:1px solid var(--line); border-radius:11px; background:var(--panel);
+                     color:var(--text); box-shadow:0 18px 50px rgba(0,0,0,.55); }
+  select option { padding:7px 12px; border-radius:7px; font-size:14px; }
+  select option::checkmark { display:none; }
+  select option:hover, select option:focus-visible { background:rgba(var(--accent-rgb), .18); outline:none; }
+  select option:checked { background:var(--accent); color:var(--on-accent); font-weight:600; }
+}
+/* cases à cocher, boutons radio, curseurs : couleur du thème au lieu du bleu du système */
+html { accent-color:var(--accent); }
