@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 16 (branche remix, TV seulement) — bouton de tri accessible
+
+- Le bouton de tri des Films et des Séries était placé au bout de la rangée des catégories : avec beaucoup de
+  catégories, la télécommande ne l'atteignait presque pas. Il passe en haut à droite : depuis la grille, ↑ mène aux
+  catégories, puis ↑ au tri. La touche verte ouvre aussi le tri.
+
 ## Remix 15 (branche remix) — trier les films et les séries
 
 - Films et Séries du fournisseur se trient, sur la TV (bouton à droite des catégories, petit menu) et sur la page web

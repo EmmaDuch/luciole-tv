@@ -899,3 +899,5 @@ body.mosaic-up [data-screen="player"] .player-ui, body.mosaic-up .p-status, body
           border:2px solid rgba(255,255,255,.75); color:#fff; vertical-align:2px; }
 .qbadge.q2160 { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
 .qinfo { margin-left:12px; font-size:19px; color:var(--muted); vertical-align:2px; }
+.pg-tools { position:absolute; right:56px; top:34px; z-index:2; }
+.pg-tools .btn { height:56px; font-size:20px; }

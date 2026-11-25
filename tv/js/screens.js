@@ -2210,10 +2210,12 @@ function ReplayScreen(ch) {
    ===================================================================== */
 function CatalogScreen(kind) {
   var isVod = kind === 'vod';
+  // le bouton de tri est en haut à droite, au-dessus des catégories : grille → ↑ catégories → ↑ tri
+  // (à droite des catégories, il fallait traverser toute la rangée pour l'atteindre)
   var s = baseScreen(kind, headerHTML(kind) + pageHead(tr(isVod ? 'Films' : 'Séries')) +
-    '<div class="page-top"><div class="chips" data-group="chips" data-nav-down="grid"><div class="row"></div></div>' +
-    '<div class="btn focusable" data-act="sort" data-key="sort" data-nav-down="grid" style="height:56px;font-size:20px;flex-shrink:0">' +
+    '<div class="pg-tools" data-group="tools" data-nav-down="chips"><div class="btn focusable" data-act="sort" data-key="sort">' +
     ICON.sort + '<span class="sortlbl"></span></div></div>' +
+    '<div class="page-top"><div class="chips" data-group="chips" data-nav-down="grid" data-nav-up="tools"><div class="row"></div></div></div>' +
     '<div class="grid-wrap scroll-y" data-pad="80"><div class="grid" data-group="grid" data-nav-up="chips"></div></div>' +
     '<div class="state hidden"></div>');
   var chips = $('.chips .row', s.el), grid = $('.grid', s.el), wrap = $('.grid-wrap', s.el), state = $('.state', s.el);
@@ -2277,6 +2279,7 @@ function CatalogScreen(kind) {
   };
   s.onKey = function (k) {
     var n = Focus.current;
+    if (k === KEY.GREEN) { s.onEnter($('[data-act="sort"]', s.el)); return true; }
     if (k === KEY.BLUE && n && n.classList.contains('chip') && n.getAttribute('data-cat') !== 'all') {
       var cid = n.getAttribute('data-cat');
       API.get('/api/categories?kind=' + kind).then(function (d) {
