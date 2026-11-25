@@ -1,7 +1,7 @@
 /* Luciole — socle : stockage, API, touches, focus, navigation entre écrans */
 'use strict';
 
-var VERSION = '1.1.0-remix20';
+var VERSION = '1.1.0-remix22';
 var IS_TV = typeof window.tizen !== 'undefined';
 var SCALE = 1;
 
@@ -482,8 +482,9 @@ function srcBadge(src, extra) {
     esc(p.name) + '">' + esc(p.letter) + '</span>';
 }
 
-/* ---------- thème : « luciole » (vert) ou « ambre » ---------- */
-var THEMES = ['luciole', 'ambre'];
+/* ---------- thème : la couleur d'accent (vert Luciole, ambre, océan, violet, corail, menthe) ---------- */
+var THEMES = ['luciole', 'ambre', 'ocean', 'violet', 'corail', 'menthe'];
+var THEME_NAMES = { luciole: 'Luciole (vert)', ambre: 'Ambre', ocean: 'Océan', violet: 'Violet', corail: 'Corail', menthe: 'Menthe' };
 function applyTheme(name) {
   if (THEMES.indexOf(name) < 0) name = 'luciole';
   THEMES.forEach(function (t) { document.body.classList.toggle('theme-' + t, t === name); });

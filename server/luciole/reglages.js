@@ -1956,7 +1956,8 @@
   $('sync').onclick = function () { api('POST', '/api/sync', {}).then(status); };
 
   /* ---------- thème et langue de la page (indépendants de ceux du téléviseur) ---------- */
-  $('pref-theme').value = document.documentElement.className.indexOf('ambre') >= 0 ? 'ambre' : 'luciole';
+  $('pref-theme').value = (document.documentElement.className.match(/theme-(\w+)/) || [0, 'luciole'])[1];
+  if (!$('pref-theme').value) $('pref-theme').value = 'luciole';
   $('pref-theme').onchange = function () {
     var t = this.value;
     document.documentElement.className = 'theme-' + t;

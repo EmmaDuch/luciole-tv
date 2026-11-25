@@ -391,6 +391,7 @@ var EN = {
   'Distribution': 'Cast', 'Création : {n}': 'Created by: {n}', 'Réalisation : {n}': 'Directed by: {n}',
   'Trier': 'Sort', 'Ajout récent': 'Recently added', 'Ordre du serveur': 'Server order', 'De A à Z': 'A to Z', 'De Z à A': 'Z to A', 'Année (récent d’abord)': 'Year (newest first)', 'Année (ancien d’abord)': 'Year (oldest first)', 'Mieux notés': 'Top rated',
   'Aussi disponible': 'Also available',
+  'Océan': 'Ocean', 'Violet': 'Purple', 'Corail': 'Coral', 'Menthe': 'Mint', 'Thème Océan': 'Ocean theme', 'Thème Violet': 'Purple theme', 'Thème Corail': 'Coral theme', 'Thème Menthe': 'Mint theme',
   'Code parental': 'Parental code', 'Choisir un code parental': 'Choose a parental code', 'Nouveau code (4 à 8 chiffres)': 'New code (4 to 8 digits)',
   'Code actuel': 'Current code', 'Verrouillé': 'Locked', 'Verrouiller': 'Lock', 'Nouveau code': 'New code',
   'Retirer le code parental de ce bouquet': 'Remove the parental code from this bouquet', 'Demander le code parental sur la TV': 'Ask for the parental code on the TV',

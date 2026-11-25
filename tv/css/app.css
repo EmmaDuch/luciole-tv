@@ -16,6 +16,10 @@
 /* le focus prend la couleur du thème ; déclaré sur body pour suivre le thème choisi */
 body { --sel: var(--accent); --on-sel: var(--on-accent); }
 body.theme-luciole { --accent: #B6F23A; --accent-rgb: 182,242,58; --accent-deep: #4E7A00; --accent-ink: #6AAE00; --on-accent: #0F1A02; }
+body.theme-ocean { --accent: #4CB8F5; --accent-rgb: 76,184,245; --accent-deep: #0E5F8F; --accent-ink: #2C93D1; --on-accent: #04121C; }
+body.theme-violet { --accent: #B18CFF; --accent-rgb: 177,140,255; --accent-deep: #5A3BB0; --accent-ink: #8F67F0; --on-accent: #140A2A; }
+body.theme-corail { --accent: #FF7A6B; --accent-rgb: 255,122,107; --accent-deep: #A83A2E; --accent-ink: #E85A4A; --on-accent: #2A0905; }
+body.theme-menthe { --accent: #3EE0B8; --accent-rgb: 62,224,184; --accent-deep: #0F7A5F; --accent-ink: #1FB892; --on-accent: #03201A; }
 * { box-sizing: border-box; }
 html { background: #000; }
 body { margin: 0; overflow: hidden; background: transparent; font-family: var(--font); color: var(--text);
@@ -901,3 +905,8 @@ body.mosaic-up [data-screen="player"] .player-ui, body.mosaic-up .p-status, body
 .qinfo { margin-left:12px; font-size:19px; color:var(--muted); vertical-align:2px; }
 .pg-tools { position:absolute; right:56px; top:34px; z-index:2; }
 .pg-tools .btn { height:56px; font-size:20px; }
+/* pastille de couleur dans le choix du thème */
+.tdot { display:inline-block; width:22px; height:22px; border-radius:50%; margin-right:16px; vertical-align:-3px; background:var(--accent);
+        box-shadow:0 0 0 2px rgba(255,255,255,.25); }
+.tdot.theme-luciole { background:#B6F23A; } .tdot.theme-ambre { background:#F5B544; } .tdot.theme-ocean { background:#4CB8F5; }
+.tdot.theme-violet { background:#B18CFF; } .tdot.theme-corail { background:#FF7A6B; } .tdot.theme-menthe { background:#3EE0B8; }

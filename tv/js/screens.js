@@ -2689,13 +2689,13 @@ function placePopMenu(menu, act) {
 /* remix : tri des films et des séries du fournisseur — un petit menu sous le bouton */
 var CAT_SORTS = [['recent', 'Ajout récent'], ['server', 'Ordre du serveur'], ['name', 'De A à Z'], ['name_desc', 'De Z à A'],
                  ['year', 'Année (récent d’abord)'], ['year_asc', 'Année (ancien d’abord)'], ['rating', 'Mieux notés']];
-function sortMenu(cur, onPick, list) {
-  var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr('Trier') + '</div>' +
+function sortMenu(cur, onPick, list, title, act, dot) {
+  var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr(title || 'Trier') + '</div>' +
     (list || CAT_SORTS).map(function (x) {
       return '<div class="opt focusable' + (x[0] === cur ? ' on' : '') + '" data-v="' + x[0] + '"' + (x[0] === cur ? ' data-default' : '') + '>' +
-        '<span>' + esc(tr(x[1])) + '</span>' + (x[0] === cur ? ICON.check : '') + '</div>';
+        '<span>' + (dot ? dot(x[0]) : '') + esc(tr(x[1])) + '</span>' + (x[0] === cur ? ICON.check : '') + '</div>';
     }).join('') + '</div></div>') };
-  placePopMenu($('.popmenu', ov.el), 'sort');
+  placePopMenu($('.popmenu', ov.el), act || 'sort');
   ov.onEnter = function (n) {
     var v = n.getAttribute('data-v'); if (!v) return;
     Router.closeOverlay(); if (v !== cur) onPick(v);
@@ -2998,7 +2998,7 @@ function SettingsScreen() {
       '<div class="set-row focusable" data-act="lang" data-key="lang"><div>' + tr('Langue') + '<small>' + tr('Langue de l’interface') + '</small></div>' +
       '<span class="val">' + (LANG === 'en' ? 'English' : 'Français') + '</span></div>' +
       '<div class="set-row focusable" data-act="theme" data-key="theme"><div>' + tr('Thème') + '<small>' + tr('Couleur d’accent de l’interface') + '</small></div>' +
-      '<span class="val"><span class="swatch"></span>' + tr(theme === 'ambre' ? 'Ambre' : 'Luciole (vert)') + '</span></div>' +
+      '<span class="val"><span class="swatch"></span>' + tr(THEME_NAMES[theme] || 'Luciole (vert)') + '</span></div>' +
       '<div class="set-row focusable" data-act="tracks" data-key="tracks"><div>' + tr('Langue audio et sous-titres') +
       '<small>' + tr('Choisis d’avance pour le direct, les films et les séries') + '</small></div>' +
       '<span class="val">' + esc(trackPrefLabel(trackPref('movie'))) + ' ›</span></div>' +
@@ -3059,8 +3059,10 @@ function SettingsScreen() {
       Store.set('maxQuality', qn); keepFocus(s.el, render);
     }
     if (act === 'theme') {
-      var th = Store.get('theme', 'luciole') === 'ambre' ? 'luciole' : 'ambre';
-      Store.set('theme', th); applyTheme(th); keepFocus(s.el, render);
+      // un petit menu, comme le tri : chaque couleur avec sa pastille
+      return sortMenu(Store.get('theme', 'luciole'), function (th) { Store.set('theme', th); applyTheme(th); keepFocus(s.el, render); },
+        THEMES.map(function (t) { return [t, THEME_NAMES[t]]; }), 'Thème', 'theme',
+        function (t) { return '<span class="tdot theme-' + t + '"></span>'; });
     }
     if (act === 'lang') {
       // toute l'interface est fabriquée dans la langue choisie : on la reconstruit

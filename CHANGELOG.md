@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 22 (branche remix) — quatre thèmes de couleur en plus
+
+- En plus de Luciole (vert) et Ambre : **Océan** (bleu), **Violet**, **Corail** (rose-orangé) et **Menthe** (turquoise),
+  sur la TV et sur la page web, choisis séparément. Seule la couleur d'accent change, la base reste sombre.
+- TV : le réglage Thème ouvre un petit menu avec une pastille de couleur par thème (au lieu d'alterner à chaque OK).
+
 ## Remix 21 (branche remix, serveur seulement) — listes déroulantes aux couleurs du thème
 
 - Page web : les listes déroulantes (tri, thème, langue, versions…) s'ouvrent aux couleurs de Luciole, la surbrillance
