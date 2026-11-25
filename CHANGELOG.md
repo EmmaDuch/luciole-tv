@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 18 (branche remix, serveur seulement) — recherche et médiathèque
+
+- La recherche (TV et page web) montre maintenant les films et séries de votre médiathèque en premier. Les résultats
+  étaient limités à 40 et triés par date d'ajout : vos fichiers, datés du fichier, passaient souvent derrière les
+  nouveautés du fournisseur et disparaissaient de la liste. La limite passe aussi à 60 titres.
+
 ## Remix 17 (branche remix, TV seulement) — tri de la Bibliothèque harmonisé
 
 - La Bibliothèque reprend le bouton de tri de Films et Séries : en haut à droite, petit menu, touche verte

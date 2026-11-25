@@ -1699,12 +1699,15 @@ class Luciole:
                " AND name NOT LIKE '%===%' AND name NOT LIKE '%***%' AND name NOT LIKE '%═%' AND name NOT LIKE '%~~%'"
                " AND name NOT LIKE '%●★%' AND name NOT LIKE '%★●%'")
         def q_(table, extra, order, limit):
+            # les titres de votre médiathèque passent devant ceux du fournisseur : triés par date d'ajout,
+            # vos fichiers (datés du fichier) étaient poussés hors de la liste par les nouveautés du fournisseur
+            mine_first = f"(id >= {int(medias.BASE)}) DESC, " if table != "live" else ""
             return self.db.execute(f"SELECT * FROM {table} WHERE norm LIKE ? AND ({visible(table)} OR {mine}) "
                                    f"AND {lock.sql(table)} AND {sep}"
-                                   f" ORDER BY (norm LIKE ?) DESC, {order} LIMIT {limit}", (like, start))
+                                   f" ORDER BY {mine_first}(norm LIKE ?) DESC, {order} LIMIT {limit}", (like, start))
         return {"live": self._channels(q_("live", "", "num, src", 20)),
-                "vod": self._vod_items(q_("vod", "", "added DESC", 40)),
-                "series": self._series_items(q_("series", "", "updated DESC", 40))}
+                "vod": self._vod_items(q_("vod", "", "added DESC", 60)),
+                "series": self._series_items(q_("series", "", "updated DESC", 60))}
 
     # ---------- code parental ----------
     # ---------- configuration (onglet Configuration de la page web) ----------
