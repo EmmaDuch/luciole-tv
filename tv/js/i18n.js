@@ -105,6 +105,7 @@ var EN = {
   'Cette liste ne peut pas être renommée': 'This list cannot be renamed',
   'Pas de résumé pour ce programme.': 'No summary for this programme.',
   'Résumé': 'Summary', 'Vignettes': 'Tiles', 'Grille horaire': 'Time grid', 'Affichage': 'View', 'Ajout récent': 'Recently added', 'Date de sortie': 'Release date', 'De A à Z': 'A to Z',
+  'Trier': 'Sort', 'Ordre du serveur': 'Server order', 'De Z à A': 'Z to A', 'Année (récent d’abord)': 'Year (newest first)', 'Année (ancien d’abord)': 'Year (oldest first)', 'Mieux notés': 'Top rated',
   'Distribution': 'Cast', 'Bonus': 'Extras', 'BONUS': 'EXTRA', 'Extrait': 'Sample', 'Making-of': 'Featurette', 'Coulisses': 'Behind the scenes',
   'Scène coupée': 'Deleted scene', 'Interview': 'Interview', 'Scène': 'Scene', 'Court métrage': 'Short film',
   '1080p au plus': '1080p at most', '720p au plus': '720p at most', 'La meilleure lisible': 'Best playable',

@@ -161,6 +161,7 @@
   .vmain { min-width:0; overflow:auto; padding:22px 30px 60px; }
   .vtop { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
   .vtop h1 { margin:0; font-size:26px; }
+  .vtop select { padding:8px 10px; border-radius:9px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-size:14px; }
   .vtop input { margin-left:auto; width:260px; padding:8px 12px; border-radius:9px; border:1px solid var(--line); background:var(--card);
     color:var(--text); font:inherit; font-size:14px; outline:none; }
   .vtop input:focus { border-color:rgba(var(--accent-rgb),.7); }
@@ -321,7 +322,12 @@
     </div>
     <div class="vmain" id="vmain">
       <div class="vtop"><h1 id="vtitle">Films</h1><span class="badge-n" id="vcount">0</span>
-        <input id="vq" type="search" placeholder="Rechercher un titre…" aria-label="Rechercher un titre"></div>
+        <input id="vq" type="search" placeholder="Rechercher un titre…" aria-label="Rechercher un titre">
+        <select id="vsort" aria-label="Trier">
+          <option value="recent">Ajout récent</option><option value="server">Ordre du serveur</option>
+          <option value="name">De A à Z</option><option value="name_desc">De Z à A</option>
+          <option value="year">Année (récent d’abord)</option><option value="year_asc">Année (ancien d’abord)</option>
+          <option value="rating">Mieux notés</option></select></div>
       <div class="pgrid" id="vgrid"></div>
       <button class="btn more" id="vmore" hidden>Afficher plus</button>
     </div>
@@ -681,10 +687,17 @@
       '<div class="t">' + esc(it.name) + '</div>' + (it.year ? '<div class="s">' + esc(it.year) + '</div>' : '') + '</div>';
   }
   var V = { kind: 'vod', cats: [], cat: 'all', items: [], total: 0, q: '', req: 0, loaded: {} };
+  /* tri du catalogue, retenu séparément pour les films et les séries */
+  function vSort() { try { return localStorage.getItem('luciole.web.sort.' + V.kind) || 'recent'; } catch (e) { return 'recent'; } }
+  $('vsort').onchange = function () {
+    try { localStorage.setItem('luciole.web.sort.' + V.kind, this.value); } catch (e) { /* rien */ }
+    loadV(true);
+  };
   function vodRoute(kind) {
     var first = V.kind !== kind || !V.loaded[kind];
     V.kind = kind;
     $('vtitle').textContent = tr(kind === 'vod' ? 'Films' : 'Séries');
+    $('vsort').value = vSort();
     if (!first) return;
     V.loaded[kind] = true; V.cat = 'all'; V.q = ''; $('vq').value = '';
     api('GET', '/api/categories?kind=' + kind).then(function (d) {
@@ -704,7 +717,7 @@
     var my = ++V.req;
     if (reset) { V.items = []; $('vgrid').innerHTML = '<div class="empty">' + tr('Chargement…') + '</div>'; $('vmain').scrollTop = 0; }
     var path = V.q ? '/api/search?q=' + encodeURIComponent(V.q)
-      : '/api/' + (V.kind === 'vod' ? 'vod' : 'series') + '?cat=' + encodeURIComponent(V.cat) + '&offset=' + V.items.length + '&limit=60';
+      : '/api/' + (V.kind === 'vod' ? 'vod' : 'series') + '?cat=' + encodeURIComponent(V.cat) + '&sort=' + vSort() + '&offset=' + V.items.length + '&limit=60';
     api('GET', path).then(function (d) {
       if (my !== V.req) return;
       var list = V.q ? (V.kind === 'vod' ? d.vod : d.series) || [] : d.items;

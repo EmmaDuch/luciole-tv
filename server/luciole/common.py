@@ -199,7 +199,9 @@ def migrate(db):
                              ("vod", "src", "INT DEFAULT 0"), ("series", "src", "INT DEFAULT 0"),
                              ("categories", "src", "INT DEFAULT 0"), ("media_file", "grp", "INT"),
                              ("media_file", "owner", "TEXT"), ("media_file", "vlabel", "TEXT"),
-                             ("bouquet_items", "num", "INT")):
+                             ("bouquet_items", "num", "INT"),
+                             ("vod", "pos", "INT"), ("vod", "year", "INT"),
+                             ("series", "pos", "INT"), ("series", "year", "INT")):
         cols = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
         if col not in cols:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
@@ -208,6 +210,11 @@ def migrate(db):
     db.execute("UPDATE live SET orig_name = name, orig_num = num WHERE orig_name IS NULL")
     db.execute("UPDATE live SET epg_key = epg_id WHERE epg_key IS NULL")
     db.execute("UPDATE bouquets SET kind = 'live' WHERE kind IS NULL OR kind = ''")
+    # tri par année : les titres déjà en base reçoivent l'année lue dans leur nom (la synchro fera mieux)
+    for table in ("vod", "series"):
+        rows = db.execute(f"SELECT id, name FROM {table} WHERE year IS NULL").fetchall()
+        if rows:
+            db.executemany(f"UPDATE {table} SET year=? WHERE id=?", [(year_of(r[1]), r[0]) for r in rows])
     db.execute("UPDATE vod SET orig_name = name WHERE orig_name IS NULL")
     db.execute("UPDATE series SET orig_name = name WHERE orig_name IS NULL")
     # les valeurs du fournisseur sont mises de côté : ce qui s'affiche peut être corrigé à la main
@@ -217,6 +224,20 @@ def migrate(db):
     db.execute("UPDATE series SET orig_backdrop = backdrop WHERE orig_backdrop IS NULL AND backdrop IS NOT NULL")
     db.execute("UPDATE series SET orig_plot = plot WHERE orig_plot IS NULL AND plot IS NOT NULL")
     db.commit()
+
+
+_YEAR = re.compile(r"(?:^|[\s(\[\-|.])((?:19[2-9]|20[0-4])\d)(?=$|[\s)\]\-|.])")
+
+
+def year_of(name, *hints):
+    """Année d'un titre : la première indication valable (champ « year », date de sortie…), sinon celle
+    écrite dans le nom (« Drive (2011) », « Drive - 2011 »). 0 si on n'en trouve pas."""
+    for h in hints:
+        y = to_int(str(h or "")[:4])
+        if 1920 <= y <= 2049:
+            return y
+    m = _YEAR.findall(name or "")
+    return int(m[-1]) if m else 0
 
 
 def norm(text):

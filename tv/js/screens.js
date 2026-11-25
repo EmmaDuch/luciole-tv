@@ -2211,12 +2211,19 @@ function ReplayScreen(ch) {
 function CatalogScreen(kind) {
   var isVod = kind === 'vod';
   var s = baseScreen(kind, headerHTML(kind) + pageHead(tr(isVod ? 'Films' : 'Séries')) +
-    '<div class="page-top"><div class="chips" data-group="chips" data-nav-down="grid"><div class="row"></div></div></div>' +
+    '<div class="page-top"><div class="chips" data-group="chips" data-nav-down="grid"><div class="row"></div></div>' +
+    '<div class="btn focusable" data-act="sort" data-key="sort" data-nav-down="grid" style="height:56px;font-size:20px;flex-shrink:0">' +
+    ICON.sort + '<span class="sortlbl"></span></div></div>' +
     '<div class="grid-wrap scroll-y" data-pad="80"><div class="grid" data-group="grid" data-nav-up="chips"></div></div>' +
     '<div class="state hidden"></div>');
   var chips = $('.chips .row', s.el), grid = $('.grid', s.el), wrap = $('.grid-wrap', s.el), state = $('.state', s.el);
   var cat = 'all', items = [], total = 0, loading = false, req = 0, firstLoad = true;
   var path = isVod ? '/api/vod' : '/api/series';
+  // tri du catalogue du fournisseur, retenu séparément pour les films et les séries
+  var sort = Store.get('catSort.' + kind, 'recent');
+  if (!CAT_SORTS.some(function (x) { return x[0] === sort; })) sort = 'recent';
+  function sortLabel() { $('.sortlbl', s.el).textContent = tr(CAT_SORTS.filter(function (x) { return x[0] === sort; })[0][1]); }
+  sortLabel();
 
   function loadCats() {
     API.get('/api/categories?kind=' + kind).then(function (d) {
@@ -2231,7 +2238,7 @@ function CatalogScreen(kind) {
     if (reset) { items = []; total = 0; grid.innerHTML = ''; wrap.scrollTop = 0; state.innerHTML = loadingHTML(); state.classList.remove('hidden'); }
     loading = true;
     var my = ++req;
-    API.get(path + '?cat=' + encodeURIComponent(cat) + '&offset=' + items.length + '&limit=70').then(function (d) {
+    API.get(path + '?cat=' + encodeURIComponent(cat) + '&sort=' + sort + '&offset=' + items.length + '&limit=70').then(function (d) {
       if (my !== req) return;
       loading = false; state.classList.add('hidden');
       var start = items.length;
@@ -2263,6 +2270,7 @@ function CatalogScreen(kind) {
       $$('.chip', s.el).forEach(function (c) { c.classList.toggle('active', c === n); });
       load(true); return;
     }
+    if (act === 'sort') return sortMenu(sort, function (v) { sort = v; Store.set('catSort.' + kind, v); sortLabel(); load(true); });
     if (act === 'history') return Router.push(HistoryScreen(isVod ? 'movies' : 'series'));
     if (act === 'later') return Router.push(WatchlistScreen(isVod ? 'movies' : 'series'));
     if (act === 'open') { var it = items[Number(n.getAttribute('data-idx'))]; if (it) App.open(it.kind, it.id); }
@@ -2286,7 +2294,7 @@ function CatalogScreen(kind) {
   };
   s.show = function (returning) {
     if (!returning) { loadCats(); load(true); return; }
-    API.get(path + '?cat=' + encodeURIComponent(cat) + '&offset=0&limit=' + Math.min(200, items.length || 1)).then(function (d) {
+    API.get(path + '?cat=' + encodeURIComponent(cat) + '&sort=' + sort + '&offset=0&limit=' + Math.min(200, items.length || 1)).then(function (d) {
       d.items.forEach(function (it, i) {
         var old = items[i]; if (!old || old.id !== it.id) return;
         items[i] = it;
@@ -2651,6 +2659,22 @@ function placePopMenu(menu, act) {
     menu.style.top = 'auto'; menu.style.bottom = Math.round(1080 - r.top / SCALE + 12) + 'px';
     menu.style.maxHeight = Math.round(r.top / SCALE - 52) + 'px';
   }
+}
+/* remix : tri des films et des séries du fournisseur — un petit menu sous le bouton */
+var CAT_SORTS = [['recent', 'Ajout récent'], ['server', 'Ordre du serveur'], ['name', 'De A à Z'], ['name_desc', 'De Z à A'],
+                 ['year', 'Année (récent d’abord)'], ['year_asc', 'Année (ancien d’abord)'], ['rating', 'Mieux notés']];
+function sortMenu(cur, onPick) {
+  var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr('Trier') + '</div>' +
+    CAT_SORTS.map(function (x) {
+      return '<div class="opt focusable' + (x[0] === cur ? ' on' : '') + '" data-v="' + x[0] + '"' + (x[0] === cur ? ' data-default' : '') + '>' +
+        '<span>' + esc(tr(x[1])) + '</span>' + (x[0] === cur ? ICON.check : '') + '</div>';
+    }).join('') + '</div></div>') };
+  placePopMenu($('.popmenu', ov.el), 'sort');
+  ov.onEnter = function (n) {
+    var v = n.getAttribute('data-v'); if (!v) return;
+    Router.closeOverlay(); if (v !== cur) onPick(v);
+  };
+  Router.overlay(ov);
 }
 function extrasPanel(m) {
   var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr('Bonus') + '</div>' +

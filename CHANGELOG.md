@@ -1,5 +1,15 @@
 # Changements
 
+## Remix 15 (branche remix) — trier les films et les séries
+
+- Films et Séries du fournisseur se trient, sur la TV (bouton à droite des catégories, petit menu) et sur la page web
+  (liste à côté de la recherche) : ajout récent, ordre du serveur, de A à Z, de Z à A, année (récent ou ancien d'abord),
+  mieux notés. Le choix est retenu séparément pour les films et les séries.
+- La synchronisation garde l'ordre du fournisseur et l'année de chaque titre (champ du fournisseur, sinon l'année écrite
+  dans le nom). Les titres déjà en base reçoivent l'année de leur nom dès le démarrage ; l'ordre du serveur arrive à la
+  synchronisation suivante.
+- Un bouquet personnel de films ou de séries garde son ordre choisi à la main, sauf si un autre tri est demandé.
+
 ## Remix 14 (branche remix) — acteurs, qualité, zapping, image du programme
 
 - **Acteurs avec photos** dans la fiche des films et des séries, sur la TV et sur la page web (photos et rôles de TMDB,

@@ -15,7 +15,7 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 
 from . import custom, epg_ext, filters, images, medias, providers
-from .common import connect, load_config, merge_hosts, norm, now, to_float, to_int, xmltv_time
+from .common import connect, load_config, merge_hosts, norm, now, to_float, to_int, xmltv_time, year_of
 from .xtream import XtreamError
 
 log = logging.getLogger("luciole.sync")
@@ -61,22 +61,25 @@ def sync_catalog(db, xt, p):
                      s.get("name") or "", num, logo, src))
 
     vod = []
-    for s in xt.api("get_vod_streams") or []:
+    # pos : l'ordre du fournisseur (son numéro, sinon l'ordre de la liste) ; year : pour le tri par année
+    for i, s in enumerate(xt.api("get_vod_streams") or []):
         poster = s.get("stream_icon") or ""
         hosts.add(_host(poster))
         vod.append((providers.gid(src, to_int(s.get("stream_id"))), s.get("name") or "", norm(s.get("name")), poster,
                     cat(s), to_float(s.get("rating")), to_int(s.get("added")),
-                    s.get("container_extension") or "mp4", s.get("name") or "", poster, src))
+                    s.get("container_extension") or "mp4", s.get("name") or "", poster, src,
+                    to_int(s.get("num")) or i + 1, year_of(s.get("name"), s.get("year"), s.get("releaseDate"), s.get("release_date"))))
 
     series = []
-    for s in xt.api("get_series") or []:
+    for i, s in enumerate(xt.api("get_series") or []):
         poster = s.get("cover") or ""
         backdrop = _first(s.get("backdrop_path"))
         hosts.update((_host(poster), _host(backdrop)))
         series.append((providers.gid(src, to_int(s.get("series_id"))), s.get("name") or "", norm(s.get("name")),
                        poster, backdrop, cat(s), s.get("plot") or "", s.get("genre") or "",
                        to_float(s.get("rating")), to_int(s.get("last_modified")), s.get("name") or "",
-                       poster, backdrop, s.get("plot") or "", src))
+                       poster, backdrop, s.get("plot") or "", src,
+                       to_int(s.get("num")) or i + 1, year_of(s.get("name"), s.get("year"), s.get("releaseDate"), s.get("release_date"))))
 
     lo, hi = providers.id_range(src)
     with db:
@@ -88,11 +91,11 @@ def sync_catalog(db, xt, p):
                        "orig_name, orig_num, orig_logo, src) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", live)
         db.execute("DELETE FROM vod WHERE src=?", (src,))
         db.executemany("INSERT OR REPLACE INTO vod(id, name, norm, poster, cat, rating, added, ext, orig_name, "
-                       "orig_poster, src) VALUES (?,?,?,?,?,?,?,?,?,?,?)", vod)
+                       "orig_poster, src, pos, year) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", vod)
         db.execute("DELETE FROM series WHERE src=?", (src,))
         db.executemany("INSERT OR REPLACE INTO series(id, name, norm, poster, backdrop, cat, plot, genre, rating, "
-                       "updated, orig_name, orig_poster, orig_backdrop, orig_plot, src) "
-                       "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", series)
+                       "updated, orig_name, orig_poster, orig_backdrop, orig_plot, src, pos, year) "
+                       "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", series)
         # les fiches détaillées seront relues à la demande (sauf les séries en cours de visionnage)
         db.execute("DELETE FROM info_cache WHERE id >= ? AND id < ? AND fetched < ? AND NOT (kind = 'series' AND "
                    "id IN (SELECT series_id FROM progress WHERE kind = 'episode'))", (lo, hi, now() - 86400))

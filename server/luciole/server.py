@@ -1433,7 +1433,10 @@ class Luciole:
         self._cat_closed("vod" if table == "vod" else "series", cat)
         limit = min(200, max(1, to_int(q.get("limit"), 60)))
         offset = max(0, to_int(q.get("offset")))
-        order = f"{recent_col} DESC" if q.get("sort", "recent") == "recent" else "norm"
+        sort = q.get("sort") or "recent"
+        order = {"recent": f"{recent_col} DESC", "server": "pos IS NULL, pos, norm", "name": "norm", "name_desc": "norm DESC",
+                 "year": "year IS NULL OR year = 0, year DESC, norm", "year_asc": "year IS NULL OR year = 0, year, norm",
+                 "rating": "rating IS NULL, rating DESC, norm"}.get(sort, f"{recent_col} DESC")
         kind = "vod" if table == "vod" else "series"
         bid = bouquets.parse_id(cat)
         if bid is not None:
@@ -1442,9 +1445,11 @@ class Luciole:
             shut = lock.sql(kind, "t.cat")
             total = self.db.execute("SELECT COUNT(*) FROM bouquet_items i "
                                     f"JOIN {table} t ON t.id = i.chan WHERE i.bouquet = ? AND {shut}", (bid,)).fetchone()[0]
+            # un bouquet personnel garde l'ordre choisi à la main, sauf si un autre tri est demandé
+            border = "i.pos" if sort in ("recent", "server") else re.sub(r"\b(pos|norm|year|rating)\b", r"t.\1", order)
             rows = self.db.execute("SELECT t.* FROM bouquet_items i "
                                    f"JOIN {table} t ON t.id = i.chan WHERE i.bouquet = ? AND {shut} "
-                                   "ORDER BY i.pos LIMIT ? OFFSET ?", (bid, limit, offset))
+                                   f"ORDER BY {border} LIMIT ? OFFSET ?", (bid, limit, offset))
             return total, rows
         where, args = ((f"WHERE {visible(kind)}", ()) if cat in ("all", "recent")
                        else (f"WHERE cat = ? AND {visible(kind)}", (cat,)))

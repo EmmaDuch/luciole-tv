@@ -17,7 +17,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 from . import UA
-from .common import norm, now, to_int
+from .common import norm, now, to_int, year_of
 
 log = logging.getLogger("luciole.medias")
 
@@ -947,9 +947,9 @@ def publish_movies(db, tmdb, force=False, only=None):
         rating = (data or {}).get("vote_average") or (nfo or {}).get("rating") or 0
         with db:
             db.execute("INSERT OR REPLACE INTO vod(id, name, norm, poster, cat, rating, added, ext, orig_name,"
-                       " orig_poster) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                       " orig_poster, year) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                        (BASE + f["id"], label, norm(label), poster or "", "local", rating, f["mtime"] or now(),
-                        os.path.splitext(f["path"])[1].lstrip(".").lower() or "mkv", label, poster or ""))
+                        os.path.splitext(f["path"])[1].lstrip(".").lower() or "mkv", label, poster or "", to_int(year)))
             db.execute("INSERT OR REPLACE INTO info_cache VALUES ('vod', ?, ?, ?)",
                        (BASE + f["id"],
                         json.dumps(_movie_info(f, data, nfo, tmdb, poster, back), ensure_ascii=False), now()))
@@ -1032,11 +1032,12 @@ def publish_shows(db, tmdb, force=False):
                    "episodes": episodes}
         with db:
             db.execute("INSERT OR REPLACE INTO series(id, name, norm, poster, backdrop, cat, plot, genre, rating,"
-                       " updated, orig_name, orig_poster, orig_backdrop, orig_plot)"
-                       " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       " updated, orig_name, orig_poster, orig_backdrop, orig_plot, year)"
+                       " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                        (BASE + show["id"], name, norm(name), poster or "", back or "", "local", plot, genres,
                         (data or {}).get("vote_average") or (nfo or {}).get("rating") or 0, now(), name,
-                        poster or "", back or "", plot))
+                        poster or "", back or "", plot,
+                        year_of(name, (data or {}).get("first_air_date"), (nfo or {}).get("year"))))
             db.execute("INSERT OR REPLACE INTO info_cache VALUES ('series', ?, ?, ?)",
                        (BASE + show["id"], json.dumps(payload, ensure_ascii=False), now()))
             db.execute("UPDATE media_show SET matched=?, tmdb=? WHERE id=?",
