@@ -1699,12 +1699,16 @@ class Luciole:
                " AND name NOT LIKE '%===%' AND name NOT LIKE '%***%' AND name NOT LIKE '%═%' AND name NOT LIKE '%~~%'"
                " AND name NOT LIKE '%●★%' AND name NOT LIKE '%★●%'")
         def q_(table, extra, order, limit):
-            # les titres de votre médiathèque passent devant ceux du fournisseur : triés par date d'ajout,
-            # vos fichiers (datés du fichier) étaient poussés hors de la liste par les nouveautés du fournisseur
-            mine_first = f"(id >= {int(medias.BASE)}) DESC, " if table != "live" else ""
-            return self.db.execute(f"SELECT * FROM {table} WHERE norm LIKE ? AND ({visible(table)} OR {mine}) "
+            # vos titres passent devant ceux du fournisseur : la Bibliothèque, puis la médiathèque (dossiers).
+            # Un titre de la Bibliothèque se trouve même si sa catégorie du fournisseur est masquée.
+            if table == "live":
+                own, first = mine, ""
+            else:
+                lib = "id IN (SELECT id FROM lib_item WHERE kind='%s')" % ("movie" if table == "vod" else "series")
+                own, first = f"{mine} OR {lib}", f"({lib}) DESC, (id >= {int(medias.BASE)}) DESC, "
+            return self.db.execute(f"SELECT * FROM {table} WHERE norm LIKE ? AND ({visible(table)} OR {own}) "
                                    f"AND {lock.sql(table)} AND {sep}"
-                                   f" ORDER BY {mine_first}(norm LIKE ?) DESC, {order} LIMIT {limit}", (like, start))
+                                   f" ORDER BY {first}(norm LIKE ?) DESC, {order} LIMIT {limit}", (like, start))
         return {"live": self._channels(q_("live", "", "num, src", 20)),
                 "vod": self._vod_items(q_("vod", "", "added DESC", 60)),
                 "series": self._series_items(q_("series", "", "updated DESC", 60))}

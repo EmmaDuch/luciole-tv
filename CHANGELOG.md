@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 19 (branche remix, serveur seulement) — recherche et Bibliothèque
+
+- La recherche trouve maintenant les titres de la Bibliothèque même quand leur catégorie du fournisseur est masquée
+  (avant, seuls les titres rangés dans un bouquet personnel échappaient à ce filtre). Ils sortent en tête des
+  résultats, suivis des titres de la médiathèque, puis du reste du catalogue.
+
 ## Remix 18 (branche remix, serveur seulement) — recherche et médiathèque
 
 - La recherche (TV et page web) montre maintenant les films et séries de votre médiathèque en premier. Les résultats
