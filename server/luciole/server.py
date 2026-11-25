@@ -17,7 +17,7 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import UA, __version__, relay, artwork, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
-from .common import CONFIG_PATH, connect, load_config, merge_hosts, norm, now, to_float, to_int
+from .common import CONFIG_PATH, connect, load_config, merge_hosts, norm, now, simp, title_key, to_float, to_int, year_of
 from .filters import visible
 from .images import ImageCache
 from .xtream import XtreamError
@@ -1556,6 +1556,40 @@ class Luciole:
                      "photo": self.img(c["photo"], 240) if c.get("photo") else ""} for c in cast]
         return [{"name": n.strip(), "role": "", "photo": ""} for n in (names or "").split(",") if n.strip()][:15]
 
+    def _same_title(self, kind, item_id, name, year):
+        """Le même titre ailleurs : chez un autre fournisseur, ou dans la médiathèque. Reconnu par son nom nettoyé
+        (sans « FR | », année ni étiquettes) et son année (à un an près). Pour passer d'une copie à l'autre."""
+        table = "vod" if kind == "vod" else "series"
+        key = title_key(name)
+        if len(key) < 2:
+            return []
+        y = year or year_of(name)
+        word = max(key.split(), key=len)       # tri rapide d'abord (le mot le plus long), le nettoyage ensuite
+        rows = self.db.execute(f"SELECT * FROM {table} WHERE id != ? AND norm LIKE ? AND simp(norm) LIKE ? AND {lock.sql(table)} LIMIT 300",
+                               (item_id, "%" + word + "%", "%" + key + "%")).fetchall()
+        provs = {r["src"]: r["name"] for r in self.db.execute("SELECT src, name FROM provider")}
+        out = []
+        for r in rows:
+            if title_key(r["name"]) != key:
+                continue
+            y2 = (r["year"] if "year" in r.keys() else 0) or year_of(r["name"])
+            if y and y2 and abs(y - y2) > 1:
+                continue
+            local = r["id"] >= medias.BASE
+            q = ""
+            if local and kind == "vod":
+                v = medias.versions(self.db, r["id"])
+                q = medias.TIER_LABEL.get(medias.tier(v[0]["width"], v[0]["height"]), "") if v else ""
+            elif not local:
+                q = _quality(r["orig_name"] or r["name"])
+            tags = [] if local else [t for t in ("MULTI", "VFF", "VFQ", "VOSTFR", "VF") if re.search(r"\b%s\b" % t, (r["orig_name"] or r["name"]).upper())][:2]
+            out.append({"kind": "movie" if kind == "vod" else "series", "id": r["id"], "name": r["name"],
+                        "where": "Médiathèque" if local else (provs.get(r["src"]) or "Fournisseur"), "local": local,
+                        "src": 0 if local else r["src"], "quality": q, "tags": tags,
+                        "poster": self.img(r["poster"], 240) if r["poster"] else ""})
+        out.sort(key=lambda o: (not o["local"], o["where"]))
+        return out[:8]
+
     def _title_extras(self, kind, item_id, item, tmdb, local_logo=""):
         """Logo du titre et bande-annonce : ce qui est choisi à la main, sinon le fichier posé à côté,
         sinon TMDB."""
@@ -1565,6 +1599,8 @@ class Luciole:
         if not item.get("director") and not item.get("cast"):
             item["director"], item["cast"] = self._tmdb_people("movie" if kind == "vod" else "tv", tmdb)
         item["people"] = self._people_list("movie" if kind == "vod" else "tv", tmdb, item.get("cast"))
+        row = self.db.execute(f"SELECT name, year FROM {'vod' if kind == 'vod' else 'series'} WHERE id=?", (item_id,)).fetchone()
+        item["others"] = self._same_title(kind, item_id, row["name"], row["year"]) if row else []
         if over.get("trailer"):
             item["trailer"] = _youtube_id(over["trailer"])
 
@@ -1692,6 +1728,7 @@ class Luciole:
             return {"live": [], "vod": [], "series": []}
         like = "%" + term.replace("%", "").replace("_", "") + "%"
         start = term.replace("%", "").replace("_", "") + "%"
+        loose = "%" + simp(term) + "%"         # « 28 jours » trouve aussi « 28.Jours.Plus.Tard »
         # visibles, ou rangés dans un de vos bouquets (même si la catégorie du fournisseur est masquée) ;
         # jamais les lignes de séparation des fournisseurs (« ▼--- |FR| V O D ---▼ », « ##### … »)
         mine = "id IN (SELECT chan FROM bouquet_items)"
@@ -1705,10 +1742,12 @@ class Luciole:
                 own, first = mine, ""
             else:
                 lib = "id IN (SELECT id FROM lib_item WHERE kind='%s')" % ("movie" if table == "vod" else "series")
-                own, first = f"{mine} OR {lib}", f"({lib}) DESC, (id >= {int(medias.BASE)}) DESC, "
-            return self.db.execute(f"SELECT * FROM {table} WHERE norm LIKE ? AND ({visible(table)} OR {own}) "
+                # vos fichiers (médiathèque) se trouvent toujours, même si « Mes films » est masqué dans les listes
+                own = f"{mine} OR {lib} OR id >= {int(medias.BASE)}"
+                first = f"({lib}) DESC, (id >= {int(medias.BASE)}) DESC, "
+            return self.db.execute(f"SELECT * FROM {table} WHERE (norm LIKE ? OR simp(norm) LIKE ?) AND ({visible(table)} OR {own}) "
                                    f"AND {lock.sql(table)} AND {sep}"
-                                   f" ORDER BY {first}(norm LIKE ?) DESC, {order} LIMIT {limit}", (like, start))
+                                   f" ORDER BY {first}(norm LIKE ?) DESC, {order} LIMIT {limit}", (like, loose, start))
         return {"live": self._channels(q_("live", "", "num, src", 20)),
                 "vod": self._vod_items(q_("vod", "", "added DESC", 60)),
                 "series": self._series_items(q_("series", "", "updated DESC", 60))}

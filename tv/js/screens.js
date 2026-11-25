@@ -2342,7 +2342,7 @@ function MovieScreen(id) {
       ICON.play + tr(resumable ? 'Reprendre' : 'Regarder') + '</button>' +
       (resumable ? '<button class="btn focusable" data-act="restart" data-key="restart">' + tr('Depuis le début') + '</button>' : '') +
       (m.local_trailer || m.trailer ? '<button class="btn focusable" data-act="trailer" data-key="trailer">' + ICON.film + tr('Bande-annonce') + '</button>' : '') +
-      versionButtonHTML(m) + extrasButtonHTML(m) +
+      versionButtonHTML(m) + othersButtonHTML(m) + extrasButtonHTML(m) +
       libButtonHTML(m.library) +
       '<button class="btn square focusable' + (m.watchlist ? ' on' : '') + '" data-act="later" data-key="later" aria-label="' + tr('À regarder plus tard') + '">' +
       (m.watchlist ? ICON.bookmarkFill : ICON.bookmark) + '</button>' +
@@ -2362,6 +2362,7 @@ function MovieScreen(id) {
       else openTrailer(m.trailer, m.name);
     }
     if (act === 'extras') extrasPanel(m);
+    if (act === 'others') othersPanel(m);
     if (act === 'later') App.toggleWatchlist(m, function () { keepFocus(s.el, render); });
     if (act === 'fav') App.toggleFav(m, function () { keepFocus(s.el, render); });
     if (act === 'library') libraryAction('movie', m, function () { keepFocus(s.el, render); });
@@ -2410,7 +2411,7 @@ function SeriesScreen(id) {
       (flat.length ? '<button class="btn focusable" data-default data-act="play" data-key="play">' + ICON.play + esc(label) + '</button>' : '') +
       (r ? '<button class="btn focusable" data-act="restart" data-key="restart">' + tr('Depuis le début') + '</button>' : '') +
       (d.local_trailer || d.trailer ? '<button class="btn focusable" data-act="trailer" data-key="trailer">' + ICON.film + tr('Bande-annonce') + '</button>' : '') +
-      castButtonHTML(d) + extrasButtonHTML(d) +
+      othersButtonHTML(d) + castButtonHTML(d) + extrasButtonHTML(d) +
       libButtonHTML(d.library) +
       '<button class="btn square focusable' + (d.watchlist ? ' on' : '') + '" data-act="later" data-key="later" aria-label="' + tr('À regarder plus tard') + '">' +
       (d.watchlist ? ICON.bookmarkFill : ICON.bookmark) + '</button>' +
@@ -2457,6 +2458,7 @@ function SeriesScreen(id) {
                                                   : openTrailer(d.trailer, d.name);
     if (act === 'extras') return extrasPanel(d);
     if (act === 'cast') return castPanel(d);
+    if (act === 'others') return othersPanel(d);
     if (act === 'later') return App.toggleWatchlist(d, function () { keepFocus(s.el, render); });
     if (act === 'fav') return App.toggleFav(d, function () { keepFocus(s.el, render); });
     if (act === 'library') return libraryAction('series', d, function () { keepFocus(s.el, render); });
@@ -2627,6 +2629,27 @@ function castRowHTML(people, navUp) {
         (p.photo ? '<img loading="lazy" src="' + esc(API.img(p.photo)) + '" alt="" onerror="this.remove()">' : '') + '</div>' +
         '<div class="n">' + esc(p.name) + '</div>' + (p.role ? '<div class="r">' + esc(p.role) + '</div>' : '') + '</div>';
     }).join('') + '</div></div>';
+}
+/* remix : le même titre ailleurs (autre fournisseur, médiathèque) — pour passer à une meilleure copie */
+function othersButtonHTML(m) {
+  if (!m.others || !m.others.length) return '';
+  return '<button class="btn focusable" data-act="others" data-key="others">' + tr('Autres sources') + '<span class="ver-n">' + m.others.length + '</span></button>';
+}
+function othersPanel(m) {
+  var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr('Aussi disponible') + '</div>' +
+    '<div class="scroll-y" data-pad="40">' + m.others.map(function (o, i) {
+      var sub = [o.quality, (o.tags || []).join(' ')].filter(Boolean).join(' · ');
+      return '<div class="opt focusable" data-i="' + i + '"' + (i ? '' : ' data-default') + '><span>' +
+        (o.local ? ICON.library || '' : srcBadge(o.src, 'inline')) + ' ' + esc(o.local ? tr('Médiathèque') : o.where) +
+        '<small class="t2">' + esc(o.name + (sub ? ' · ' + sub : '')) + '</small></span>' + ICON.arrowRight + '</div>';
+    }).join('') + '</div></div></div>') };
+  placePopMenu($('.popmenu', ov.el), 'others');
+  ov.onEnter = function (n) {
+    var i = n.getAttribute('data-i'); if (i === null) return;
+    var o = m.others[Number(i)];
+    Router.closeOverlay(); App.open(o.kind, o.id);
+  };
+  Router.overlay(ov);
 }
 function castButtonHTML(m) {
   if (!m.people || !m.people.length) return '';

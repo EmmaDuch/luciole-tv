@@ -173,6 +173,7 @@ def connect(cfg):
     path = os.path.join(cfg["server"]["data_dir"], "luciole.db")
     db = sqlite3.connect(path, timeout=30, check_same_thread=False)
     db.row_factory = sqlite3.Row
+    db.create_function("simp", 1, simp, deterministic=True)
     db.executescript(SCHEMA)
     migrate(db)
     return db
@@ -238,6 +239,26 @@ def year_of(name, *hints):
             return y
     m = _YEAR.findall(name or "")
     return int(m[-1]) if m else 0
+
+
+_TAGS = re.compile(r"\b(4k|uhd|fhd|hd|sd|hdr|hdr10|dv|1080p|720p|2160p|480p|multi|vff|vfq|vf|vfi|vo|vostfr|vost|truefrench|french|"
+                   r"x264|x265|h264|h265|hevc|web|webrip|bluray|bdrip|dvdrip|remux|imax)\b")
+
+
+def simp(text):
+    """norm() puis seulement lettres et chiffres, espaces simples : « 28.Jours-Plus Tard » → « 28 jours plus tard »."""
+    return " ".join(re.sub(r"[^0-9a-z]+", " ", norm(text)).split())
+
+
+def title_key(name):
+    """Clé pour reconnaître un même titre chez le fournisseur et dans la médiathèque : sans préfixe de langue
+    (« FR | »), sans ce qui est entre crochets ou parenthèses, sans année ni étiquettes de qualité ou de langue."""
+    n = norm(name)
+    n = re.sub(r"^\s*[\[(|]?\s*[a-z]{2,4}\s*[\])|:]\s*-?\s*", "", n)       # « fr | », « [fr] », « fr: »
+    n = re.sub(r"[\[(][^\])]*[\])]", " ", n)                                    # (2011), [multi]…
+    n = re.sub(r"\b(19[2-9]\d|20[0-4]\d)\b", " ", n)
+    n = _TAGS.sub(" ", simp(n))
+    return " ".join(n.split())
 
 
 def norm(text):

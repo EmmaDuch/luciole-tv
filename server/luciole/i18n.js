@@ -390,6 +390,7 @@ var EN = {
   "Ce bouquet est verrouillé. Tapez le code pour l'ouvrir dans cet onglet.": "This bouquet is locked. Enter the code to open it in this tab.", "Refermer": "Lock again", "Refermer les bouquets verrouillés": "Lock the locked bouquets again", "Ouvrir": "Open",
   'Distribution': 'Cast', 'Création : {n}': 'Created by: {n}', 'Réalisation : {n}': 'Directed by: {n}',
   'Trier': 'Sort', 'Ajout récent': 'Recently added', 'Ordre du serveur': 'Server order', 'De A à Z': 'A to Z', 'De Z à A': 'Z to A', 'Année (récent d’abord)': 'Year (newest first)', 'Année (ancien d’abord)': 'Year (oldest first)', 'Mieux notés': 'Top rated',
+  'Aussi disponible': 'Also available',
   'Code parental': 'Parental code', 'Choisir un code parental': 'Choose a parental code', 'Nouveau code (4 à 8 chiffres)': 'New code (4 to 8 digits)',
   'Code actuel': 'Current code', 'Verrouillé': 'Locked', 'Verrouiller': 'Lock', 'Nouveau code': 'New code',
   'Retirer le code parental de ce bouquet': 'Remove the parental code from this bouquet', 'Demander le code parental sur la TV': 'Ask for the parental code on the TV',

@@ -1,5 +1,14 @@
 # Changements
 
+## Remix 20 (branche remix) — un titre sur tous les emplacements
+
+- **Recherche** : vos fichiers (médiathèque) sont toujours trouvés, même si leur catégorie « Mes films » ou « Mes séries »
+  est masquée dans les listes ; la ponctuation ne compte plus (« 28 jours » trouve « 28.Jours.Plus.Tard »).
+- **Autres sources** dans la fiche d'un film ou d'une série (TV : bouton et petit menu ; page web : « Aussi disponible ») :
+  le même titre chez un autre fournisseur ou dans la médiathèque, avec sa qualité (4K, FHD…, ou la définition réelle du
+  fichier) et ses étiquettes (MULTI, VFF…). Un choix ouvre la fiche de cette copie. Le titre est reconnu par son nom
+  nettoyé (sans « FR | », année ni étiquettes) et son année, à un an près.
+
 ## Remix 19 (branche remix, serveur seulement) — recherche et Bibliothèque
 
 - La recherche trouve maintenant les titres de la Bibliothèque même quand leur catégorie du fournisseur est masquée
