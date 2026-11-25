@@ -2666,9 +2666,9 @@ function placePopMenu(menu, act) {
 /* remix : tri des films et des séries du fournisseur — un petit menu sous le bouton */
 var CAT_SORTS = [['recent', 'Ajout récent'], ['server', 'Ordre du serveur'], ['name', 'De A à Z'], ['name_desc', 'De Z à A'],
                  ['year', 'Année (récent d’abord)'], ['year_asc', 'Année (ancien d’abord)'], ['rating', 'Mieux notés']];
-function sortMenu(cur, onPick) {
+function sortMenu(cur, onPick, list) {
   var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr('Trier') + '</div>' +
-    CAT_SORTS.map(function (x) {
+    (list || CAT_SORTS).map(function (x) {
       return '<div class="opt focusable' + (x[0] === cur ? ' on' : '') + '" data-v="' + x[0] + '"' + (x[0] === cur ? ' data-default' : '') + '>' +
         '<span>' + esc(tr(x[1])) + '</span>' + (x[0] === cur ? ICON.check : '') + '</div>';
     }).join('') + '</div></div>') };
@@ -2803,10 +2803,13 @@ function libraryPanel(kind, it, onDone) {
 
 function LibraryScreen() {
   var s = baseScreen('library', headerHTML('library') + pageHead(tr('Bibliothèque'), tr('Votre sélection, rangée dans vos catégories')) +
-    '<div class="page-top"><div class="chips" data-group="chips" data-nav-down="grid"><div class="row"></div></div></div>' +
+    '<div class="pg-tools" data-group="tools" data-nav-down="chips"><div class="btn focusable" data-act="sort" data-key="sort">' +
+    ICON.sort + '<span class="sortlbl"></span></div></div>' +
+    '<div class="page-top"><div class="chips" data-group="chips" data-nav-down="grid" data-nav-up="tools"><div class="row"></div></div></div>' +
     '<div class="grid-wrap scroll-y" data-pad="80"><div class="grid" data-group="grid" data-nav-up="chips"></div></div>' +
     '<div class="state hidden"></div>' +
     '<div class="hints right"><span class="hint"><span class="key">OK</span>' + tr('Ouvrir') + '</span>' +
+    '<span class="hint"><span class="key green">' + tr('Vert') + '</span>' + tr('Trier') + '</span>' +
     '<span class="hint"><span class="key yellow">' + tr('Jaune') + '</span>' + tr('Catégorie') + '</span>' +
     '<span class="hint"><span class="key blue">' + tr('Bleu') + '</span>' + tr('Renommer') + '</span>' +
     '<span class="hint"><span class="key red">' + tr('Rouge') + '</span>' + tr('Retirer') + '</span></div>');
@@ -2814,10 +2817,12 @@ function LibraryScreen() {
   // films et séries ne se mélangent pas : on choisit l'un ou l'autre, puis le genre
   var kind = Store.get('libKind', 'movie') === 'series' ? 'series' : 'movie';
   var cat = Store.get('libCat', 0), cats = [], items = [], total = 0, first = true;
-  // tri : ajout dans la Bibliothèque, date de sortie, ordre alphabétique (OK sur la puce pour changer)
+  // tri : ajout dans la Bibliothèque, date de sortie, ordre alphabétique — le bouton en haut à droite, comme Films et Séries
   var SORTS = [['added', 'Ajout récent'], ['year', 'Date de sortie'], ['name', 'De A à Z']];
   var sort = Store.get('libSort', 'added');
   if (!SORTS.some(function (x) { return x[0] === sort; })) sort = 'added';
+  function sortLabel() { $('.sortlbl', s.el).textContent = tr(SORTS.filter(function (x) { return x[0] === sort; })[0][1]); }
+  sortLabel();
   function load() {
     if (first) { state.innerHTML = loadingHTML(); state.classList.remove('hidden'); }
     API.get('/api/library?kind=' + kind + '&sort=' + sort + (cat ? '&cat=' + cat : '')).then(function (d) {
@@ -2835,8 +2840,6 @@ function LibraryScreen() {
       return '<div class="chip kind focusable' + (k[0] === kind ? ' active' : '') + '" data-kind="' + k[0] + '" data-key="lk:' + k[0] + '">' +
         tr(k[1]) + '</div>';
     }).join('') +
-    '<div class="chip sort focusable" data-sort="1" data-key="ls">' + ICON.sort +
-      tr(SORTS.filter(function (x) { return x[0] === sort; })[0][1]) + '</div>' +
     '<span class="chip-sep"></span>' +
     [{ id: 0, name: tr('Tout'), count: total }].concat(cats).map(function (c) {
       return '<div class="chip focusable' + (c.id === cat ? ' active' : '') + '" data-cat="' + c.id + '" data-key="lc:' + c.id + '">' +
@@ -2860,15 +2863,13 @@ function LibraryScreen() {
     if (n.hasAttribute('data-kind')) {
       kind = n.getAttribute('data-kind'); Store.set('libKind', kind); cat = 0; Store.set('libCat', 0); return load();
     }
-    if (n.hasAttribute('data-sort')) {
-      var i = SORTS.map(function (x) { return x[0]; }).indexOf(sort);
-      sort = SORTS[(i + 1) % SORTS.length][0]; Store.set('libSort', sort); return load();
-    }
+    if (act === 'sort') return sortMenu(sort, function (v) { sort = v; Store.set('libSort', v); sortLabel(); load(); }, SORTS);
     if (n.classList.contains('chip')) { cat = Number(n.getAttribute('data-cat')); Store.set('libCat', cat); return load(); }
     var it = current(n); if (it) App.open(it.kind, it.id);
   };
   s.onKey = function (k) {
     var n = Focus.current, it = current(n);
+    if (k === KEY.GREEN) { s.onEnter($('[data-act="sort"]', s.el)); return true; }
     if (k === KEY.YELLOW && it) {
       it.library = { cat: it.lib_cat };
       libraryPanel(it.kind, it, load);

@@ -1,5 +1,10 @@
 # Changements
 
+## Remix 17 (branche remix, TV seulement) — tri de la Bibliothèque harmonisé
+
+- La Bibliothèque reprend le bouton de tri de Films et Séries : en haut à droite, petit menu, touche verte
+  (au lieu de la puce qui changeait de tri à chaque OK).
+
 ## Remix 16 (branche remix, TV seulement) — bouton de tri accessible
 
 - Le bouton de tri des Films et des Séries était placé au bout de la rangée des catégories : avec beaucoup de
