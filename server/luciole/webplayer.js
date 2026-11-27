@@ -40,7 +40,7 @@
   function prefs() { return { player: get('player', 'html5'), relay: get('relay', 'auto') }; }
 
   /* Un lecteur dans une boîte. spec : { direct, mp4, type: 'ts'|'file'|'mp4', live, start, token,
-     onState(texte|''), onFail(texte), onTime(position, durée) } */
+     onState(texte|''), onFail(texte), onTime(position, durée), onVideo(élément vidéo), forceMp4 } */
   function create(box) {
     var cur = null, gen = 0;
 
@@ -113,6 +113,7 @@
           c.video = c.art.video;
           c.art.on('video:playing', ok);
           c.art.on('video:error', bad);
+          spec.onVideo && spec.onVideo(c.video);
         } else {
           var v = document.createElement('video');
           v.setAttribute('playsinline', ''); v.autoplay = true; v.controls = true;
@@ -131,6 +132,7 @@
             else { v.src = url; var r = v.play(); if (r && r.catch) r.catch(function () {}); }
             v.addEventListener('playing', ok); v.addEventListener('error', bad);
           }
+          spec.onVideo && spec.onVideo(c.video);      // la page y accroche ses sous-titres
         }
         if (c.ts && window.mpegts) c.ts.on(window.mpegts.Events.ERROR, bad);
         // rien au bout de 15 s : on considère que ça ne marche pas
@@ -165,7 +167,8 @@
     return {
       load: function (spec) {
         var my = ++gen, P = prefs();
-        var mode = P.relay === 'ffmpeg' || spec.type === 'mp4' || !spec.direct ? 'mp4' : 'direct';
+        // forceMp4 : une piste son ou des sous-titres choisis, que seul ffmpeg sait extraire
+        var mode = P.relay === 'ffmpeg' || spec.type === 'mp4' || spec.forceMp4 || !spec.direct ? 'mp4' : 'direct';
         return attempt(spec, mode, my);
       },
       position: function () {

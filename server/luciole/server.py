@@ -1945,6 +1945,26 @@ class Luciole:
             return "manual"
         return self._resolve(item_id)[2]
 
+    _tracks_cache = {}
+
+    def _web_tracks(self, q, kind, item_id, version):
+        """Pistes son et sous-titres pour la page web, lues une fois par titre (gardées 12 h en mémoire).
+        Pour un abonnement, la lecture précédente est d'abord coupée : ffprobe ouvre sa propre connexion."""
+        key = (kind, item_id, version or 0, q.get("series") or "")
+        hit = self._tracks_cache.get(key)
+        if hit and time.time() - hit[0] < 12 * 3600:
+            return hit[1]
+        try:
+            t = self.relay_target(dict(q, kind=kind, id=str(item_id)))
+        except ApiError:
+            return None
+        if t["src"] not in (None, "local"):
+            relay.stop_src(t["src"])
+        tracks = relay.probe(t["input"], UA)
+        if tracks is not None:
+            self._tracks_cache[key] = (time.time(), tracks)
+        return tracks
+
     def relay_target(self, q):
         """Le flux à relayer : adresse du fournisseur (ou chemin du fichier local) et abonnement concerné."""
         kind, item_id = q.get("kind") or "live", to_int(q.get("id"))
@@ -1971,6 +1991,8 @@ class Luciole:
             keep["unlock"] = q["_unlock"]      # le relais doit pouvoir rouvrir un bouquet verrouillé
         base = "kind=%s&id=%d%s" % (kind, item_id, "".join("&%s=%s" % (k, urllib.parse.quote(str(v))) for k, v in keep.items()))
         out = {"start": d.get("start") or 0, "mp4": "relay?" + base + "&mode=mp4", "ffmpeg": relay.have_ffmpeg()}
+        if kind in ("movie", "episode") and relay.have_ffmpeg():
+            out["tracks"] = self._web_tracks(q, kind, item_id, d.get("version"))
         if d.get("local"):
             m = re.search(r"/media/(\d+)", d["url"])
             f = m and self.db.execute("SELECT vcodec, acodec FROM media_file WHERE id=?", (int(m.group(1)),)).fetchone()
@@ -2429,6 +2451,20 @@ def make_handler(app):
                 return self.wfile.write(data)
             if url.path == "/trailer" and self.command == "GET":
                 return self._trailer(q)
+            if url.path == "/relay/subs" and self.command == "GET":
+                # sous-titres WebVTT d'une lecture en cours (le fichier grandit au fil de la lecture)
+                path = relay.subs_path(q.get("sk"))
+                data = b""
+                if path and os.path.exists(path):
+                    with open(path, "rb") as f:
+                        data = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/vtt; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if url.path == "/relay" and self.command == "GET":
                 return self._relay(q)
             if url.path == "/relay/stop" and self.command == "POST":
@@ -2517,7 +2553,9 @@ def make_handler(app):
             else:
                 if not relay.have_ffmpeg():
                     return self._json(503, {"error": "ffmpeg n'est pas installé sur le serveur"})
-                handle = relay.start(src, url, UA, ss=to_int(q.get("ss")))
+                sub = q.get("sub")
+                handle = relay.start(src, url, UA, ss=to_int(q.get("ss")), audio=to_int(q.get("audio")),
+                                     sub=to_int(sub) if sub not in (None, "") else None, subkey=q.get("sk"))
                 self.send_response(200)
                 self.send_header("Content-Type", "video/mp4")
                 self.send_header("Cache-Control", "no-store")

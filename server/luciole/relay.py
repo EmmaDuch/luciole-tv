@@ -8,7 +8,12 @@ ffmpeg soit vraiment sorti. C'est ce qui manquait à l'ancien essai « lecteur-w
 à une connexion, la deuxième chaîne restait noire tant que la première tenait encore la place.
 """
 import logging
+import json
+import os
+import re
 import shutil
+import tempfile
+import time
 import subprocess
 import threading
 import urllib.request
@@ -92,9 +97,57 @@ def open_direct(src, url, user_agent, rng=None, timeout=20):
     return resp, handle
 
 
-def start(src, url, user_agent, ss=0):
+SUBS_DIR = os.path.join(tempfile.gettempdir(), "luciole-subs")
+TEXT_SUBS = {"subrip", "srt", "ass", "ssa", "mov_text", "webvtt", "text", "microdvd", "subviewer"}
+
+
+def subs_path(key):
+    """Fichier WebVTT d'une lecture (clé donnée par la page : lettres et chiffres seulement)."""
+    if not re.fullmatch(r"[A-Za-z0-9]{6,40}", key or ""):
+        return None
+    return os.path.join(SUBS_DIR, key + ".vtt")
+
+
+def _clean_subs():
+    """Les sous-titres de plus de 12 h sont effacés."""
+    try:
+        for f in os.listdir(SUBS_DIR):
+            p = os.path.join(SUBS_DIR, f)
+            if time.time() - os.path.getmtime(p) > 12 * 3600:
+                os.remove(p)
+    except OSError:
+        pass
+
+
+def probe(url, user_agent, timeout=10):
+    """Pistes son et sous-titres d'un film ou d'un épisode (ffprobe ne lit que le début du fichier)."""
+    cmd = ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams", "-probesize", "8M", "-analyzeduration", "6M"]
+    if url.startswith(("http://", "https://")):
+        cmd += ["-user_agent", user_agent]
+    try:
+        r = subprocess.run(cmd + [url], capture_output=True, timeout=timeout)
+        streams = json.loads(r.stdout or b"{}").get("streams") or []
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    audio, subs = [], []
+    for st in streams:
+        tags, disp = st.get("tags") or {}, st.get("disposition") or {}
+        lang = (tags.get("language") or "").lower()
+        title = tags.get("title") or tags.get("handler_name") or ""
+        if st.get("codec_type") == "audio":
+            audio.append({"i": len(audio), "lang": lang, "title": title, "codec": st.get("codec_name") or "",
+                          "channels": st.get("channels") or 0, "default": bool(disp.get("default"))})
+        elif st.get("codec_type") == "subtitle":
+            subs.append({"i": len(subs), "lang": lang, "title": title, "codec": st.get("codec_name") or "",
+                         "text": (st.get("codec_name") or "") in TEXT_SUBS,
+                         "forced": bool(disp.get("forced")), "default": bool(disp.get("default"))})
+    return {"audio": audio, "subs": subs}
+
+
+def start(src, url, user_agent, ss=0, audio=0, sub=None, subkey=None):
     """Lance ffmpeg sur l'adresse du flux, après avoir libéré la place sur cet abonnement.
-    ss : position de départ en secondes (reprise d'un film)."""
+    ss : position de départ en secondes (reprise d'un film) ; audio : numéro de la piste son ;
+    sub + subkey : une piste de sous-titres texte, écrite au fur et à mesure en WebVTT (une seule lecture du flux)."""
     if src is not None:
         stop_src(src)
     local = not url.startswith(("http://", "https://"))
@@ -103,9 +156,14 @@ def start(src, url, user_agent, ss=0):
         cmd += ["-user_agent", user_agent, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "4"]
     if ss:
         cmd += ["-ss", str(int(ss))]
-    cmd += ["-i", url, "-map", "0:v:0?", "-map", "0:a:0?",
+    cmd += ["-i", url, "-map", "0:v:0?", "-map", "0:a:%d?" % max(0, int(audio or 0)),
            "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ac", "2",
            "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "pipe:1"]
+    vtt = subs_path(subkey) if sub is not None else None
+    if vtt:
+        os.makedirs(SUBS_DIR, exist_ok=True)
+        _clean_subs()
+        cmd += ["-map", "0:s:%d" % int(sub), "-c:s", "webvtt", "-flush_packets", "1", "-f", "webvtt", "-y", vtt]
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                             bufsize=0)
     if src is not None:

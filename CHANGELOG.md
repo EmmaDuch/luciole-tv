@@ -1,5 +1,15 @@
 # Changements
 
+## Remix 25 (branche remix, serveur seulement) — langue et sous-titres dans la page web
+
+- Films et épisodes (fournisseur et médiathèque) : bouton **« Langue et sous-titres »** en haut du lecteur plein écran.
+  Le serveur lit la liste des pistes au lancement (ffprobe, gardée 12 h) : langues avec codec et canaux, sous-titres
+  texte (SRT, ASS, WebVTT…). Les sous-titres en image (PGS, DVD) sont listés mais pas pris en charge.
+- Une piste son ou des sous-titres choisis : la lecture repart au même endroit par ffmpeg, qui envoie la bonne piste
+  son et écrit les sous-titres au fil de la lecture (une seule connexion au fournisseur). Ils s'affichent dans les
+  trois lecteurs, plein écran compris.
+- Le dernier choix (langue et sous-titres) est retenu par le navigateur et repris quand le titre suivant les propose.
+
 ## Remix 24 (branche remix, serveur seulement) — replay dans la page web
 
 - Nouvelle entrée **Replay** dans la barre de gauche : les chaînes avec replay ; un clic sur une chaîne ouvre ses

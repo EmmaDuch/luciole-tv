@@ -280,6 +280,20 @@
   .pm-head h3 { margin:0; font-size:17px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .pm-head .mode { font-size:12px; color:var(--muted); }
   .pm-box { position:relative; flex:1; }
+  .pm-tr { display:inline-flex; gap:8px; align-items:center; height:38px; padding:0 14px; border:0; border-radius:10px; background:rgba(255,255,255,.1);
+    color:#fff; font:inherit; font-size:14px; cursor:pointer; }
+  .pm-tr:hover, .pm-tr.on { background:rgba(var(--accent-rgb),.25); }
+  .pm-tr svg { width:20px; height:20px; }
+  .pm-menu { position:absolute; right:18px; top:62px; width:340px; max-height:70vh; overflow-y:auto; background:var(--panel); border:1px solid var(--line);
+    border-radius:14px; padding:10px; box-shadow:0 24px 70px rgba(0,0,0,.6); }
+  .pm-menu h4 { margin:8px 10px 6px; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+  .pm-menu button { display:flex; width:100%; gap:10px; align-items:center; padding:9px 10px; border:0; border-radius:9px; background:none;
+    color:var(--text); font:inherit; font-size:14px; text-align:left; cursor:pointer; }
+  .pm-menu button:hover { background:rgba(var(--accent-rgb),.14); }
+  .pm-menu button.on { background:var(--accent); color:var(--on-accent); font-weight:600; }
+  .pm-menu button small { margin-left:auto; opacity:.7; font-size:12px; }
+  .pm-menu button[disabled] { opacity:.4; cursor:default; } .pm-menu button[disabled]:hover { background:none; }
+  video::cue { background:rgba(0,0,0,.6); color:#fff; font-size:1.05em; line-height:1.35; }
   .pm-head .back { width:38px; height:38px; border:0; border-radius:10px; background:rgba(255,255,255,.1); color:#fff; display:flex;
     align-items:center; justify-content:center; cursor:pointer; }
   .pm-head .back svg { width:20px; height:20px; }
@@ -391,7 +405,11 @@
 </div>
 <!-- lecture d'un film ou d'un épisode -->
 <div class="pmodal" id="pmodal" hidden>
-  <div class="pm-head"><button class="back" id="pmclose" aria-label="Fermer"></button><h3 id="pmtitle"></h3><span class="mode" id="pmmode"></span></div>
+  <div class="pm-head"><button class="back" id="pmclose" aria-label="Fermer"></button><h3 id="pmtitle"></h3><span class="mode" id="pmmode"></span>
+    <button class="pm-tr" id="pmtracks" hidden title="Langue et sous-titres" aria-label="Langue et sous-titres">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h3M7 15h6M13 12h4M15 15h2"/></svg>
+      <span>Langue et sous-titres</span></button>
+    <div class="pm-menu" id="pmtmenu" hidden></div></div>
   <div class="pm-box"><div class="wp-box" id="pmbox"></div><div class="pl-msg" id="pmmsg" hidden></div></div>
 </div>
 
@@ -962,6 +980,91 @@
     if (pItem.kind === 'episode') b.series_id = pItem.series;
     api('POST', '/api/progress', b).catch(function () {});
   }
+  /* ----- langue et sous-titres : la liste vient du serveur (ffprobe) ; ffmpeg extrait la piste choisie ----- */
+  var LANGS = { fre: 'Français', fra: 'Français', fr: 'Français', eng: 'Anglais', en: 'Anglais', dut: 'Néerlandais', nld: 'Néerlandais', nl: 'Néerlandais',
+    ger: 'Allemand', deu: 'Allemand', de: 'Allemand', spa: 'Espagnol', es: 'Espagnol', ita: 'Italien', it: 'Italien', por: 'Portugais', pt: 'Portugais',
+    jpn: 'Japonais', ja: 'Japonais', kor: 'Coréen', chi: 'Chinois', zho: 'Chinois', ara: 'Arabe', rus: 'Russe', tur: 'Turc', pol: 'Polonais' };
+  function langName(t, n) {
+    var l = LANGS[t.lang] ? tr(LANGS[t.lang]) : (t.lang && t.lang !== 'und' ? t.lang.toUpperCase() : tr('Piste {n}', { n: n + 1 }));
+    return t.title && t.title.toLowerCase() !== (LANGS[t.lang] || '').toLowerCase() ? l + ' – ' + t.title : l;
+  }
+  function chanLabel(c) { return c >= 8 ? '7.1' : c >= 6 ? '5.1' : c === 2 ? tr('stéréo') : c === 1 ? 'mono' : ''; }
+  var pT = null;          // { tracks, d, a, s, key, poll, cues, track }
+  function subsStop() { if (pT) { clearInterval(pT.poll); pT.poll = null; pT.track = null; pT.added = 0; } }
+  function subsAttach(video) {
+    if (!pT || pT.s < 0 || !video || !video.addTextTrack) return;
+    var t = pT.tracks.subs[pT.s];
+    pT.track = video.addTextTrack('subtitles', langName(t, pT.s), t.lang || '');
+    pT.track.mode = 'showing'; pT.added = 0;
+    clearInterval(pT.poll);
+    var key = pT.key, pull = function () {
+      fetch(S.link('relay/subs?sk=' + key)).then(function (r) { return r.text(); }).then(function (txt) {
+        if (!pT || pT.key !== key || !pT.track) return;
+        var cues = parseVtt(txt);
+        for (var i = pT.added; i < cues.length; i++) {
+          try { pT.track.addCue(new VTTCue(cues[i][0], cues[i][1], cues[i][2])); } catch (e) { /* rien */ }
+        }
+        pT.added = cues.length;
+      }).catch(function () {});
+    };
+    pull(); pT.poll = setInterval(pull, 3000);
+  }
+  function vttTime(x) { var p = x.trim().split(':').map(parseFloat); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]; }
+  function parseVtt(txt) {
+    var out = [];
+    txt.replace(/\r/g, '').split(/\n\n+/).forEach(function (b) {
+      var lines = b.split('\n'), i = lines.findIndex(function (l) { return l.indexOf('-->') >= 0; });
+      if (i < 0) return;
+      var m = lines[i].split('-->');
+      var text = lines.slice(i + 1).join('\n').trim();
+      // seul l'italique, le gras et le souligné sont gardés
+      text = text.replace(/<(?!\/?[ibu]>)[^>]*>/g, '');
+      if (text) out.push([vttTime(m[0]), vttTime(m[1].trim().split(/\s/)[0]), text]);
+    });
+    // la dernière réplique peut être encore incomplète tant que le fichier grandit
+    return out;
+  }
+  function tracksMenu() {
+    var t = pT.tracks, h = '';
+    if (t.audio.length > 1) {
+      h += '<h4>' + tr('Langue') + '</h4>' + t.audio.map(function (a, i) {
+        return '<button data-a="' + i + '"' + (i === pT.a ? ' class="on"' : '') + '>' + esc(langName(a, i)) +
+          '<small>' + esc([String(a.codec || '').toUpperCase(), chanLabel(a.channels)].filter(Boolean).join(' ')) + '</small></button>';
+      }).join('');
+    }
+    h += '<h4>' + tr('Sous-titres') + '</h4><button data-s="-1"' + (pT.s < 0 ? ' class="on"' : '') + '>' + tr('Désactivés') + '</button>' +
+      t.subs.map(function (x, i) {
+        return '<button data-s="' + i + '"' + (i === pT.s ? ' class="on"' : '') + (x.text ? '' : ' disabled') + '>' + esc(langName(x, i)) +
+          '<small>' + esc(x.text ? (x.forced ? tr('forcés') : '') : tr('image, non pris en charge')) + '</small></button>';
+      }).join('');
+    $('pmtmenu').innerHTML = h;
+  }
+  $('pmtracks').onclick = function (e) {
+    e.stopPropagation();
+    var m = $('pmtmenu'); if (!pT) return;
+    if (m.hidden) { tracksMenu(); m.hidden = false; this.classList.add('on'); } else { m.hidden = true; this.classList.remove('on'); }
+  };
+  $('pmtmenu').onclick = function (e) {
+    e.stopPropagation();
+    var b = e.target.closest('button'); if (!b || b.disabled || !pT) return;
+    if (b.hasAttribute('data-a')) pT.a = Number(b.getAttribute('data-a'));
+    if (b.hasAttribute('data-s')) pT.s = Number(b.getAttribute('data-s'));
+    $('pmtmenu').hidden = true; $('pmtracks').classList.remove('on');
+    try { localStorage.setItem('luciole.web.tracks', JSON.stringify({ a: (pT.tracks.audio[pT.a] || {}).lang || '', s: pT.s >= 0 ? (pT.tracks.subs[pT.s] || {}).lang || '' : '' })); } catch (er) { /* rien */ }
+    vodLoad(pw.position());
+  };
+  document.addEventListener('click', function () { if (!$('pmtmenu').hidden) { $('pmtmenu').hidden = true; $('pmtracks').classList.remove('on'); } });
+  function vodLoad(start) {
+    var it = pItem, d = pT.d;
+    subsStop();
+    var custom = pT.a > 0 || pT.s >= 0;
+    pT.key = custom && pT.s >= 0 ? Math.random().toString(36).slice(2, 12) + Date.now().toString(36) : '';
+    var mp4 = d.mp4 + (pT.a > 0 ? '&audio=' + pT.a : '') + (pT.s >= 0 ? '&sub=' + pT.s + '&sk=' + pT.key : '');
+    pmsg(tr('Connexion…'));
+    pw.load({ direct: d.direct, mp4: mp4, type: d.type, forceMp4: custom, live: false, ffmpeg: d.ffmpeg, token: token, start: start || 0, duration: it.duration,
+      onState: function (t) { pmsg(t ? tr(t) : ''); $('pmmode').textContent = pwMode(); },
+      onFail: function (t) { pmsg(tr(t)); }, onTime: saveProg, onVideo: subsAttach });
+  }
   function playVod(it) {
     if (playing) stop();
     pItem = it;
@@ -969,12 +1072,17 @@
     pmsg(tr('Connexion…'));
     var q = 'kind=' + it.kind + '&id=' + it.id + (it.series ? '&series=' + it.series : '') + (it.ext ? '&ext=' + encodeURIComponent(it.ext) : '') +
       (it.version ? '&version=' + it.version : '') + (it.extra || '');
+    $('pmtracks').hidden = true; $('pmtmenu').hidden = true;
     api('GET', '/api/webplay?' + q).then(function (d) {
       if (pItem !== it) return;
-      var direct = d.type === 'file' && d.direct.indexOf('media/') === 0 ? d.direct : d.direct;
-      pw.load({ direct: direct, mp4: d.mp4, type: d.type, live: false, ffmpeg: d.ffmpeg, token: token, start: it.start || 0, duration: it.duration,
-        onState: function (t) { pmsg(t ? tr(t) : ''); $('pmmode').textContent = pwMode(); },
-        onFail: function (t) { pmsg(tr(t)); }, onTime: saveProg });
+      var t = d.tracks || { audio: [], subs: [] };
+      pT = { tracks: t, d: d, a: 0, s: -1, key: '' };
+      // la dernière langue et les derniers sous-titres choisis reviennent d'eux-mêmes s'ils existent
+      var pref = {}; try { pref = JSON.parse(localStorage.getItem('luciole.web.tracks')) || {}; } catch (e) { /* rien */ }
+      if (pref.a) t.audio.forEach(function (a, i) { if (a.lang === pref.a && pT.a === 0 && i > 0 && t.audio[0].lang !== pref.a) pT.a = i; });
+      if (pref.s) t.subs.forEach(function (x, i) { if (x.lang === pref.s && x.text && pT.s < 0) pT.s = i; });
+      $('pmtracks').hidden = !(t.audio.length > 1 || t.subs.length);
+      vodLoad(it.start || 0);
     }).catch(function (e) { pmsg(e.message); });
   }
   function pwMode() {
@@ -983,7 +1091,7 @@
   }
   function closePlayer() {
     if (pItem) saveProg(pw.position(), pw.duration());
-    pw.stop(); pItem = null; pmsg('');
+    pw.stop(); pItem = null; pmsg(''); subsStop(); pT = null; $('pmtmenu').hidden = true;
     $('pmodal').hidden = true;
     api('POST', '/relay/stop', {}).catch(function () {});
   }
