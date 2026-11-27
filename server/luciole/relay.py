@@ -144,6 +144,19 @@ def probe(url, user_agent, timeout=10):
     return {"audio": audio, "subs": subs}
 
 
+def keyframe_before(url, user_agent, ss, timeout=8):
+    """Temps de l'image clé où ffmpeg reprendra la lecture pour une position ss (la première après le saut)."""
+    cmd = ["ffprobe", "-v", "error", "-read_intervals", "%d%%+#1" % int(ss), "-select_streams", "v:0",
+           "-show_entries", "packet=pts_time", "-of", "csv=p=0"]
+    if url.startswith(("http://", "https://")):
+        cmd += ["-user_agent", user_agent]
+    try:
+        out = subprocess.run(cmd + [url], capture_output=True, timeout=timeout).stdout.decode().split()
+        return float(out[0].strip(",")) if out else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
 def start(src, url, user_agent, ss=0, audio=0, sub=None, subkey=None):
     """Lance ffmpeg sur l'adresse du flux, après avoir libéré la place sur cet abonnement.
     ss : position de départ en secondes (reprise d'un film) ; audio : numéro de la piste son ;
@@ -154,16 +167,29 @@ def start(src, url, user_agent, ss=0, audio=0, sub=None, subkey=None):
     cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error"]
     if not local:
         cmd += ["-user_agent", user_agent, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "4"]
+    vtt = subs_path(subkey) if sub is not None else None
+    shift = 0.0
     if ss:
-        cmd += ["-ss", str(int(ss))]
+        # La vidéo copiée telle quelle ne peut repartir que d'une image clé, souvent quelques secondes avant ss.
+        # Sans -noaccurate_seek, le son, lui, repartait pile à ss : image en retard sur le son (décalage).
+        # Avec, image et son repartent ensemble de l'image clé.
+        cmd += ["-noaccurate_seek", "-ss", str(int(ss))]
+        if vtt:
+            kf = keyframe_before(url, user_agent, ss)
+            if kf is not None and 0 <= ss - kf < 60:
+                shift = ss - kf             # les sous-titres se calent sur l'image clé, comme la vidéo
     cmd += ["-i", url, "-map", "0:v:0?", "-map", "0:a:%d?" % max(0, int(audio or 0)),
            "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ac", "2",
-           "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "pipe:1"]
-    vtt = subs_path(subkey) if sub is not None else None
+           # negative_cts_offsets : sans liste de montage (MP4 en flux), réduit le retard de l'image sur le son
+           # dû aux images B
+           "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof+negative_cts_offsets", "pipe:1"]
     if vtt:
         os.makedirs(SUBS_DIR, exist_ok=True)
         _clean_subs()
-        cmd += ["-map", "0:s:%d" % int(sub), "-c:s", "webvtt", "-flush_packets", "1", "-f", "webvtt", "-y", vtt]
+        cmd += ["-map", "0:s:%d" % int(sub), "-c:s", "webvtt", "-flush_packets", "1"]
+        if shift:
+            cmd += ["-output_ts_offset", "%.3f" % shift]
+        cmd += ["-f", "webvtt", "-y", vtt]
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                             bufsize=0)
     if src is not None:

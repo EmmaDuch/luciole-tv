@@ -1,5 +1,13 @@
 # Changements
 
+## Remix 26 (branche remix, serveur seulement) — décalage image et son
+
+- Lecture web par ffmpeg à partir d'une position (reprise d'un film, changement de langue ou de sous-titres) : l'image,
+  copiée telle quelle, repartait de l'image clé précédente, parfois plusieurs secondes avant, alors que le son
+  repartait pile à la position demandée — l'image était en retard sur le son. Image et son repartent maintenant
+  ensemble de l'image clé (quelques secondes plus tôt que demandé), et les sous-titres sont recalés dessus.
+- Les images B ne retardent plus l'image d'un ou deux dixièmes de seconde (MP4 en flux sans liste de montage).
+
 ## Remix 25 (branche remix, serveur seulement) — langue et sous-titres dans la page web
 
 - Films et épisodes (fournisseur et médiathèque) : bouton **« Langue et sous-titres »** en haut du lecteur plein écran.
