@@ -924,3 +924,9 @@ body.mosaic-up [data-screen="player"] .player-ui, body.mosaic-up .p-status, body
 .panel.float .pd-art { height:300px; }
 .panel.float .pd-plot { max-height:240px; }
 .panel.float.pd { background:#0E1312; }
+/* liste des chaînes du lecteur : fenêtre flottante à gauche */
+.panel.left.float { left:48px; right:auto; width:660px; padding:30px 22px 20px; }
+/* transparence réglable des fenêtres (Réglages › Transparence des fenêtres) */
+body { --win-a: .9; }
+.panel.float, .panel.float.pd { background:rgba(14,19,18,var(--win-a)); }
+.popmenu { background:rgba(23,32,29,var(--win-a)); }

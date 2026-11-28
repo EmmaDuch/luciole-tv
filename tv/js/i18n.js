@@ -108,6 +108,7 @@ var EN = {
   'Trier': 'Sort', 'Ordre du serveur': 'Server order', 'De Z à A': 'Z to A', 'Année (récent d’abord)': 'Year (newest first)', 'Année (ancien d’abord)': 'Year (oldest first)', 'Mieux notés': 'Top rated',
   'Cette copie : {b}': 'This copy: {b}', 'Autres sources': 'Other sources', 'Aussi disponible': 'Also available', 'Médiathèque': 'Media library',
   'Océan': 'Ocean', 'Violet': 'Purple', 'Corail': 'Coral', 'Menthe': 'Mint', 'Thème Océan': 'Ocean theme', 'Thème Violet': 'Purple theme', 'Thème Corail': 'Coral theme', 'Thème Menthe': 'Mint theme',
+  'Transparence des fenêtres': 'Window transparency', 'Menus, guide et liste des chaînes : on voit plus ou moins l’image derrière': 'Menus, guide and channel list: how much of the picture shows through', 'Opaques': 'Opaque', 'Légère': 'Light', 'Forte': 'Strong',
   'Distribution': 'Cast', 'Bonus': 'Extras', 'BONUS': 'EXTRA', 'Extrait': 'Sample', 'Making-of': 'Featurette', 'Coulisses': 'Behind the scenes',
   'Scène coupée': 'Deleted scene', 'Interview': 'Interview', 'Scène': 'Scene', 'Court métrage': 'Short film',
   '1080p au plus': '1080p at most', '720p au plus': '720p at most', 'La meilleure lisible': 'Best playable',

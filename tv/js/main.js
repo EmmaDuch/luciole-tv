@@ -100,6 +100,7 @@
   /* démarrage */
   document.documentElement.lang = LANG;
   applyTheme(Store.get('theme', 'luciole'));
+  applyGlass(Store.get('glass', 'low'));
   applySubSize(Store.get('subSize', 'm'));
   registerKeys();
   Player.init();

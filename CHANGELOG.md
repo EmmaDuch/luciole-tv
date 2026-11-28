@@ -1,5 +1,12 @@
 # Changements
 
+## Remix 30 (branche remix, TV seulement) — liste des chaînes flottante, transparence réglable
+
+- La liste des chaînes du lecteur (← pendant le direct) devient une fenêtre flottante à gauche ; ← remonte toujours au
+  choix du bouquet et la liste tourne en boucle.
+- Réglages › **Transparence des fenêtres** : Opaques, Légère (par défaut), Moyenne ou Forte. S'applique aux petits menus,
+  au guide, à la fiche d'un programme et à la liste des chaînes.
+
 ## Remix 29 (branche remix, TV seulement) — guide du lecteur en fenêtre flottante
 
 - Dans le lecteur du direct, le guide de la chaîne et la fiche d'un programme s'ouvrent en fenêtres flottantes

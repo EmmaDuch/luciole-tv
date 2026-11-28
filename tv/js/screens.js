@@ -1759,7 +1759,7 @@ function PlayerScreen(o) {
         '<div class="zname zbq-name">' + ICON.list + esc(bouquetName()) + '</div><div class="znow">' + tr('OK pour changer de bouquet') + '</div></div></div>' +
         list.map(function (c, k) { return rowHTML(c, start + k); }).join('');
     }
-    ov = { el: el('<div class="panel left zap"><div class="lbl">' + tr('Chaînes') + '</div>' +
+    ov = { el: el('<div class="panel left zap float"><div class="lbl">' + tr('Chaînes') + '</div>' +
       '<div class="scroll-y" data-pad="120"></div></div>') };
     ov.onEnter = function (n) {
       if (n && n.getAttribute('data-act') === 'bq') {
@@ -3034,6 +3034,9 @@ function SettingsScreen() {
       '<span class="val">' + (LANG === 'en' ? 'English' : 'Français') + '</span></div>' +
       '<div class="set-row focusable" data-act="theme" data-key="theme"><div>' + tr('Thème') + '<small>' + tr('Couleur d’accent de l’interface') + '</small></div>' +
       '<span class="val"><span class="swatch"></span>' + tr(THEME_NAMES[theme] || 'Luciole (vert)') + '</span></div>' +
+      '<div class="set-row focusable" data-act="glass" data-key="glass"><div>' + tr('Transparence des fenêtres') +
+        '<small>' + tr('Menus, guide et liste des chaînes : on voit plus ou moins l’image derrière') + '</small></div>' +
+        '<span class="val">' + tr((GLASS.filter(function (x) { return x[0] === Store.get('glass', 'low'); })[0] || GLASS[1])[1]) + '</span></div>' +
       '<div class="set-row focusable" data-act="tracks" data-key="tracks"><div>' + tr('Langue audio et sous-titres') +
       '<small>' + tr('Choisis d’avance pour le direct, les films et les séries') + '</small></div>' +
       '<span class="val">' + esc(trackPrefLabel(trackPref('movie'))) + ' ›</span></div>' +
@@ -3075,6 +3078,10 @@ function SettingsScreen() {
     if (act === 'server') Router.push(SetupScreen(false));
     if (act === 'autostart') Router.push(AutostartScreen());
     if (act === 'tracks') Router.push(TrackSettingsScreen());
+    if (act === 'glass') {
+      return sortMenu(Store.get('glass', 'low'), function (g) { Store.set('glass', g); applyGlass(g); keepFocus(s.el, render); },
+        GLASS.map(function (g) { return [g[0], g[1]]; }), 'Transparence des fenêtres', 'glass');
+    }
     if (act === 'lock') {
       if (API.unlock) { Lock.close(); Toast.show(tr('Bouquets verrouillés refermés')); keepFocus(s.el, render); }
       else Lock.ask(function () { Toast.show(tr('Bouquets verrouillés ouverts')); keepFocus(s.el, render); });

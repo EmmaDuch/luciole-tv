@@ -1,7 +1,7 @@
 /* Luciole — socle : stockage, API, touches, focus, navigation entre écrans */
 'use strict';
 
-var VERSION = '1.1.0-remix29';
+var VERSION = '1.1.0-remix30';
 var IS_TV = typeof window.tizen !== 'undefined';
 var SCALE = 1;
 
@@ -488,6 +488,13 @@ var THEME_NAMES = { luciole: 'Luciole (vert)', ambre: 'Ambre', ocean: 'Océan', 
 function applyTheme(name) {
   if (THEMES.indexOf(name) < 0) name = 'luciole';
   THEMES.forEach(function (t) { document.body.classList.toggle('theme-' + t, t === name); });
+}
+
+/* remix : transparence des fenêtres (menus, guide, liste des chaînes) — opacité du fond */
+var GLASS = [['off', 'Opaques', 1], ['low', 'Légère', .9], ['mid', 'Moyenne', .78], ['high', 'Forte', .62]];
+function applyGlass(name) {
+  var g = GLASS.filter(function (x) { return x[0] === name; })[0] || GLASS[1];
+  document.body.style.setProperty('--win-a', g[2]);
 }
 
 /* remix : adresses des flux du direct déjà demandées au serveur (10 min), pour zapper sans attendre */
