@@ -1772,7 +1772,31 @@ function PlayerScreen(o) {
       Router.closeOverlay();
       zap(0, Number(i));
     };
-    ov.onKey = function () { if (idle) idle.reset(); return false; };
+    ov.onKey = function (k) {
+      if (idle) idle.reset();
+      var n = Focus.current, ci = n && n.getAttribute('data-ci');
+      // ← dans la liste : on remonte d'un coup au choix du bouquet
+      if (k === KEY.LEFT && ci !== null && ci !== undefined) {
+        if (start > 0) render(0);
+        Focus.set($('[data-act="bq"]', ov.el));
+        $('.scroll-y', ov.el).scrollTop = 0;
+        return true;
+      }
+      // ↓ sur la dernière chaîne : retour à la première ; ↑ sur le choix du bouquet : la dernière chaîne
+      if (k === KEY.DOWN && ci !== null && ci !== undefined && Number(ci) === o.channels.length - 1) {
+        render(0);
+        $('.scroll-y', ov.el).scrollTop = 0;
+        Focus.set($('[data-ci="0"]', ov.el));
+        return true;
+      }
+      if (k === KEY.UP && n && n.getAttribute('data-act') === 'bq' && o.channels.length) {
+        var last = o.channels.length - 1;
+        render(last);
+        Focus.set($('[data-ci="' + last + '"]', ov.el));
+        return true;
+      }
+      return false;
+    };
     function updateRow(i) {
       var n = ov && $('[data-ci="' + i + '"] .znow', ov.el);
       if (n) n.textContent = (nowOf(o.channels[i]) || {}).title || '';

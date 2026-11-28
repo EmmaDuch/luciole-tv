@@ -1,5 +1,12 @@
 # Changements
 
+## Remix 28 (branche remix, TV seulement) — liste des chaînes du lecteur
+
+- Liste des chaînes ouverte avec ← pendant le direct : un nouvel appui sur ← remonte d'un coup au choix du bouquet,
+  même au milieu de la liste.
+- La liste tourne en boucle : ↓ sur la dernière chaîne revient à la première, ↑ sur le choix du bouquet mène à la
+  dernière chaîne.
+
 ## Remix 27 (branche remix) — bouquet des autres sources, petit menu du lecteur
 
 - « Autres sources » (TV) et « Aussi disponible » (page web) affichent aussi le nom du bouquet du fournisseur de chaque
