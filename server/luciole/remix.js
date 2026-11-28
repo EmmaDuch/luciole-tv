@@ -9,6 +9,7 @@
     replay: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',
     lib: '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M15.5 5.1l3.8-1 3 15.4-3.8 1z"/>',
     dl: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/>',
+    rec: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/>',
     films: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/>',
     series: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
     chans: '<path d="M4 6h16M4 12h16M4 18h10"/>',
@@ -29,7 +30,7 @@
     return base + (base.indexOf('?') < 0 ? '?' : '&') + 'token=' + encodeURIComponent(token) + hash;
   }
   // regarder : tableau de bord, direct, favoris, films, séries, bibliothèque ; tout le réglage est dans Configuration
-  var RAIL = [['dash', './', 'Tableau de bord'], ['live', './#live', 'TV en direct'], ['fav', './#fav', 'Chaînes favorites'], ['replay', './#replay', 'Replay'], null,
+  var RAIL = [['dash', './', 'Tableau de bord'], ['live', './#live', 'TV en direct'], ['fav', './#fav', 'Chaînes favorites'], ['replay', './#replay', 'Replay'], ['rec', './#rec', 'Enregistrements'], null,
     ['films', './#films', 'Films'], ['series', './#series', 'Séries'], ['lib', './#lib', 'Bibliothèque'], null, ['dl', './#dl', 'Téléchargements']];
   var tt = window.tr || function (s) { return s; };
   var rail = document.createElement('aside');
@@ -45,7 +46,7 @@
   var page = document.body.getAttribute('data-page');
   function mark() {
     var h = location.hash.replace('#', ''), on;
-    if (page === 'dash') on = ['live', 'fav', 'replay', 'films', 'series', 'lib', 'dl'].indexOf(h) >= 0 ? h : 'dash';
+    if (page === 'dash') on = ['live', 'fav', 'replay', 'rec', 'films', 'series', 'lib', 'dl'].indexOf(h) >= 0 ? h : 'dash';
     else on = 'set';
     Array.prototype.forEach.call(rail.querySelectorAll('[data-rail]'), function (a) {
       a.classList.toggle('on', a.getAttribute('data-rail') === on);

@@ -1681,14 +1681,31 @@
     var tools = [];
     if (!d.tools.smb) tools.push(tr('cifs-utils manque (SMB)'));
     if (!d.tools.nfs) tools.push(tr('nfs-common manque (NFS)'));
+    // l'explication LXC seulement quand un montage a échoué (ou que le service ne répond pas)
+    var failed = (d.shares || []).some(function (x) { return !x.mounted && x.state === 'erreur'; });
     $('sthelper').textContent = (d.helper ? tr('Le service de montage a répondu le {d}.', { d: new Date(d.helper * 1000).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-BE') }) :
       tr('Le service de montage (luciole-partages) n’a encore jamais répondu : il est installé par install.sh.')) +
       (tools.length ? ' ' + tools.join(' · ') + '.' : '') +
-      ' ' + tr('Dans un conteneur LXC non privilégié, le montage est refusé par le noyau : montez alors le partage sur l’hôte Proxmox et passez-le au conteneur (point de montage), puis choisissez simplement le dossier ci-dessous.');
+      (failed || !d.helper ? ' ' + tr('Dans un conteneur LXC non privilégié, le montage est refusé par le noyau : montez alors le partage sur l’hôte Proxmox et passez-le au conteneur (point de montage), puis choisissez simplement le dossier ci-dessous.') : '');
     var box = $('stshares'); box.textContent = '';
     (d.shares || []).forEach(function (x) { box.append(stCard(x)); });
     if (!d.shares.length) box.append(mk('p', 'muted', tr('Aucun partage. Si le dossier est déjà accessible sur le serveur (disque local, montage de l’hôte), vous pouvez passer directement aux dossiers.')));
     $('stdl').value = d.dl_dir || ''; $('strec').value = d.rec_dir || '';
+    $('stkm').value = d.keep_movies || ''; $('stks').value = d.keep_series || '';
+    $('stkm').placeholder = d.keep_movies_default || tr('Films du dossier des téléchargements');
+    $('stks').placeholder = d.keep_series_default || tr('Séries du dossier des téléchargements');
+    var w = (d.window || '').split('-');
+    $('stwin').checked = !!d.window; if (d.window) { $('stwa').value = w[0]; $('stwb').value = w[1]; }
+    $('stfmt').value = d.rec_format || 'mkv';
+    $('strecroot').hidden = !d.rec_root;
+    if (d.rec_root) {
+      var rm = mk('button', 'btn', tr('Le retirer de Ma bibliothèque')); rm.style.marginLeft = '8px';
+      $('strecroot').textContent = tr('Le dossier Enregistrements fait encore partie de « Ma bibliothèque » (version précédente) : les émissions y apparaissent parmi vos films. Elles ont maintenant leur propre écran.') + ' ';
+      $('strecroot').append(rm);
+      rm.onclick = function () {
+        api('POST', '/api/medias/remove', { id: d.rec_root }).then(function () { return stPost('/api/storage').then(showStock); }).catch(fail('stdirsres'));
+      };
+    }
     say('stdlres', d.dl_dir ? (d.dl_problem ? tr('Problème : {m}', { m: d.dl_problem }) : tr('Prêt.')) : tr('Pas encore choisi : les téléchargements sont désactivés.'), !!d.dl_problem || !d.dl_dir);
     say('strecres', d.rec_dir ? (d.rec_problem ? tr('Problème : {m}', { m: d.rec_problem }) : tr('Prêt.')) : tr('Vide : le dossier des téléchargements.'), !!d.rec_problem);
     clearTimeout(st.timer);
@@ -1754,7 +1771,9 @@
   };
   $('stdirs').onclick = function () {
     $('stdirsres').textContent = tr('Vérification…');
-    stPost('/api/storage/dirs', { dl_dir: $('stdl').value.trim(), rec_dir: $('strec').value.trim(), library: $('stlib').checked }).then(function () {
+    stPost('/api/storage/dirs', { dl_dir: $('stdl').value.trim(), rec_dir: $('strec').value.trim(), library: $('stlib').checked,
+      keep_movies: $('stkm').value.trim(), keep_series: $('stks').value.trim(), rec_format: $('stfmt').value,
+      window: $('stwin').checked ? $('stwa').value + '-' + $('stwb').value : '' }).then(function () {
       $('stdirsres').textContent = ''; $('stdirsres').append(mk('span', 'ok', tr('Enregistré.')));
       return stPost('/api/storage').then(showStock);
     }).catch(function (e) { $('stdirsres').textContent = ''; $('stdirsres').append(mk('span', 'msg', e.message)); });

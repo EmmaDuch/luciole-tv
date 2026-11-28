@@ -218,7 +218,16 @@ def migrate(db):
                              ("media_file", "owner", "TEXT"), ("media_file", "vlabel", "TEXT"),
                              ("bouquet_items", "num", "INT"),
                              ("vod", "pos", "INT"), ("vod", "year", "INT"),
-                             ("series", "pos", "INT"), ("series", "year", "INT")):
+                             ("series", "pos", "INT"), ("series", "year", "INT"),
+                             # téléchargements : reprise d'un replay (secondes reçues), passe-droit sur la plage horaire,
+                             # « Regarder et garder » (morceaux reçus, décision, échéance du tri), essais refusés
+                             ("download", "secs", "REAL DEFAULT 0"), ("download", "force", "INT DEFAULT 0"),
+                             ("download", "watch", "INT DEFAULT 0"), ("download", "ranges", "TEXT"),
+                             ("download", "keep", "TEXT DEFAULT ''"), ("download", "sort_until", "INT"),
+                             ("download", "tries", "INT DEFAULT 0"),
+                             # enregistrements : début réel, position de lecture, vu
+                             ("recording", "began", "INT"), ("recording", "pos", "INT DEFAULT 0"),
+                             ("recording", "seen", "INT DEFAULT 0")):
         cols = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
         if col not in cols:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")

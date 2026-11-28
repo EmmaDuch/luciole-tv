@@ -148,6 +148,11 @@
   #t-stock .row input[type=text], #t-stock .row input[type=password], #t-stock .row select { flex:1; }
   #t-stock .res { font-size:14px; margin:4px 0 0; }
   .stsh h3 { margin:0; font-size:17px; display:flex; gap:10px; align-items:center; }
+  #stshares.acct { display:grid; grid-template-columns:repeat(auto-fill, minmax(520px, 1fr)); gap:14px; }
+  .stsh .row > span { min-width:130px !important; }
+  #t-stock input[type=time] { width:auto; color-scheme:dark; background:var(--card2, #2C313A); color:inherit; border:1px solid var(--line, #353B45);
+    border-radius:8px; padding:4px 8px; margin:0 4px; font:inherit; }
+  .stnote { margin:10px 0; padding:10px 14px; border-radius:10px; background:rgba(255,183,77,.08); border:1px solid rgba(255,183,77,.3); font-size:14px; }
   .stsh h3 .grow { flex:1; }
   .stst { font-size:13px; padding:3px 10px; border-radius:999px; background:rgba(255,255,255,.08); color:var(--muted); font-weight:500; }
   .stst.ok { background:rgba(var(--accent-rgb, 74,222,128),.16); color:var(--accent); }
@@ -201,6 +206,9 @@
   /* médiathèque : le dossier choisi */
   li.root-pick { cursor:pointer; }
   li.root-pick:hover { background:rgba(255,255,255,.04); }
+  li.root-pick { gap:10px; align-items:flex-start; }
+  li.root-pick .orig { overflow-wrap:anywhere; }           /* un long chemin passe à la ligne au lieu de passer sous « Retirer » */
+  li.root-pick > button { flex:none; margin-top:1px; }
   /* médiathèque : choisir pour la Bibliothèque */
   .pick-bar { position:sticky; top:0; z-index:2; display:flex; gap:8px; flex-wrap:wrap; align-items:center;
     padding:10px 12px; margin:4px 0 12px; border-radius:12px; background:#1B202B; border:1px solid var(--line); }
@@ -539,10 +547,23 @@
         <p class="res" id="stdlres"></p>
         <label class="row"><span>Enregistrements TV</span><input type="text" id="strec" placeholder="vide : le même dossier"><button class="btn" data-pick="strec">Parcourir…</button></label>
         <p class="res" id="strecres"></p>
-        <label class="chk"><input type="checkbox" id="stlib" checked> Ajouter Films, Séries et Enregistrements à « Ma bibliothèque » (les téléchargements y apparaissent tout seuls)</label>
+        <label class="row"><span>Films gardés</span><input type="text" id="stkm" placeholder=""><button class="btn" data-pick="stkm">Parcourir…</button></label>
+        <label class="row"><span>Séries gardées</span><input type="text" id="stks" placeholder=""><button class="btn" data-pick="stks">Parcourir…</button></label>
+        <p class="muted" style="font-size:13px;margin:2px 0 8px">Où vont les films et épisodes téléchargés, et ceux gardés après « Regarder et garder ». Par exemple les dossiers
+          Films et Séries de votre bibliothèque sur le NAS. Vide : Films et Séries du dossier des téléchargements.</p>
+        <label class="chk"><input type="checkbox" id="stlib" checked> Ajouter ces dossiers Films et Séries à « Ma bibliothèque » (ce qui est téléchargé y apparaît tout seul)</label>
+        <div class="stnote" id="strecroot" hidden></div>
+        <h3 style="margin:18px 0 6px;font-size:16px">Plage horaire des téléchargements</h3>
+        <label class="chk"><input type="checkbox" id="stwin"> Ne télécharger qu’entre
+          <input type="time" id="stwa" value="01:00" style="width:auto"> et <input type="time" id="stwb" value="07:00" style="width:auto"></label>
+        <p class="muted" style="font-size:13px;margin:2px 0 8px">En dehors de la plage, les téléchargements attendent (« Lancer maintenant » passe outre).
+          Les enregistrements gardent toujours leur heure.</p>
+        <h3 style="margin:18px 0 6px;font-size:16px">Enregistrements</h3>
+        <label class="row"><span>Format des fichiers</span><select id="stfmt"><option value="mkv">MKV (conseillé : se lit partout, on peut y avancer)</option>
+          <option value="ts">TS (le flux tel quel)</option></select></label>
         <div class="tools" style="margin-top:12px"><button class="btn primary" id="stdirs">Enregistrer les dossiers</button><span class="res" id="stdirsres"></span></div>
         <p class="muted">Rangement : <code>Films/Titre/Titre.mkv</code>, <code>Séries/Série/Saison 01/Série - S01E02 - Titre.mkv</code>,
-          <code>Enregistrements/Chaîne/Émission - date.ts</code>. Un téléchargement se met en pause quand l’abonnement sert à regarder
+          <code>Enregistrements/Chaîne/Émission - date.mkv</code> (les enregistrements ont leur propre écran, hors de « Ma bibliothèque »). Un téléchargement se met en pause quand l’abonnement sert à regarder
           (téléviseur, page web ou enregistrement), puis reprend où il en était.</p>
       </div>
     </div>

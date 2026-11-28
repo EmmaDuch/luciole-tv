@@ -8,20 +8,32 @@ de ce qui occupe chaque abonnement (Busy) :
   - une lecture dans la page web (le relais du serveur) ;
   - un enregistrement en direct.
 Un téléchargement s'efface devant une lecture : il s'arrête, garde ce qu'il a déjà reçu, et reprend
-au même octet quand l'abonnement est libre (en-tête Range ; sinon il recommence).
+au même octet quand l'abonnement est libre (en-tête Range ; sinon il recommence). Un fournisseur met
+souvent quelques secondes à libérer la connexion : une connexion refusée juste après une lecture
+remet le téléchargement en attente au lieu de le mettre en erreur.
 
 Les fichiers en cours vivent dans <dossier>/.luciole/ et ne prennent leur nom définitif qu'une fois
 complets :
   Films/<Titre (Année)>/<Titre (Année)>.mkv
   Séries/<Série>/Saison 01/<Série> - S01E02 - <Titre>.mkv
-  Enregistrements/<Chaîne>/<Programme> - 2026-11-28 20h55.ts
+  Enregistrements/<Chaîne>/<Programme> - 2026-11-28 20h55.mkv
 
 Enregistrer un programme :
   - « direct » : ffmpeg recopie le flux de la chaîne (sans réencodage) de quelques minutes avant le
-    début à quelques minutes après la fin ; l'abonnement est occupé pendant ce temps ;
+    début à quelques minutes après la fin ; l'abonnement est occupé pendant ce temps, mais la chaîne
+    se regarde depuis l'enregistrement en cours (une seule connexion) ;
   - « replay » (chaînes qui en ont un) : après la diffusion, le programme est récupéré depuis le replay,
-    comme un téléchargement — rien n'est bloqué pendant l'émission.
+    comme un téléchargement — rien n'est bloqué pendant l'émission. Interrompu, il reprend à la minute
+    atteinte. Une émission passée se récupère de la même façon, tout de suite.
+À la fin, l'enregistrement est rangé en MKV (sans réencodage), coupé juste avant la première image
+complète : VLC et les autres lecteurs l'ouvrent proprement et peuvent y avancer.
+
+« Regarder et garder » : le serveur télécharge le film pendant que la TV (ou la page web) le lit
+depuis le serveur. Le téléchargement suit la lecture : un saut en avant fait chercher ce passage en
+premier (fichier à trous, morceaux reçus notés dans `ranges`). Ensuite : Garder (rangé dans la
+bibliothèque), Supprimer, ou « À trier » (effacé au bout de 30 jours).
 """
+import json
 import logging
 import os
 import re
@@ -38,23 +50,42 @@ from .common import connect, now, to_int
 log = logging.getLogger("luciole.downloads")
 
 TMP = ".luciole"
+SORT_DIR = "À trier"
 DL_KEY, REC_KEY = "dl_dir", "rec_dir"
+KEEP_MOVIES, KEEP_SERIES = "keep_movies", "keep_series"
+WINDOW_KEY, REC_FMT_KEY = "dl_window", "rec_format"
+SORT_DAYS = 30
 CHUNK = 512 * 1024
 BEAT = 150                 # une lecture sur la TV occupe l'abonnement tant qu'elle bat (toutes les 60 s)
+GRACE = 90                 # après une lecture, une connexion refusée est sans doute encore tenue par le fournisseur
+REFUSED = (401, 403, 404, 405, 429, 456, 458, 503, 509, 512, 513)
+
+
+def get_meta(db, key, default=""):
+    r = db.execute("SELECT v FROM meta WHERE k=?", (key,)).fetchone()
+    return r["v"] if r and r["v"] is not None and r["v"] != "" else default
+
+
+def set_meta(db, key, value):
+    with db:
+        db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, "" if value is None else str(value)))
 
 
 def get_dir(db, key, raw=False):
-    """Le dossier choisi ; sans dossier d'enregistrements, celui des téléchargements (sauf raw)."""
-    r = db.execute("SELECT v FROM meta WHERE k=?", (key,)).fetchone()
-    v = r["v"] if r and r["v"] else ""
-    if not v and key == REC_KEY and not raw:
-        return get_dir(db, DL_KEY)
+    """Le dossier choisi ; sans dossier d'enregistrements, celui des téléchargements (sauf raw).
+    Sans dossier « films gardés » / « séries gardées » : Films / Séries du dossier des téléchargements."""
+    v = get_meta(db, key)
+    if not v and not raw:
+        if key == REC_KEY:
+            return get_dir(db, DL_KEY)
+        if key in (KEEP_MOVIES, KEEP_SERIES):
+            d = get_dir(db, DL_KEY)
+            return os.path.join(d, "Films" if key == KEEP_MOVIES else "Séries") if d else ""
     return v
 
 
 def set_dir(db, key, path):
-    with db:
-        db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, path or ""))
+    set_meta(db, key, path or "")
 
 
 def check_dir(path):
@@ -106,6 +137,158 @@ def remote_size(url, timeout=8):
         return 0
 
 
+# ---------------------------------------------------------------- plage horaire
+def parse_window(text):
+    """« 01:00-07:00 » → (60, 420) en minutes ; None sans plage."""
+    m = re.match(r"^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$", text or "")
+    if not m:
+        return None
+    a, b = int(m.group(1)) * 60 + int(m.group(2)), int(m.group(3)) * 60 + int(m.group(4))
+    if a == b or a >= 1440 or b > 1440:
+        return None
+    return a, b
+
+
+def in_window(win, t=None):
+    if not win:
+        return True
+    lt = time.localtime(t or time.time())
+    m = lt.tm_hour * 60 + lt.tm_min
+    a, b = win
+    return a <= m < b if a < b else (m >= a or m < b)      # 23:00-06:00 passe minuit
+
+
+def window_label(win):
+    return "%02d:%02d–%02d:%02d" % (win[0] // 60, win[0] % 60, win[1] // 60 % 24, win[1] % 60) if win else ""
+
+
+# ---------------------------------------------------------------- morceaux reçus (Regarder et garder)
+def merge(ranges, a, b):
+    """Ajoute [a, b[ à une liste triée de morceaux, en fusionnant ce qui se touche."""
+    out, placed = [], False
+    for x, y in ranges:
+        if y < a:
+            out.append([x, y])
+        elif b < x:
+            if not placed:
+                out.append([a, b])
+                placed = True
+            out.append([x, y])
+        else:
+            a, b = min(a, x), max(b, y)
+    if not placed:
+        out.append([a, b])
+    out.sort()
+    return out
+
+
+def covered_until(ranges, pos):
+    """Fin du morceau qui contient pos (pos lui-même s'il n'est pas reçu)."""
+    for x, y in ranges:
+        if x <= pos < y:
+            return y
+    return pos
+
+
+def next_gap(ranges, pos, total):
+    """Premier octet manquant à partir de pos (puis depuis le début) ; None si tout est reçu."""
+    for start in (pos, 0):
+        p = start
+        for x, y in ranges:
+            if y <= p:
+                continue
+            if x > p:
+                return p
+            p = y
+        if p < total:
+            return p
+    return None
+
+
+# ---------------------------------------------------------------- MKV propre
+def first_keyframe(path):
+    """Secondes entre le début du fichier et la première image complète (0 si inconnu)."""
+    try:
+        st = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=start_time", "-of", "csv=p=0", path],
+                            capture_output=True, timeout=60).stdout.decode().strip()
+        kf = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-skip_frame", "nokey",
+                             "-show_entries", "frame=pts_time", "-read_intervals", "%+30", "-of", "csv=p=0", path],
+                            capture_output=True, timeout=120).stdout.decode().split()
+        first = next((float(x.strip(",")) for x in kf if re.match(r"^-?\d+(\.\d+)?,?$", x)), None)
+        if first is None or not st or st == "N/A":
+            return 0.0
+        return max(0.0, first - float(st))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return 0.0
+
+
+def to_mkv(src, dst):
+    """Recopie src (MPEG-TS) en MKV sans réencodage, à partir de la première image complète.
+    Si le son ne passe pas tel quel dans un MKV, il est converti en AAC (la vidéo jamais). True si réussi."""
+    ss = first_keyframe(src)
+    tmp = dst + ".tmp.mkv"
+    base = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
+    if ss > 0.05:
+        base += ["-ss", "%.3f" % ss]
+    base += ["-fflags", "+genpts+discardcorrupt", "-i", src, "-map", "0:v?", "-map", "0:a?"]
+    for codecs in (["-c", "copy"], ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k"]):
+        try:
+            r = subprocess.run(base + codecs + ["-avoid_negative_ts", "make_zero", "-f", "matroska", tmp],
+                               capture_output=True, timeout=3600)
+        except (OSError, subprocess.SubprocessError):
+            break
+        if r.returncode == 0 and os.path.exists(tmp) and os.path.getsize(tmp) > 0.5 * os.path.getsize(src):
+            os.replace(tmp, dst)
+            return True
+        log.info("MKV : %s", (r.stderr or b"").decode("utf-8", "replace").strip()[-300:])
+    try:
+        os.remove(tmp)
+    except OSError:
+        pass
+    return False
+
+
+def finish_rec(part, final, fmt):
+    """Range un enregistrement terminé : MKV propre (par défaut) ou le .ts tel quel. Renvoie le chemin final."""
+    os.makedirs(os.path.dirname(final), exist_ok=True)
+    stem = os.path.splitext(final)[0]
+    if fmt != "ts":
+        dst = stem + ".mkv"
+        if os.path.exists(dst):
+            dst = "%s (%d).mkv" % (stem, int(time.time()) % 100000)
+        if to_mkv(part, dst):
+            try:
+                os.remove(part)
+            except OSError:
+                pass
+            return dst
+    dst = stem + ".ts"
+    if os.path.exists(dst):
+        dst = "%s (%d).ts" % (stem, int(time.time()) % 100000)
+    shutil.move(part, dst)
+    return dst
+
+
+def seg_duration(path, default=0.0):
+    """Durée d'un morceau MPEG-TS déjà écrit (secondes)."""
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                             capture_output=True, timeout=60).stdout.decode().strip()
+        return float(out) if out and out != "N/A" else default
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return default
+
+
+def last_line(path):
+    try:
+        with open(path, "rb") as f:
+            f.seek(max(0, os.path.getsize(path) - 2000))
+            lines = f.read().decode("utf-8", "replace").strip().splitlines()
+        return lines[-1][:200] if lines else ""
+    except OSError:
+        return ""
+
+
 class Busy:
     """Ce qui occupe chaque abonnement."""
 
@@ -113,6 +296,7 @@ class Busy:
         self.lock = threading.Lock()
         self.until = {}            # src -> fin de la lecture TV (battements)
         self.recording = {}        # src -> nombre d'enregistrements en direct
+        self.freed = {}            # src -> moment où une lecture ou un téléchargement a lâché la connexion
 
     def mark(self, src, secs=BEAT):
         if src is None:
@@ -122,11 +306,17 @@ class Busy:
 
     def release(self, src):
         with self.lock:
-            self.until.pop(src, None)
+            if self.until.pop(src, None):
+                self.freed[src] = time.time()
 
     def rec(self, src, delta):
         with self.lock:
             self.recording[src] = max(0, self.recording.get(src, 0) + delta)
+            if not self.recording[src]:
+                self.freed[src] = time.time()
+
+    def just_freed(self, src):
+        return time.time() - self.freed.get(src, 0) < GRACE
 
     def why(self, src):
         """Pourquoi l'abonnement est occupé ('' s'il est libre)."""
@@ -150,41 +340,61 @@ class Manager:
         self.cfg = app.cfg
         self.busy = Busy()
         self.speed = {}            # id -> octets/s
-        self.stop_flags = {}       # id -> raison d'arrêt demandée ('pause', 'annule', 'occupe')
+        self.secs = {}             # id -> secondes reçues (replay en cours)
+        self.stop_flags = {}       # id -> raison d'arrêt demandée ('pause', 'annule', 'occupe', 'cede')
         self.current = None
         self.current_src = None
-        self.rec_procs = {}        # id d'enregistrement -> processus ffmpeg
+        self.current_watch = False
+        self.rec_procs = {}        # id d'enregistrement -> (processus ffmpeg, .ts en cours, nom final, abonnement)
+        self.lock = threading.Lock()
+        self.ranges = {}           # id -> morceaux reçus (Regarder et garder)
+        self.want = {}             # id -> octet demandé par la lecture
         self.wake = threading.Event()
         self.alive = True
+        self.last_purge = 0
+        self.finishing = set()     # enregistrements en cours de rangement (MKV)
         for target in (self._downloads, self._recordings):
             threading.Thread(target=target, daemon=True).start()
 
     def claim(self, src, wait=4.0):
-        """Une lecture va commencer sur cet abonnement : le téléchargement en cours dessus s'arrête d'abord."""
+        """Une lecture va commencer sur cet abonnement : le téléchargement en cours dessus s'arrête d'abord,
+        puis on attend que le fournisseur ait vraiment libéré la connexion. True si un téléchargement a cédé."""
         if src is None:
-            return
+            return False
         self.busy.mark(src)
+        if self.current is None or self.current_src != src:
+            return False
         t = time.time()
         while self.current is not None and self.current_src == src and time.time() - t < wait:
             time.sleep(0.1)
+        self.app.wait_slot(src, 20)
+        return True
 
     # ------------------------------------------------------------ file d'attente
     def add(self, db, job):
-        """job : kind, ref, series, season, episode, ext, title, dest (relatif au dossier), src, size, start, stop, chan"""
-        same = db.execute("SELECT id FROM download WHERE kind=? AND ref=? AND COALESCE(start,0)=? "
+        """job : kind, ref, series, season, episode, ext, title, dest (relatif au dossier), src, size, start, stop, chan,
+        watch (Regarder et garder)"""
+        same = db.execute("SELECT id, watch FROM download WHERE kind=? AND ref=? AND COALESCE(start,0)=? "
                           "AND state NOT IN ('fini','annule','erreur')",
                           (job["kind"], job["ref"], job.get("start") or 0)).fetchone()
-        if same:
+        if same and (same["watch"] or not job.get("watch")):
             return same["id"]
         with db:
+            if same:                                   # un téléchargement ordinaire du même titre devient « Regarder et garder »
+                db.execute("UPDATE download SET state='annule' WHERE id=?", (same["id"],))
+                self.stop_flags[same["id"]] = "annule"
             cur = db.execute(
                 "INSERT INTO download(kind, ref, series, season, episode, ext, title, dest, size, done, state, added, src, "
-                "start, stop, chan) VALUES (?,?,?,?,?,?,?,?,?,0,'attente',?,?,?,?,?)",
+                "start, stop, chan, watch, force, sort_until) VALUES (?,?,?,?,?,?,?,?,?,0,'attente',?,?,?,?,?,?,?,?)",
                 (job["kind"], job["ref"], job.get("series"), job.get("season"), job.get("episode"), job.get("ext") or "",
                  job["title"], job["dest"], job.get("size") or 0, now(), job.get("src"), job.get("start"), job.get("stop"),
-                 job.get("chan")))
+                 job.get("chan"), 1 if job.get("watch") else 0, 1 if job.get("watch") or job.get("force") else 0,
+                 now() + SORT_DAYS * 86400 if job.get("watch") else None))
+        jid = cur.lastrowid
+        if job.get("watch") and self.current is not None and not self.current_watch:
+            self.stop_flags[self.current] = "cede"     # la lecture passe avant le téléchargement en cours
         self.wake.set()
-        return cur.lastrowid
+        return jid
 
     def action(self, db, job_id, act):
         row = db.execute("SELECT * FROM download WHERE id=?", (job_id,)).fetchone()
@@ -196,41 +406,129 @@ class Manager:
                 db.execute("UPDATE download SET state='pause', reason='' WHERE id=?", (job_id,))
         elif act == "resume" and row["state"] in ("pause", "erreur"):
             with db:
-                db.execute("UPDATE download SET state='attente', error='', reason='' WHERE id=?", (job_id,))
+                db.execute("UPDATE download SET state='attente', error='', reason='', tries=0 WHERE id=?", (job_id,))
+        elif act == "now" and row["state"] in ("attente", "pause", "erreur"):
+            with db:
+                db.execute("UPDATE download SET state='attente', force=1, error='', reason='', tries=0 WHERE id=?", (job_id,))
         elif act == "cancel" and row["state"] not in ("fini",):
             self.stop_flags[job_id] = "annule"
             with db:
                 db.execute("UPDATE download SET state='annule' WHERE id=?", (job_id,))
             self._drop_part(db, row)
-        elif act == "remove" and row["state"] in ("fini", "annule", "erreur"):
+        elif act == "remove" and row["state"] in ("fini", "annule", "erreur") and not (row["watch"] and row["keep"] in ("", "trier")
+                                                                                     and row["state"] == "fini"):
             with db:
                 db.execute("DELETE FROM download WHERE id=?", (job_id,))
         elif act == "clear":
             with db:
-                db.execute("DELETE FROM download WHERE state IN ('fini','annule')")
+                db.execute("DELETE FROM download WHERE state='annule' OR (state='fini' AND NOT (watch=1 AND keep IN ('','trier')))")
+        elif act in ("keep", "discard", "later") and row["watch"]:
+            self.decide(db, row, act)
         self.wake.set()
         return True
 
+    # ------------------------------------------------------------ Regarder et garder : la décision
+    def watch_path(self, db, row):
+        """Où est le fichier d'un « Regarder et garder » en ce moment."""
+        if row["state"] == "fini" and row["keep"] in ("trier", "garde") and row["dest"] and os.path.isabs(row["dest"]):
+            return row["dest"]
+        return self._part(get_dir(db, DL_KEY), row)
+
+    def decide(self, db, row, act):
+        if act == "discard":
+            self.stop_flags[row["id"]] = "annule"
+            path = self.watch_path(db, row)
+            with db:
+                db.execute("UPDATE download SET state='annule', keep='supprime' WHERE id=?", (row["id"],))
+            for p in (path, self._part(get_dir(db, DL_KEY), row)):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+            self.ranges.pop(row["id"], None)
+            return
+        if act == "later":
+            with db:
+                db.execute("UPDATE download SET keep='trier' WHERE id=? AND keep IN ('', 'trier')", (row["id"],))
+            if row["state"] == "fini":
+                self._place(db, dict(row, keep="trier"))
+            return
+        with db:                                        # garder
+            db.execute("UPDATE download SET keep='garder' WHERE id=?", (row["id"],))
+        if row["state"] == "fini":
+            self._place(db, dict(row, keep="garder"))
+        elif row["state"] in ("pause", "erreur"):
+            self.action(db, row["id"], "now")           # on finit de le télécharger
+
+    def _place(self, db, row):
+        """Déplace un « Regarder et garder » terminé : dans la bibliothèque (garder) ou dans « À trier »."""
+        src = self.watch_path(db, row)
+        if not os.path.exists(src):
+            return
+        if row["keep"] == "garder":
+            # dest : Films/<Titre>/<Titre>.mkv ou Séries/<Série>/Saison 01/… (ou le chemin dans « À trier »)
+            final = self._library_path(db, row)
+            state = "garde"
+        else:
+            final = os.path.join(get_dir(db, DL_KEY), SORT_DIR, os.path.basename(row["dest"] or src))
+            state = "trier"
+        if os.path.abspath(final) == os.path.abspath(src):
+            return
+        os.makedirs(os.path.dirname(final), exist_ok=True)
+        if os.path.exists(final):
+            stem, ext = os.path.splitext(final)
+            final = "%s (%d)%s" % (stem, row["id"], ext)
+        try:
+            shutil.move(src, final)                   # même partage : instantané
+        except OSError as e:
+            log.warning("rangement de %s : %s", src, e)
+            return
+        with db:
+            db.execute("UPDATE download SET dest=?, keep=? WHERE id=?", (final, state, row["id"]))
+        if state == "garde":
+            self.app.after_download(final)
+
+    def _purge(self, db):
+        """« À trier » : ce qui n'a pas été décidé en 30 jours est effacé."""
+        if time.time() - self.last_purge < 600:
+            return
+        self.last_purge = time.time()
+        for row in db.execute("SELECT * FROM download WHERE watch=1 AND keep IN ('', 'trier') AND sort_until < ? "
+                              "AND state IN ('fini', 'pause', 'erreur', 'attente')", (now(),)).fetchall():
+            log.info("À trier : %s effacé après %d jours", row["title"], SORT_DAYS)
+            self.decide(db, row, "discard")
+
+    # ------------------------------------------------------------ fichiers
     def _part(self, base, row):
         return os.path.join(base, TMP, "%d.part" % row["id"])
 
     def _drop_part(self, db, row):
         base = get_dir(db, REC_KEY if row["kind"] == "replay" else DL_KEY)
-        try:
-            os.remove(self._part(base, row))
-        except OSError:
-            pass
+        part = self._part(base, row)
+        for p in (part, part + ".log", part + ".prog"):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        shutil.rmtree(part + ".d", ignore_errors=True)
 
+    # ------------------------------------------------------------ le fil des téléchargements
     def _downloads(self):
         db = connect(self.cfg)
         while self.alive:
             self.wake.wait(5)
             self.wake.clear()
             try:
+                self._purge(db)
+                win = parse_window(get_meta(db, WINDOW_KEY))
                 rows = db.execute("SELECT * FROM download WHERE state IN ('attente','encours') ORDER BY "
-                                  "(state='encours') DESC, id").fetchall()
+                                  "watch DESC, (state='encours') DESC, id").fetchall()
                 for row in rows:
                     why = self.busy.why(row["src"])
+                    if not why and win and not row["force"] and row["kind"] != "replay" and not in_window(win):
+                        why = "plage horaire " + window_label(win)
+                    if not why and row["reason"] == "connexion pas encore libérée" and time.time() - (row["finished"] or 0) < 15:
+                        why = row["reason"]                # on laisse au fournisseur le temps de fermer
                     if why:
                         if row["reason"] != why or row["state"] != "attente":
                             with db:
@@ -250,54 +548,107 @@ class Manager:
             with db:
                 db.execute("UPDATE download SET state='erreur', error=? WHERE id=?", (err, row["id"]))
             return
-        q = {"kind": row["kind"], "id": str(row["ref"]), "_dl": "1", "preview": "1"}
-        if row["kind"] == "episode":
-            q.update({"series": str(row["series"] or ""), "ext": row["ext"] or ""})
-        if row["kind"] == "replay":
-            q.update({"start": str(row["start"]), "stop": str(row["stop"])})
-        try:
-            t = self.app.relay_target(q)
-        except Exception as e:
-            with db:
-                db.execute("UPDATE download SET state='erreur', error=? WHERE id=?", ("adresse introuvable : %s" % e, row["id"]))
-            return
+        if self.busy.just_freed(row["src"]):
+            self.app.wait_slot(row["src"], 20)         # une lecture vient de s'arrêter : le fournisseur la ferme encore
         with db:
             db.execute("UPDATE download SET state='encours', reason='', error='' WHERE id=?", (row["id"],))
-        self.current, self.current_src = row["id"], row["src"]
+        self.current, self.current_src, self.current_watch = row["id"], row["src"], bool(row["watch"])
         self.stop_flags.pop(row["id"], None)
         part = self._part(base, row)
+        ok = None
         try:
             if row["kind"] == "replay":
-                ok = self._ffmpeg(db, row, t["input"], part, (row["stop"] or 0) - (row["start"] or 0))
+                ok = self._replay(db, row, part)
             else:
-                ok = self._http(db, row, t["input"], part)
-        except Exception as e:                       # réseau, disque plein…
+                t = self.app.relay_target(self._query(row))
+                ok = (self._http_ranges if row["watch"] else self._http)(db, row, t["input"], part)
+        except urllib.error.HTTPError as e:
+            ok = self._refused(db, row, "le fournisseur refuse (code %d)" % e.code, e.code in REFUSED)
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+            ok = self._refused(db, row, "fournisseur injoignable : %s" % getattr(e, "reason", e), True)
+        except Exception as e:                       # disque plein, adresse introuvable…
             log.warning("téléchargement %s : %s", row["id"], e)
             with db:
                 db.execute("UPDATE download SET state='erreur', error=? WHERE id=?", (str(e)[:300], row["id"]))
             ok = None
         finally:
             self.current = self.current_src = None
+            self.current_watch = False
             self.speed.pop(row["id"], None)
+            self.secs.pop(row["id"], None)
         if ok:
-            final = os.path.join(base, row["dest"])
-            os.makedirs(os.path.dirname(final), exist_ok=True)
-            if os.path.exists(final):
-                stem, ext = os.path.splitext(final)
-                final = "%s (%d)%s" % (stem, row["id"], ext)
-            shutil.move(part, final)
-            size = os.path.getsize(final)
-            with db:
-                db.execute("UPDATE download SET state='fini', finished=?, done=?, size=?, dest=? WHERE id=?",
-                           (now(), size, size, os.path.relpath(final, base), row["id"]))
-                db.execute("UPDATE recording SET state='fini', path=?, size=? WHERE job=?", (final, size, row["id"]))
-            self.app.after_download(final)
+            self._done(db, row, base, part)
         elif ok is False:
             flag = self.stop_flags.pop(row["id"], "")
-            if flag == "occupe":
+            if flag in ("occupe", "cede"):
                 with db:
                     db.execute("UPDATE download SET state='attente', reason=? WHERE id=?",
-                               (self.busy.why(row["src"]) or "connexion occupée", row["id"]))
+                               ("" if flag == "cede" else (self.busy.why(row["src"]) or "connexion occupée"), row["id"]))
+
+    def _query(self, row):
+        q = {"kind": row["kind"], "id": str(row["ref"]), "_dl": "1", "preview": "1"}
+        if row["kind"] == "episode":
+            q.update({"series": str(row["series"] or ""), "ext": row["ext"] or ""})
+        return q
+
+    def _refused(self, db, row, msg, temporary):
+        """Connexion refusée : juste après une lecture, c'est le fournisseur qui n'a pas encore fermé ;
+        on réessaie (5 fois) avant de déclarer une erreur."""
+        tries = (row["tries"] or 0) + 1
+        log.info("téléchargement %s : %s (essai %d)", row["id"], msg, tries)
+        with db:
+            if temporary and tries <= 5:
+                db.execute("UPDATE download SET state='attente', reason='connexion pas encore libérée', tries=?, finished=? "
+                           "WHERE id=?", (tries, now(), row["id"]))
+            else:
+                db.execute("UPDATE download SET state='erreur', error=?, tries=? WHERE id=?", (msg, tries, row["id"]))
+        return None
+
+    def _done(self, db, row, base, part):
+        with db:
+            db.execute("UPDATE download SET tries=0 WHERE id=?", (row["id"],))
+        if row["watch"]:
+            size = os.path.getsize(part) if os.path.exists(part) else 0
+            with db:
+                db.execute("UPDATE download SET state='fini', finished=?, done=?, size=? WHERE id=?", (now(), size, size, row["id"]))
+            fresh = db.execute("SELECT * FROM download WHERE id=?", (row["id"],)).fetchone()
+            if fresh["keep"] in ("garder", "trier"):
+                self._place(db, fresh)
+            return
+        if row["kind"] == "replay":
+            final = os.path.join(base, row["dest"])
+            rid = (db.execute("SELECT id FROM recording WHERE job=?", (row["id"],)).fetchone() or {"id": 0})["id"]
+            with db:
+                db.execute("UPDATE download SET state='fini', finished=?, size=?, done=? WHERE id=?",
+                           (now(), os.path.getsize(part), os.path.getsize(part), row["id"]))
+                db.execute("UPDATE recording SET state='range' WHERE job=?", (row["id"],))
+            fmt = get_meta(db, REC_FMT_KEY, "mkv")
+            threading.Thread(target=self._finish_rec_bg, args=(rid, part, final, fmt), daemon=True).start()
+            return
+        final = self._library_path(db, row)            # Films / Séries choisis dans Stockage (sinon ceux du dossier)
+        os.makedirs(os.path.dirname(final), exist_ok=True)
+        if os.path.exists(final):
+            stem, ext = os.path.splitext(final)
+            final = "%s (%d)%s" % (stem, row["id"], ext)
+        shutil.move(part, final)
+        size = os.path.getsize(final)
+        with db:
+            db.execute("UPDATE download SET state='fini', finished=?, done=?, size=?, dest=? WHERE id=?",
+                       (now(), size, size, os.path.relpath(final, base) if final.startswith(base + os.sep) else final, row["id"]))
+        self.app.after_download(final)
+
+    def _library_path(self, db, row):
+        """Où ranger un film ou un épisode : dossier « Films gardés » / « Séries gardées » + Titre/… ou Série/Saison/…"""
+        base = get_dir(db, KEEP_SERIES if row["kind"] == "episode" else KEEP_MOVIES)
+        dest = row["dest"] or ""
+        if not os.path.isabs(dest):
+            parts = dest.split(os.sep)                  # Films/<Titre>/<fichier> ou Séries/<Série>/Saison 01/<fichier>
+            return os.path.join(base, *parts[1:]) if len(parts) > 1 else os.path.join(base, parts[0])
+        name = os.path.basename(dest)                   # déjà rangé ailleurs (« À trier ») : on retrouve le classement
+        m = re.match(r"^(.*?) - S(\d+)E\d+", name)
+        if row["kind"] == "episode" and m:
+            return os.path.join(base, m.group(1), "Saison %02d" % int(m.group(2)), name)
+        return os.path.join(base, os.path.splitext(name)[0], name)
 
     def _stopped(self, row):
         """Faut-il s'arrêter ? (pause, annulation, ou une lecture qui réclame l'abonnement)"""
@@ -308,14 +659,17 @@ class Manager:
             return True
         return not self.alive
 
+    def _open(self, url, start):
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": "bytes=%d-" % start})
+        return urllib.request.urlopen(req, timeout=30)
+
     def _http(self, db, row, url, part):
         """Téléchargement direct, repris là où il s'était arrêté si le fournisseur le permet."""
         if not url.startswith(("http://", "https://")):
             raise IOError("ce titre est déjà un fichier du serveur")
         os.makedirs(os.path.dirname(part), exist_ok=True)
         have = os.path.getsize(part) if os.path.exists(part) else 0
-        req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": "bytes=%d-" % have})
-        resp = urllib.request.urlopen(req, timeout=30)
+        resp = self._open(url, have)
         total = 0
         cr = resp.headers.get("Content-Range") or ""
         if resp.status == 206 and "/" in cr:
@@ -326,7 +680,7 @@ class Manager:
         mode = "ab" if have else "wb"
         last_t, last_b, done = time.time(), have, have
         with db:
-            db.execute("UPDATE download SET size=?, done=? WHERE id=?", (total or row["size"] or 0, done, row["id"]))
+            db.execute("UPDATE download SET size=?, done=?, tries=0 WHERE id=?", (total or row["size"] or 0, done, row["id"]))
         with open(part, mode) as f, resp:
             while True:
                 if self._stopped(row):
@@ -348,42 +702,212 @@ class Manager:
             raise IOError("transfert interrompu (%d %% reçus) : il reprendra" % (100 * done // total))
         return True
 
-    def _ffmpeg(self, db, row, url, part, duration):
-        """Replay : ffmpeg recopie le flux (sans réencodage). Pas de reprise : il recommence si on l'arrête."""
+    # ------------------------------------------------------------ Regarder et garder : téléchargement à trous
+    def got(self, job_id):
+        with self.lock:
+            return [list(r) for r in self.ranges.get(job_id, [])]
+
+    def _http_ranges(self, db, row, url, part):
+        """Télécharge en suivant la lecture : d'abord là où la lecture en est, puis les trous qui restent."""
+        if not url.startswith(("http://", "https://")):
+            raise IOError("ce titre est déjà un fichier du serveur")
+        total = row["size"] or remote_size(url)
+        if not total:
+            return self._http(db, row, url, part)      # taille inconnue : du début à la fin, sans saut
         os.makedirs(os.path.dirname(part), exist_ok=True)
-        cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
-        if url.startswith(("http://", "https://")):
-            cmd += ["-user_agent", UA, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "8"]
-        cmd += ["-i", url, "-map", "0", "-c", "copy"]
-        if duration:
-            cmd += ["-t", str(int(duration))]
-        cmd += ["-f", "mpegts", part]
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-        last_t, last_b = time.time(), 0
-        while proc.poll() is None:
-            time.sleep(1)
-            if self._stopped(row):
-                proc.terminate()
+        jid = row["id"]
+        with self.lock:
+            if jid not in self.ranges:
                 try:
-                    proc.wait(5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                try:
-                    os.remove(part)
-                except OSError:
-                    pass
-                return False
-            size = os.path.getsize(part) if os.path.exists(part) else 0
-            t = time.time()
-            if t - last_t >= 2:
-                self.speed[row["id"]] = int((size - last_b) / (t - last_t))
-                last_t, last_b = t, size
-                with db:
-                    db.execute("UPDATE download SET done=? WHERE id=?", (size, row["id"]))
-        err = (proc.stderr.read() or b"").decode("utf-8", "replace").strip()
-        if proc.returncode != 0 or not os.path.exists(part) or os.path.getsize(part) < 256 * 1024:
-            raise IOError("le replay n'a pas pu être récupéré" + (" : " + err.splitlines()[-1][:200] if err else ""))
+                    self.ranges[jid] = [list(r) for r in json.loads(row["ranges"] or "[]")]
+                except ValueError:
+                    self.ranges[jid] = []
+        if not os.path.exists(part):
+            with open(part, "wb") as f:
+                f.truncate(total)                      # fichier à trous : chaque morceau s'écrit à sa place
+        with db:
+            db.execute("UPDATE download SET size=?, tries=0 WHERE id=?", (total, jid))
+        pos, last_save = 0, time.time()
+        last_t, last_b, got_bytes = time.time(), 0, 0
+
+        def save():
+            rs = self.got(jid)
+            with db:
+                db.execute("UPDATE download SET ranges=?, done=? WHERE id=?",
+                           (json.dumps(rs), sum(b - a for a, b in rs), jid))
+
+        with open(part, "r+b") as f:
+            while True:
+                w = self.want.get(jid)
+                rs = self.got(jid)
+                if w is not None and covered_until(rs, w) == w and w < total:
+                    pos = w
+                else:
+                    pos = next_gap(rs, pos, total)
+                if pos is None:
+                    break
+                resp = self._open(url, pos)
+                if resp.status != 206:                 # le fournisseur ne sait pas reprendre ailleurs qu'au début
+                    resp.close()
+                    with self.lock:
+                        self.ranges[jid] = []
+                    f.seek(0)
+                    return self._http_plain_into(db, row, url, f, total)
+                with resp:
+                    f.seek(pos)
+                    while True:
+                        if self._stopped(row):
+                            save()
+                            return False
+                        chunk = resp.read(CHUNK)
+                        if not chunk:
+                            break
+                        end = min(pos + len(chunk), total)
+                        f.write(chunk[:end - pos])
+                        with self.lock:
+                            self.ranges[jid] = merge(self.ranges.get(jid, []), pos, end)
+                            rs = self.ranges[jid]
+                        got_bytes += end - pos
+                        pos = end
+                        t = time.time()
+                        if t - last_t >= 2:
+                            self.speed[jid] = int((got_bytes - last_b) / (t - last_t))
+                            last_t, last_b = t, got_bytes
+                        if t - last_save >= 2:
+                            f.flush()
+                            save()
+                            last_save = t
+                        if pos >= total:
+                            break
+                        # on rattrape un morceau déjà reçu, ou la lecture a sauté ailleurs : on change d'endroit
+                        if covered_until(rs, pos) > pos:
+                            break
+                        w = self.want.get(jid)
+                        if w is not None and covered_until(rs, w) == w and not (pos <= w < pos + 16 * CHUNK):
+                            break
+                f.flush()
+        save()
+        self.want.pop(jid, None)
+        rs = self.got(jid)
+        if next_gap(rs, 0, total) is not None:
+            raise IOError("transfert interrompu : il reprendra")
         return True
+
+    def _http_plain_into(self, db, row, url, f, total):
+        resp = self._open(url, 0)
+        done = 0
+        with resp:
+            while True:
+                if self._stopped(row):
+                    return False
+                chunk = resp.read(CHUNK)
+                if not chunk:
+                    break
+                f.write(chunk)
+                with self.lock:
+                    self.ranges[row["id"]] = [[0, done + len(chunk)]]
+                done += len(chunk)
+        with self.lock:
+            self.ranges[row["id"]] = [[0, done]]
+        return True
+
+    # ------------------------------------------------------------ replay : par morceaux, repris à la minute près
+    def _replay(self, db, row, part):
+        """Récupère un programme depuis le replay. Chaque reprise ajoute un morceau qui commence où le
+        précédent s'est arrêté ; à la fin, les morceaux sont mis bout à bout (MPEG-TS)."""
+        total = (row["stop"] or 0) - (row["start"] or 0)
+        segs = part + ".d"
+        os.makedirs(segs, exist_ok=True)
+        done = float(row["secs"] or 0)
+        if done < total - 3:
+            at = int(row["start"] + done)
+            fetch = at - at % 60                         # le replay se demande à la minute
+            t = self.app.relay_target({"kind": "replay", "id": str(row["ref"]), "start": str(fetch),
+                                       "stop": str(row["stop"]), "_dl": "1", "preview": "1"})
+            n = len([x for x in os.listdir(segs) if x.endswith(".ts")])
+            seg = os.path.join(segs, "%03d.ts" % n)
+            prog = part + ".prog"
+            try:
+                os.remove(prog)                          # ffmpeg écrit à la suite : pas de chiffres d'une reprise précédente
+            except OSError:
+                pass
+            cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
+            url = t["input"]
+            if url.startswith(("http://", "https://")):
+                cmd += ["-user_agent", UA, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "8"]
+            cmd += ["-i", url, "-map", "0", "-c", "copy"]
+            if at - fetch > 0:
+                cmd += ["-ss", str(at - fetch)]
+            cmd += ["-t", str(int(total - done) + 1), "-progress", prog, "-f", "mpegts", seg]
+            with open(part + ".log", "ab") as errlog:
+                proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=errlog)
+            got, last_t, last_b = 0.0, time.time(), 0
+            while proc.poll() is None:
+                time.sleep(1)
+                got = self._progress(prog, got)
+                self.secs[row["id"]] = done + got
+                size = os.path.getsize(seg) if os.path.exists(seg) else 0
+                tm = time.time()
+                if tm - last_t >= 2:
+                    self.speed[row["id"]] = int((size - last_b) / (tm - last_t))
+                    last_t, last_b = tm, size
+                    with db:
+                        db.execute("UPDATE download SET done=?, secs=? WHERE id=?",
+                                   (self._segs_size(segs), done + got, row["id"]))
+                if self._stopped(row):
+                    proc.terminate()
+                    try:
+                        proc.wait(5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                    got = seg_duration(seg, self._progress(prog, got))   # ce que le morceau contient vraiment
+                    if got < 2 and os.path.exists(seg):
+                        os.remove(seg)
+                        got = 0
+                    with db:
+                        db.execute("UPDATE download SET secs=?, done=? WHERE id=?", (done + got, self._segs_size(segs), row["id"]))
+                    return False
+            got = self._progress(prog, got)
+            if proc.returncode != 0 or not os.path.exists(seg) or os.path.getsize(seg) < 256 * 1024:
+                if os.path.exists(seg) and os.path.getsize(seg) < 256 * 1024:
+                    os.remove(seg)
+                if done > 60 and proc.returncode == 0:
+                    pass                                 # le replay s'arrête un peu avant l'heure prévue : on garde
+                else:
+                    err = last_line(part + ".log")
+                    raise IOError("le replay n'a pas pu être récupéré" + (" : " + err if err else ""))
+        # bout à bout
+        with open(part, "wb") as out:
+            for name in sorted(x for x in os.listdir(segs) if x.endswith(".ts")):
+                with open(os.path.join(segs, name), "rb") as f:
+                    shutil.copyfileobj(f, out, 4 * 1024 * 1024)
+        shutil.rmtree(segs, ignore_errors=True)
+        for p in (part + ".prog", part + ".log"):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        with db:
+            db.execute("UPDATE download SET secs=? WHERE id=?", (total, row["id"]))
+        return True
+
+    @staticmethod
+    def _progress(path, default):
+        """Secondes écrites par ffmpeg (fichier -progress)."""
+        try:
+            with open(path, "rb") as f:
+                f.seek(max(0, os.path.getsize(path) - 4000))
+                vals = re.findall(rb"out_time_us=(\d+)", f.read())
+            return int(vals[-1]) / 1e6 if vals else default
+        except (OSError, ValueError):
+            return default
+
+    @staticmethod
+    def _segs_size(d):
+        try:
+            return sum(os.path.getsize(os.path.join(d, x)) for x in os.listdir(d))
+        except OSError:
+            return 0
 
     # ------------------------------------------------------------ enregistrements
     def _recordings(self):
@@ -418,6 +942,19 @@ class Manager:
                     with db:
                         db.execute("UPDATE recording SET state='erreur', error='interrompu (redémarrage du serveur)' WHERE id=?",
                                    (r["id"],))
+        # rangement interrompu (redémarrage du serveur) : on le refait
+        for r in db.execute("SELECT r.*, d.id AS jid FROM recording r LEFT JOIN download d ON d.id = r.job "
+                            "WHERE r.state='range'").fetchall():
+            if r["id"] in self.finishing:
+                continue
+            base = get_dir(db, REC_KEY)
+            part = os.path.join(base, TMP, ("%d.part" % r["jid"]) if r["jid"] else "rec-%d.ts" % r["id"])
+            if os.path.exists(part):
+                threading.Thread(target=self._finish_rec_bg, args=(r["id"], part, os.path.join(base, self.rec_name(r)),
+                                                                   get_meta(db, REC_FMT_KEY, "mkv")), daemon=True).start()
+            else:
+                with db:
+                    db.execute("UPDATE recording SET state='erreur', error='fichier introuvable' WHERE id=?", (r["id"],))
         for rid, (proc, part, final, src) in list(self.rec_procs.items()):
             if proc.poll() is None:
                 continue
@@ -427,20 +964,51 @@ class Manager:
             ok = os.path.exists(part) and os.path.getsize(part) > 100 * 1024
             with db:
                 if ok:
-                    os.makedirs(os.path.dirname(final), exist_ok=True)
-                    shutil.move(part, final)
-                    db.execute("UPDATE recording SET state='fini', path=?, size=? WHERE id=?",
-                               (final, os.path.getsize(final), rid))
+                    db.execute("UPDATE recording SET state='range', size=? WHERE id=?", (os.path.getsize(part), rid))
                 else:
-                    err = (proc.stderr.read() or b"").decode("utf-8", "replace").strip().splitlines()
+                    err = last_line(part + ".log")
                     db.execute("UPDATE recording SET state='erreur', error=? WHERE id=?",
-                               ("le flux n'a rien donné" + (" : " + err[-1][:200] if err else ""), rid))
+                               ("le flux n'a rien donné" + (" : " + err if err else ""), rid))
             if ok:
-                self.app.after_download(final)
+                fmt = get_meta(db, REC_FMT_KEY, "mkv")
+                threading.Thread(target=self._finish_rec_bg, args=(rid, part, final, fmt), daemon=True).start()
+
+    def _finish_rec_bg(self, rid, part, final, fmt):
+        """Rangement d'un enregistrement (MKV propre) sans bloquer les autres fils."""
+        with self.lock:
+            if rid in self.finishing:
+                return
+            self.finishing.add(rid)
+        db = connect(self.cfg)
+        try:
+            path = finish_rec(part, final, fmt)
+            with db:
+                db.execute("UPDATE recording SET state='fini', path=?, size=? WHERE id=?", (path, os.path.getsize(path), rid))
+            for p in (part + ".log",):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+        except Exception as e:
+            log.warning("rangement de l'enregistrement %s : %s", rid, e)
+            with db:
+                db.execute("UPDATE recording SET state='erreur', error=? WHERE id=?", ("rangement impossible : %s" % e, rid))
+        finally:
+            self.finishing.discard(rid)
+            db.close()
 
     def rec_name(self, r):
         when = time.strftime("%Y-%m-%d %Hh%M", time.localtime(r["start"]))
         return os.path.join("Enregistrements", safe(r["chan_name"]), "%s - %s.ts" % (safe(r["title"], 90), when))
+
+    def live_rec(self, chan):
+        """L'enregistrement en direct en cours sur cette chaîne (pour la regarder sans seconde connexion)."""
+        for rid, (proc, part, final, src) in list(self.rec_procs.items()):
+            if proc.poll() is None and self._rec_chan.get(rid) == chan:
+                return rid, part
+        return None, None
+
+    _rec_chan = {}
 
     def _start_rec(self, db, r, seconds):
         base = get_dir(db, REC_KEY)
@@ -450,14 +1018,22 @@ class Manager:
                 db.execute("UPDATE recording SET state='erreur', error=? WHERE id=?", (err, r["id"]))
             return
         try:
-            tgt = self.app.relay_target({"kind": "live", "id": str(r["chan"]), "_dl": "1", "preview": "1"})
+            tgt = self.app.relay_target({"kind": "live", "id": str(r["chan"]), "_dl": "1", "preview": "1", "_norec": "1"})
         except Exception as e:
             with db:
                 db.execute("UPDATE recording SET state='erreur', error=? WHERE id=?", ("chaîne introuvable : %s" % e, r["id"]))
             return
         src = tgt["src"]
-        # l'enregistrement passe avant un téléchargement sur le même abonnement
+        # l'enregistrement passe avant un téléchargement sur le même abonnement, et avant une lecture web
         self.busy.rec(src, +1)
+        if src is not None and src in relay._current:
+            relay.stop_src(src)
+        if self.current is not None and self.current_src == src:
+            t0 = time.time()
+            while self.current is not None and self.current_src == src and time.time() - t0 < 5:
+                time.sleep(0.1)
+        if self.busy.just_freed(src):
+            self.app.wait_slot(src, 20)
         part = os.path.join(base, TMP, "rec-%d.ts" % r["id"])
         os.makedirs(os.path.dirname(part), exist_ok=True)
         cmd = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
@@ -466,10 +1042,12 @@ class Manager:
             cmd += ["-user_agent", UA, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_at_eof", "1",
                     "-reconnect_delay_max", "8"]
         cmd += ["-i", url, "-map", "0", "-c", "copy", "-t", str(int(max(30, seconds))), "-f", "mpegts", part]
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        with open(part + ".log", "ab") as errlog:        # pas de tuyau : un long enregistrement le remplirait
+            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=errlog)
         self.rec_procs[r["id"]] = (proc, part, os.path.join(base, self.rec_name(r)), src)
+        self._rec_chan[r["id"]] = r["chan"]
         with db:
-            db.execute("UPDATE recording SET state='encours', error='' WHERE id=?", (r["id"],))
+            db.execute("UPDATE recording SET state='encours', error='', began=COALESCE(began, ?) WHERE id=?", (now(), r["id"]))
 
     def _replay_job(self, db, r):
         jid = self.add(db, {"kind": "replay", "ref": r["chan"], "chan": r["chan"], "title": r["title"],

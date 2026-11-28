@@ -51,6 +51,9 @@ class Direct:
 
 
 def _stop(proc):
+    f = getattr(proc, "_errf", None)
+    if f and proc.poll() is not None:
+        f.close()
     if proc.poll() is not None:
         return
     proc.terminate()
@@ -62,6 +65,8 @@ def _stop(proc):
             proc.wait(timeout=3)
         except subprocess.TimeoutExpired:
             pass
+    if f:
+        f.close()
 
 
 def stop_src(src):
@@ -190,13 +195,32 @@ def start(src, url, user_agent, ss=0, audio=0, sub=None, subkey=None):
         if shift:
             cmd += ["-output_ts_offset", "%.3f" % shift]
         cmd += ["-f", "webvtt", "-y", vtt]
-    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                            bufsize=0)
+    errf = tempfile.TemporaryFile()               # la dernière erreur de ffmpeg, pour le journal (pas de tuyau à vider)
+    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errf, bufsize=0)
+    proc._errf = errf
     if src is not None:
         with _lock:
             _current[src] = proc
     log.info("relais : lecture ouverte (abonnement %s)", src)
     return proc
+
+
+def last_error(proc):
+    """La dernière ligne écrite par ffmpeg sur sa sortie d'erreur ('' sinon)."""
+    f = getattr(proc, "_errf", None)
+    if not f:
+        return ""
+    try:
+        try:
+            proc.wait(3)
+        except subprocess.TimeoutExpired:
+            pass
+        f.seek(0)
+        lines = f.read().decode("utf-8", "replace").strip().splitlines()
+        # l'adresse du flux contient les identifiants : on ne la garde jamais dans un message
+        return re.sub(r"https?://\S+", "<adresse>", lines[-1])[:200] if lines else ""
+    except (OSError, ValueError):
+        return ""
 
 
 def release(src, proc):

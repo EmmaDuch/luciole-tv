@@ -1,7 +1,7 @@
 /* Luciole — socle : stockage, API, touches, focus, navigation entre écrans */
 'use strict';
 
-var VERSION = '1.1.0-remix32';
+var VERSION = '1.1.0-remix33';
 var IS_TV = typeof window.tizen !== 'undefined';
 var SCALE = 1;
 
@@ -413,7 +413,8 @@ function confirmDialog(title, text, okLabel, onOk) {
 }
 
 /* ---------- menu latéral, commun à tous les écrans ---------- */
-var NAV = [['home', 'Accueil', 'home'], ['live', 'TV', 'tv'], ['vod', 'Films', 'film'], ['series', 'Séries', 'series'],
+var NAV = [['home', 'Accueil', 'home'], ['live', 'TV', 'tv'], ['recordings', 'Enregistrés', 'rec'],
+  ['vod', 'Films', 'film'], ['series', 'Séries', 'series'],
   ['later', 'Favoris', 'heart'], ['history', 'Historique', 'history24'], ['library', 'Bibliothèque', 'library'],
   ['downloads', 'Téléchargés', 'download'], ['search', 'Recherche', 'search'], ['settings', 'Réglages', 'settings']];
 
@@ -423,13 +424,8 @@ var Now = {
   set: function (ch, prog) { this.channel = ch; this.prog = prog || ch && ch.now || null; refreshNowPill(); },
   clear: function () { this.channel = null; this.prog = null; refreshNowPill(); }
 };
-function nowPillHTML() {
-  if (!Now.channel) return '';
-  var p = Now.prog, ch = Now.channel;
-  return '<div class="nowpill focusable" data-nav="resume" data-key="nowpill">' + logoHTML(ch, 'logo-round') +
-    '<span class="np-txt"><span class="np-k">' + tr('En cours') + '<span class="bars"><i></i><i></i><i></i><i></i></span></span>' +
-    '<span class="t">' + esc(p ? p.title : ch.name) + '</span></span></div>';
-}
+/* remix 33 : plus de pastille « En cours » dans le menu (l'heure prend la place) ; Now reste connu des écrans */
+function nowPillHTML() { return ''; }
 function refreshNowPill() {
   $$('.side-now').forEach(function (h) {
     var old = $('.nowpill', h), had = old && old.classList.contains('focused');
@@ -446,7 +442,7 @@ function headerHTML(active) {
       return '<div class="side-item focusable' + (n[0] === active ? ' active' : '') + '" data-nav="' + n[0] + '" data-key="nav:' + n[0] + '">' +
         '<span class="si-ic">' + ICON[n[2]] + '</span><span class="si-t">' + tr(n[1]) + '</span></div>';
     }).join('') + '</nav>' +
-    '<div class="side-foot"><div class="side-now">' + nowPillHTML() + '</div><span class="clock">' + clockNow() + '</span></div></aside>';
+    '<div class="side-foot"><span class="clock">' + clockNow() + '</span></div></aside>';
 }
 
 /* logo d'une chaîne, avec repli sur les initiales.
@@ -504,6 +500,7 @@ var LiveUrls = {
   m: {},
   get: function (id) { var e = this.m[id]; return e && Date.now() - e.t < 600000 ? e.d : null; },
   put: function (id, d) { if (d && d.url) this.m[id] = { d: d, t: Date.now() }; },
+  drop: function (id) { delete this.m[id]; },
   clear: function () { this.m = {}; }
 };
 

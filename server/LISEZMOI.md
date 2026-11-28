@@ -346,22 +346,43 @@ Films, séries et émissions enregistrées sont rangés **sur le serveur**, jama
 - Dans un **conteneur LXC non privilégié** (Proxmox), le noyau refuse tout montage : montez le partage sur l'hôte
   Proxmox, passez-le au conteneur (`pct set 105 -mp0 /mnt/pve/nas,mp=/mnt/nas`), puis choisissez simplement
   `/mnt/nas/…` comme dossier. Pensez aux droits : l'utilisateur `luciole` du conteneur doit pouvoir y écrire.
-- **Dossiers** : celui des téléchargements, et celui des enregistrements (vide : le même). **Parcourir…** ouvre un
-  petit explorateur ; **Nouveau dossier** en crée un. La case « Ma bibliothèque » ajoute `Films`, `Séries` et
-  `Enregistrements` à la médiathèque : ce qui est téléchargé y apparaît tout seul.
+  Dans un conteneur **privilégié**, cochez Options › Features › SMB/CIFS et NFS : Luciole monte alors lui-même.
+- **Dossiers** : celui des téléchargements, celui des enregistrements (vide : le même), et ceux des **films gardés** et
+  **séries gardées** (par exemple les dossiers Films et Séries de votre bibliothèque sur le NAS ; vide : `Films` et
+  `Séries` du dossier des téléchargements). **Parcourir…** ouvre un petit explorateur ; **Nouveau dossier** en crée un.
+  La case « Ma bibliothèque » y ajoute les dossiers Films et Séries : ce qui est téléchargé y apparaît tout seul.
+- **Plage horaire** : par exemple de 1 h à 7 h. En dehors, les téléchargements attendent ; « Lancer maintenant » passe
+  outre. Les enregistrements gardent toujours leur heure.
+- **Format des enregistrements** : MKV (par défaut) ou TS.
 
 Rangement : `Films/Titre/Titre.mkv`, `Séries/Série/Saison 01/Série - S01E02 - Titre.mkv`,
-`Enregistrements/Chaîne/Émission - 2026-11-28 20h00.ts`. Les fichiers en cours restent dans un dossier caché `.luciole`.
+`Enregistrements/Chaîne/Émission - 2026-11-28 20h00.mkv`. Les fichiers en cours restent dans un dossier caché `.luciole`.
 
 **Télécharger** (fiche d'un film ou d'une série, sur la TV et sur la page web) donne la taille avant de lancer :
 le film, une saison ou toute la série, avec la place libre. Un abonnement ne permet souvent qu'une connexion à la
 fois : le téléchargement **se met en pause** quand on regarde sur cet abonnement (téléviseur, page web ou
-enregistrement), puis **reprend** où il en était.
+enregistrement), puis **reprend** où il en était. Le fournisseur met parfois une vingtaine de secondes à libérer la
+connexion : Luciole patiente et réessaie tout seul.
 
-**Enregistrer** (guide de la TV, fiche d'un programme, ou TV en direct › Enregistrer sur la page web) programme une
-émission à venir. Si la chaîne a du replay, l'émission est récupérée **depuis le replay** après sa diffusion (rien
-n'est bloqué pendant l'émission) ; sinon elle est enregistrée **en direct**, avec 2 minutes de marge avant et 5 après,
-et l'abonnement est occupé pendant ce temps. Le suivi est dans **Téléchargements** (TV et page web).
+**Regarder et garder** (fiche d'un film ou d'un épisode) : le serveur télécharge le film pendant que vous le regardez
+depuis le serveur (une seule connexion ; un saut en avant fait chercher ce passage en premier). À la fin : **Garder**
+(rangé dans Films gardés / Séries gardées), **Supprimer**, ou **Plus tard** : il attend dans « À trier »
+(Téléchargements) et s'efface au bout de 30 jours.
+
+**Enregistrer** (guide de la TV, fiche d'un programme, TV en direct › Enregistrer sur la page web) :
+- **Enregistrer** : en direct sur le serveur, de 2 minutes avant à 5 minutes après. L'abonnement est occupé, mais la
+  chaîne se regarde **depuis l'enregistrement en cours**, avec quelques secondes de retard (et depuis le début de
+  l'émission, dans Enregistrements) ;
+- **Récupérer après la diffusion** (chaînes avec replay) : rien n'est bloqué pendant l'émission ; elle est récupérée
+  depuis le replay une dizaine de minutes après la fin, comme un téléchargement. Interrompue, elle reprend à la minute
+  près ;
+- **Récupérer** une émission passée : depuis le replay (écran Replay de la page web, replay ou fiche d'un programme
+  passé sur la TV), tant que le fournisseur la garde.
+
+À la fin, l'enregistrement est rangé en MKV, coupé juste avant la première image complète : VLC et les autres lecteurs
+l'ouvrent proprement et on peut y avancer. Les émissions ont leur propre écran, **Enregistrés** sur la TV (sous TV) et
+**Enregistrements** sur la page web (sous Replay) : par chaîne et par date, avec reprise de la lecture, « vu » et
+**Supprimer** (efface le fichier). Le suivi de ce qui est programmé reste dans **Téléchargements**.
 
 ### Médiathèque
 

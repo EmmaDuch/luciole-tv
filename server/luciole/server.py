@@ -1882,14 +1882,46 @@ class Luciole:
             raise ApiError(423, "verrouillé par le code parental")
 
     def play(self, q):
-        d = self._play(q)
         kind = q.get("kind")
+        if kind == "live" and not q.get("_dl"):
+            # la chaîne s'enregistre en ce moment : on la regarde depuis l'enregistrement (aucune seconde connexion)
+            rid, part = self.dl.live_rec(to_int(q.get("id")))
+            if rid:
+                self._play(dict(q, _probe="1"))          # « Chaînes récentes », verrous
+                return {"url": "/rec/live/%d.ts" % rid, "local": True, "playable": True, "recording": rid, "start": 0}
+        d = self._play(q)
         if not q.get("_dl") and not d.get("local") and kind in ("live", "movie", "episode", "replay"):
             # une lecture réclame l'abonnement : un téléchargement sur le même abonnement s'efface
             src = self._relay_src(kind, to_int(q.get("id")))
             self.dl.claim(src)
             d["beat"] = str(src)
         return d
+
+    def wait_slot(self, src, timeout=20):
+        """Attend que le fournisseur ait fermé la connexion précédente (compteur de connexions de l'abonnement).
+        Sans réponse du fournisseur, on laisse quelques secondes et on tente quand même."""
+        if src is None or src == "manual":
+            return True
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            try:
+                u = (self.reg.client(src).api() or {}).get("user_info") or {}
+                mx, act = to_int(u.get("max_connections")), to_int(u.get("active_cons"))
+                if not mx or act < mx:
+                    return True
+            except Exception:
+                time.sleep(3)
+                return False
+            time.sleep(2)
+        return False
+
+    def local_url(self, path):
+        """Adresse d'un flux du serveur pour ffmpeg (relais de la page web)."""
+        host = self.cfg["server"]["listen"]
+        host = "127.0.0.1" if host in ("", "0.0.0.0", "::") else host
+        tok = self.cfg["server"].get("token") or ""
+        return "http://%s:%s%s%s" % (host, self.cfg["server"]["port"], path,
+                                     ("&" if "?" in path else "?") + "token=" + urllib.parse.quote(tok) if tok else "")
 
     def beat(self, q):
         """La TV signale qu'elle lit encore (toutes les minutes), ou qu'elle s'est arrêtée (stop=1)."""
@@ -2060,83 +2092,200 @@ class Luciole:
         return {"ok": True, "added": len(ids)}
 
     def download_list(self, q):
-        rows = self.db.execute("SELECT * FROM download ORDER BY (state IN ('fini','annule')), id DESC LIMIT 300").fetchall()
+        """La file des téléchargements. Les récupérations de replay (tâches internes des enregistrements) n'y
+        figurent pas : elles s'affichent sur la ligne de leur enregistrement."""
+        rows = self.db.execute("SELECT * FROM download WHERE kind != 'replay' "
+                               "ORDER BY (state IN ('fini','annule')), id DESC LIMIT 300").fetchall()
         provs = {r["src"]: r["name"] for r in self.db.execute("SELECT src, name FROM provider")}
-        jobs = [{"id": r["id"], "kind": r["kind"], "title": r["title"], "state": r["state"], "reason": r["reason"] or "",
-                 "error": r["error"] or "", "size": r["size"] or 0, "done": r["done"] or 0, "dest": r["dest"],
+        jobs = []
+        for r in rows:
+            j = {"id": r["id"], "kind": r["kind"], "title": r["title"], "state": r["state"], "reason": r["reason"] or "",
+                 "error": r["error"] or "", "size": r["size"] or 0, "done": r["done"] or 0,
+                 "dest": r["dest"] if not os.path.isabs(r["dest"] or "") else os.path.basename(r["dest"]),
                  "speed": self.dl.speed.get(r["id"], 0), "added": r["added"], "finished": r["finished"],
-                 "provider": provs.get(r["src"], "")} for r in rows]
+                 "provider": provs.get(r["src"], ""), "watch": bool(r["watch"]), "keep": r["keep"] or "",
+                 "force": bool(r["force"]), "ref": r["ref"], "series": r["series"], "season": r["season"],
+                 "episode": r["episode"], "ext": r["ext"] or ""}
+            if r["watch"]:
+                rs = self.dl.got(r["id"])
+                if rs:
+                    j["done"] = sum(b - a for a, b in rs)
+                if (r["keep"] or "") in ("", "trier"):
+                    j["days_left"] = max(0, ((r["sort_until"] or now()) - now() + 86399) // 86400)
+            jobs.append(j)
         dl, rec = downloads.get_dir(self.db, downloads.DL_KEY), downloads.get_dir(self.db, downloads.REC_KEY)
-        return {"jobs": jobs, "dir": dl, "rec_dir": rec, "problem": downloads.check_dir(dl) if dl else "aucun dossier choisi"}
+        win = downloads.parse_window(downloads.get_meta(self.db, downloads.WINDOW_KEY))
+        return {"jobs": jobs, "dir": dl, "rec_dir": rec, "problem": downloads.check_dir(dl) if dl else "aucun dossier choisi",
+                "window": downloads.window_label(win), "in_window": downloads.in_window(win)}
 
     def download_action(self, q, body):
         ok = self.dl.action(self.db, to_int(body.get("id")), body.get("action") or "")
         return {"ok": ok}
 
+    def keep_start(self, q, body):
+        """« Regarder et garder » : {kind: movie|episode, id, series, ext} → le téléchargement qui démarre tout de suite
+        et l'adresse à lire sur le serveur (la lecture suit le téléchargement)."""
+        kind = body.get("kind") or "movie"
+        if kind not in ("movie", "episode"):
+            raise ApiError(400, "kind doit valoir movie ou episode")
+        d = downloads.get_dir(self.db, downloads.DL_KEY)
+        err = downloads.check_dir(d)
+        if err:
+            raise ApiError(400, "dossier des téléchargements : " + err)
+        jobs = self._dl_jobs(kind, to_int(body.get("id")), to_int(body.get("series")))
+        job = jobs[0]
+        if kind == "episode":
+            job = next((j for j in jobs if j["ref"] == to_int(body.get("id"))), job)
+        # la taille exacte permet de lire pendant le téléchargement et d'avancer dans le film
+        try:
+            t = self.relay_target({"kind": job["kind"], "id": str(job["ref"]), "series": str(job.get("series") or ""),
+                                   "ext": job["ext"], "_dl": "1", "preview": "1"})
+            if not self.dl.busy.why(job["src"]):
+                job["size"] = downloads.remote_size(t["input"]) or job["size"]
+            else:
+                job["size"] = 0
+        except ApiError:
+            job["size"] = 0
+        job["watch"] = True
+        # une lecture en cours sur cet abonnement (TV) s'arrête : c'est le serveur qui va lire le film
+        self.dl.busy.release(job["src"])
+        old = self.db.execute("SELECT id FROM download WHERE watch=1 AND kind=? AND ref=? AND "
+                              "(state NOT IN ('fini','annule') OR (state='fini' AND keep IN ('', 'trier'))) ORDER BY id DESC",
+                              (job["kind"], job["ref"])).fetchone()
+        if old:                                          # déjà là (« À trier ») ou en cours : on le reprend
+            jid = old["id"]
+            self.dl.action(self.db, jid, "now")
+        else:
+            jid = self.dl.add(self.db, job)
+        row = self.db.execute("SELECT * FROM download WHERE id=?", (jid,)).fetchone()
+        if not row["size"] and job["size"]:
+            with self.db:
+                self.db.execute("UPDATE download SET size=? WHERE id=?", (job["size"], jid))
+        p = self._prog(self._progress_map(job["kind"], [job["ref"]]).get(job["ref"]))
+        return {"ok": True, "job": jid, "url": "/keep/%d.%s" % (jid, job["ext"]), "ext": job["ext"],
+                "start": p["position"] if p and not p["done"] else 0, "title": job["title"]}
+
+    def _rec_row(self, r):
+        st, err = r["state"], r["error"] or ""
+        secs = 0
+        if st == "attente" and r["jstate"]:
+            st = {"encours": "recupere", "erreur": "erreur", "annule": "annule", "pause": "attente"}.get(r["jstate"], "attente")
+            err = r["jerror"] or (r["jreason"] if r["jstate"] != "encours" else "") or err
+            secs = self.dl.secs.get(r["job"]) or r["jsecs"] or 0
+        size = r["size"] or r["jdone"] or 0
+        if st == "encours":
+            p = self.dl.rec_procs.get(r["id"])
+            if p and os.path.exists(p[1]):
+                size = os.path.getsize(p[1])
+        begin, end = r["start"] - (r["before"] or 0), r["stop"] + (r["after"] or 0)
+        return {"id": r["id"], "chan": r["chan"], "chan_name": r["chan_name"], "title": r["title"],
+                "start": r["start"], "stop": r["stop"], "before": r["before"], "after": r["after"],
+                "begin": begin, "end": end, "began": r["began"] or 0, "secs": secs,
+                "mode": r["mode"], "state": st, "error": err, "size": size, "pos": r["pos"] or 0, "seen": bool(r["seen"]),
+                "path": os.path.basename(r["path"] or ""), "ext": os.path.splitext(r["path"] or "")[1].lstrip(".") or "ts"}
+
+    _REC_SQL = ("SELECT r.*, d.state AS jstate, d.error AS jerror, d.reason AS jreason, d.done AS jdone, d.secs AS jsecs "
+                "FROM recording r LEFT JOIN download d ON d.id = r.job ")
+
     def recording_list(self, q):
-        rows = self.db.execute("SELECT r.*, d.state AS jstate, d.error AS jerror, d.reason AS jreason, d.done AS jdone "
-                               "FROM recording r LEFT JOIN download d ON d.id = r.job "
-                               "WHERE r.state != 'annule' OR r.created > ? ORDER BY r.start DESC LIMIT 200",
-                               (now() - 86400,)).fetchall()
+        """Le suivi : programmés, en cours, récupérations, et ce qui s'est terminé ces derniers jours."""
+        rows = self.db.execute(self._REC_SQL + "WHERE r.state NOT IN ('fini', 'annule') OR r.created > ? "
+                               "ORDER BY r.start DESC LIMIT 200", (now() - 3 * 86400,)).fetchall()
+        out = [self._rec_row(r) for r in rows]
+        rec = downloads.get_dir(self.db, downloads.REC_KEY)
+        return {"recordings": out, "dir": rec, "problem": downloads.check_dir(rec) if rec else "aucun dossier choisi",
+                "now": now()}
+
+    def recording_library(self, q):
+        """L'écran Enregistrements : tout ce qui est enregistré (fichier présent), du plus récent au plus ancien,
+        avec le logo de la chaîne et le résumé du guide."""
+        rows = self.db.execute(self._REC_SQL + "WHERE r.state IN ('fini', 'encours') ORDER BY r.start DESC").fetchall()
         out = []
         for r in rows:
-            st, err = r["state"], r["error"] or ""
-            if st == "attente" and r["jstate"]:
-                st = {"encours": "recupere", "erreur": "erreur", "annule": "annule"}.get(r["jstate"], "attente")
-                err = r["jerror"] or r["jreason"] or err
-            out.append({"id": r["id"], "chan": r["chan"], "chan_name": r["chan_name"], "title": r["title"],
-                        "start": r["start"], "stop": r["stop"], "before": r["before"], "after": r["after"],
-                        "mode": r["mode"], "state": st, "error": err, "size": r["size"] or r["jdone"] or 0,
-                        "path": os.path.basename(r["path"] or "")})
-        rec = downloads.get_dir(self.db, downloads.REC_KEY)
-        return {"recordings": out, "dir": rec, "problem": downloads.check_dir(rec) if rec else "aucun dossier choisi"}
+            if r["state"] == "fini" and (not r["path"] or not os.path.exists(r["path"])):
+                continue                                 # effacé depuis le NAS
+            item = self._rec_row(r)
+            ch = self.db.execute("SELECT logo, alt_logo, epg_key, epg_id FROM live WHERE id=?", (r["chan"],)).fetchone()
+            item["logo"] = self.logo((ch["logo"] or ch["alt_logo"]) if ch else "")
+            ep = self.db.execute("SELECT descr, icon FROM epg WHERE channel=? AND start=? LIMIT 1",
+                                 ((ch["epg_key"] or ch["epg_id"]) if ch else "", r["start"])).fetchone()
+            item["desc"] = (ep["descr"] if ep else "") or ""
+            item["image"] = self.img(ep["icon"], 480) if ep and ep["icon"] else ""
+            item["url"] = "/rec/live/%d.ts" % r["id"] if r["state"] == "encours" else "/rec/%d.%s" % (r["id"], item["ext"])
+            out.append(item)
+        return {"recordings": out}
 
     def recording_add(self, q, body):
-        """{chan, start, stop, title, mode: auto|direct|replay, before, after} — auto : replay si la chaîne en a un."""
+        """{chan, start, stop, title, mode: auto|direct|replay, before, after}
+        auto : en direct (à venir), depuis le replay (passé). replay : récupéré après la diffusion."""
         chan = to_int(body.get("chan"))
-        ch = self.db.execute("SELECT l.name, l.archive, o.name AS custom FROM live l LEFT JOIN chan_override o ON o.id = l.id "
-                             "WHERE l.id=?", (chan,)).fetchone()
+        ch = self.db.execute("SELECT l.name, l.archive, l.archive_days, o.name AS custom FROM live l "
+                             "LEFT JOIN chan_override o ON o.id = l.id WHERE l.id=?", (chan,)).fetchone()
         if not ch:
             raise ApiError(404, "chaîne inconnue")
         start, stop = to_int(body.get("start")), to_int(body.get("stop"))
         if not start or stop <= start:
             raise ApiError(400, "horaires invalides")
-        if stop <= now():
-            raise ApiError(400, "ce programme est terminé" + (" : utilisez le replay" if ch["archive"] else ""))
+        mode = body.get("mode") or "auto"
+        past = stop <= now()
+        if past:
+            if not ch["archive"]:
+                raise ApiError(400, "ce programme est terminé et la chaîne n'a pas de replay")
+            days = ch["archive_days"] or 0
+            if days and start < now() - days * 86400:
+                raise ApiError(400, "ce programme n'est plus dans le replay (gardé %d jours)" % days)
+            mode = "replay"
+        elif mode == "auto":
+            mode = "direct"
+        if mode == "replay" and not ch["archive"]:
+            mode = "direct"
         err = downloads.check_dir(downloads.get_dir(self.db, downloads.REC_KEY))
         if err:
             raise ApiError(400, "dossier des enregistrements : " + err)
-        mode = body.get("mode") or "auto"
-        if mode == "auto":
-            mode = "replay" if ch["archive"] else "direct"
-        if mode == "replay" and not ch["archive"]:
-            mode = "direct"
         before = max(0, min(1800, to_int(body.get("before"), 120)))
         after = max(0, min(3600, to_int(body.get("after"), 300)))
-        dup = self.db.execute("SELECT id FROM recording WHERE chan=? AND start=? AND state IN ('prevu','encours','attente')",
+        dup = self.db.execute("SELECT id, mode FROM recording WHERE chan=? AND start=? AND state IN ('prevu','encours','attente','range')",
                               (chan, start)).fetchone()
         if dup:
-            return {"ok": True, "id": dup["id"], "mode": mode, "already": True}
+            return {"ok": True, "id": dup["id"], "mode": dup["mode"], "already": True}
         with self.db:
             cur = self.db.execute("INSERT INTO recording(chan, chan_name, title, start, stop, before, after, mode, state, created) "
                                   "VALUES (?,?,?,?,?,?,?,?, 'prevu', ?)",
                                   (chan, downloads.strip_prefix(ch["custom"] or ch["name"]), body.get("title") or "Programme",
                                    start, stop, before, after, mode, now()))
-        return {"ok": True, "id": cur.lastrowid, "mode": mode}
+        return {"ok": True, "id": cur.lastrowid, "mode": mode, "past": past}
 
     def recording_action(self, q, body):
+        """cancel (arrêter en gardant ce qui est enregistré, ou déprogrammer), remove (de la liste), delete (effacer le
+        fichier sur le NAS), seen / unseen."""
         rid = to_int(body.get("id"))
         act = body.get("action") or ""
         if act == "cancel":
             self.dl.cancel_rec(self.db, rid)
         elif act == "remove":
             with self.db:
-                self.db.execute("DELETE FROM recording WHERE id=? AND state NOT IN ('encours')", (rid,))
+                self.db.execute("DELETE FROM recording WHERE id=? AND state NOT IN ('encours', 'range')", (rid,))
+        elif act == "delete":
+            r = self.db.execute("SELECT * FROM recording WHERE id=?", (rid,)).fetchone()
+            if not r or r["state"] in ("encours", "range"):
+                raise ApiError(400, "cet enregistrement est en cours")
+            if r["path"]:
+                try:
+                    os.remove(r["path"])
+                except FileNotFoundError:
+                    pass
+                except OSError as e:
+                    raise ApiError(400, "suppression impossible : %s" % (e.strerror or e))
+            with self.db:
+                self.db.execute("DELETE FROM recording WHERE id=?", (rid,))
+        elif act in ("seen", "unseen"):
+            with self.db:
+                self.db.execute("UPDATE recording SET seen=?, pos=0 WHERE id=?", (1 if act == "seen" else 0, rid))
         return {"ok": True}
 
     def recording_marks(self, q):
         """Programmes déjà programmés, pour les marquer dans les guides : {"chan:start": état}."""
-        rows = self.db.execute("SELECT chan, start, state FROM recording WHERE state IN ('prevu','encours','attente','fini') "
+        rows = self.db.execute("SELECT chan, start, state FROM recording WHERE state IN ('prevu','encours','attente','fini','range') "
                                "AND stop > ?", (now() - 7 * 86400,)).fetchall()
         return {"marks": {"%d:%d" % (r["chan"], r["start"]): r["state"] for r in rows}}
 
@@ -2155,8 +2304,19 @@ class Luciole:
         dd = self.cfg["server"]["data_dir"]
         out = shares.load(dd)
         dl, rec = downloads.get_dir(self.db, downloads.DL_KEY), downloads.get_dir(self.db, downloads.REC_KEY, raw=True)
+        km, ks = (downloads.get_dir(self.db, k, raw=True) for k in (downloads.KEEP_MOVIES, downloads.KEEP_SERIES))
+        # le dossier Enregistrements ajouté à « Ma bibliothèque » par une version précédente : la page propose de le retirer
+        recs = os.path.join(rec or dl or "", "Enregistrements") if (rec or dl) else ""
+        rroot = self.db.execute("SELECT id FROM media_root WHERE path=?", (recs,)).fetchone() if recs else None
         out.update({"dl_dir": dl, "rec_dir": rec, "dl_problem": downloads.check_dir(dl) if dl else "",
                     "rec_problem": downloads.check_dir(rec) if rec else "", "base": shares.MOUNT_BASE,
+                    "keep_movies": km, "keep_series": ks,
+                    "keep_movies_default": downloads.get_dir(self.db, downloads.KEEP_MOVIES),
+                    "keep_series_default": downloads.get_dir(self.db, downloads.KEEP_SERIES),
+                    "keep_problem": downloads.check_dir(km) if km else "",
+                    "window": downloads.get_meta(self.db, downloads.WINDOW_KEY),
+                    "rec_format": downloads.get_meta(self.db, downloads.REC_FMT_KEY, "mkv"),
+                    "rec_root": rroot["id"] if rroot else 0,
                     "tools": {"smb": os.path.exists("/sbin/mount.cifs") or os.path.exists("/usr/sbin/mount.cifs"),
                               "nfs": os.path.exists("/sbin/mount.nfs") or os.path.exists("/usr/sbin/mount.nfs")}})
         return out
@@ -2193,29 +2353,46 @@ class Luciole:
         return {"ok": True, "path": os.path.join(parent, name)}
 
     def storage_dirs(self, q, body):
-        """{dl_dir, rec_dir, library: bool} — vérifie l'écriture ; library : Films, Séries et Enregistrements
-        rejoignent la médiathèque (créés s'il le faut)."""
+        """{dl_dir, rec_dir, keep_movies, keep_series, library: bool, window: "01:00-07:00"|"", rec_format: mkv|ts}
+        Vérifie l'écriture ; library : Films et Séries rejoignent la médiathèque (créés s'il le faut). Les
+        enregistrements ont leur propre écran : leur dossier n'y est pas ajouté."""
         self._admin(body)
         out = {}
-        for key, field in ((downloads.DL_KEY, "dl_dir"), (downloads.REC_KEY, "rec_dir")):
+        for key, field in ((downloads.DL_KEY, "dl_dir"), (downloads.REC_KEY, "rec_dir"),
+                           (downloads.KEEP_MOVIES, "keep_movies"), (downloads.KEEP_SERIES, "keep_series")):
             if field not in body:
                 continue
             path = str(body.get(field) or "").rstrip("/")
+            if path and field.startswith("keep_") and os.path.isdir(os.path.dirname(path)):
+                os.makedirs(path, exist_ok=True)         # « …/Films » peut ne pas encore exister
             err = downloads.check_dir(path) if path else ""
             if err:
-                raise ApiError(400, err)
+                raise ApiError(400, ("Films gardés : " if field == "keep_movies" else "Séries gardées : "
+                                     if field == "keep_series" else "") + err)
             downloads.set_dir(self.db, key, path)
             out[field] = path
+        if "window" in body:
+            w = str(body.get("window") or "").strip()
+            if w and not downloads.parse_window(w):
+                raise ApiError(400, "plage horaire invalide (exemple : 01:00-07:00)")
+            downloads.set_meta(self.db, downloads.WINDOW_KEY, w)
+            out["window"] = w
+            self.dl.wake.set()
+        if body.get("rec_format") in ("mkv", "ts"):
+            downloads.set_meta(self.db, downloads.REC_FMT_KEY, body["rec_format"])
+            out["rec_format"] = body["rec_format"]
+        recs = out.get("rec_dir") or out.get("dl_dir")
+        if recs:
+            os.makedirs(os.path.join(recs, "Enregistrements"), exist_ok=True)
         if body.get("library"):
-            for path, sub, kind in ((out.get("dl_dir"), "Films", "movie"), (out.get("dl_dir"), "Séries", "series"),
-                                    (out.get("rec_dir") or out.get("dl_dir"), "Enregistrements", "movie")):
+            for path, kind in ((downloads.get_dir(self.db, downloads.KEEP_MOVIES), "movie"),
+                               (downloads.get_dir(self.db, downloads.KEEP_SERIES), "series")):
                 if not path:
                     continue
-                full = os.path.join(path, sub)
-                os.makedirs(full, exist_ok=True)
-                if not self.db.execute("SELECT 1 FROM media_root WHERE path=?", (full,)).fetchone():
+                os.makedirs(path, exist_ok=True)
+                if not self.db.execute("SELECT 1 FROM media_root WHERE path=?", (path,)).fetchone():
                     try:
-                        medias.add_root(self.db, full, kind, sub)
+                        medias.add_root(self.db, path, kind, os.path.basename(path))
                     except ValueError:
                         pass
         return {"ok": True, **out}
@@ -2254,9 +2431,21 @@ class Luciole:
     def relay_target(self, q):
         """Le flux à relayer : adresse du fournisseur (ou chemin du fichier local) et abonnement concerné."""
         kind, item_id = q.get("kind") or "live", to_int(q.get("id"))
+        if kind == "rec":                                # enregistrement terminé
+            r = self.db.execute("SELECT path FROM recording WHERE id=? AND state='fini'", (item_id,)).fetchone()
+            if not r or not r["path"] or not os.path.exists(r["path"]):
+                raise ApiError(404, "enregistrement introuvable")
+            return {"src": None, "input": r["path"], "play": {"start": 0}}
+        if kind == "keep":                               # Regarder et garder : le fichier qui se remplit
+            row = self.db.execute("SELECT * FROM download WHERE id=? AND watch=1", (item_id,)).fetchone()
+            if not row:
+                raise ApiError(404, "téléchargement inconnu")
+            return {"src": None, "input": self.local_url("/keep/%d.%s" % (item_id, row["ext"] or "mkv")), "play": {"start": 0}}
         if kind not in ("live", "movie", "episode", "replay"):
             raise ApiError(400, "kind doit valoir live, movie, episode ou replay")
         d = self.play(dict(q, kind=kind))
+        if d.get("recording"):
+            return {"src": None, "input": self.local_url(d["url"] + "?from=live"), "play": d}
         if d.get("local"):
             m = re.search(r"/media/(\d+)", d["url"])
             f = m and self.db.execute("SELECT path FROM media_file WHERE id=?", (int(m.group(1)),)).fetchone()
@@ -2269,7 +2458,25 @@ class Luciole:
         """Ce que la page web doit lire : le flux direct si le navigateur sait le lire, sinon la copie MP4 par ffmpeg.
         La page tente « direct » d'abord et repasse d'elle-même par ffmpeg en cas d'échec."""
         kind, item_id = q.get("kind") or "live", to_int(q.get("id"))
+        if kind in ("rec", "keep"):
+            # enregistrement, ou film qui se télécharge en même temps : toujours la copie MP4 (son en AAC)
+            t = self.relay_target(q)
+            start = 0
+            if kind == "rec":
+                r = self.db.execute("SELECT pos, seen FROM recording WHERE id=?", (item_id,)).fetchone()
+                start = (r["pos"] or 0) if r and not r["seen"] else 0
+            else:
+                row = self.db.execute("SELECT kind, ref FROM download WHERE id=?", (item_id,)).fetchone()
+                p = self._prog(self._progress_map(row["kind"], [row["ref"]]).get(row["ref"])) if row else None
+                start = p["position"] if p and not p["done"] else 0
+            base = "kind=%s&id=%d" % (kind, item_id)
+            return {"start": start, "mp4": "relay?" + base + "&mode=mp4", "ffmpeg": relay.have_ffmpeg(), "type": "mp4",
+                    "direct": "relay?" + base + "&mode=mp4", "tracks": None}
         d = self.play(dict(q, kind=kind, preview="1"))
+        if d.get("recording"):
+            base = "kind=live&id=%d" % item_id
+            return {"start": 0, "mp4": "relay?" + base + "&mode=mp4", "ffmpeg": relay.have_ffmpeg(), "type": "mp4",
+                    "direct": "relay?" + base + "&mode=mp4", "live": True, "recording": d["recording"]}
         keep = {k: q[k] for k in ("series", "ext", "version", "start", "stop") if q.get(k)}   # start/stop : un replay
         if d.get("version"):
             keep["version"] = d["version"]
@@ -2289,7 +2496,10 @@ class Luciole:
             return out
         if kind == "live":
             fmt = os.path.splitext(urllib.parse.urlsplit(d["url"]).path)[1].lower()
-            out.update({"type": "ts" if fmt == ".ts" else "mp4", "direct": "relay?" + base + "&mode=direct", "live": True})
+            # M3U8 : la liste relayée telle quelle renverrait le navigateur vers des morceaux qu'il ne peut pas
+            # atteindre (adresses relatives au fournisseur) : on passe directement par la copie MP4 de ffmpeg
+            out.update({"type": "ts" if fmt == ".ts" else "mp4",
+                        "direct": "relay?" + base + ("&mode=direct" if fmt == ".ts" else "&mode=mp4"), "live": True})
             return out
         ext = os.path.splitext(urllib.parse.urlsplit(d["url"]).path)[1].lower()
         if kind == "replay":
@@ -2303,6 +2513,18 @@ class Luciole:
     def save_progress(self, q, body):
         kind, item_id = body.get("kind"), to_int(body.get("id"))
         pos, dur = to_float(body.get("position"), 0), to_float(body.get("duration"), 0)
+        if kind == "rec":                                # enregistrement : position et « vu »
+            done = 1 if dur and pos / dur >= DONE_RATIO else 0
+            with self.db:
+                self.db.execute("UPDATE recording SET pos=?, seen=MAX(seen, ?) WHERE id=?", (int(pos), done, item_id))
+            return {"done": bool(done)}
+        if kind == "keep":                               # Regarder et garder : la reprise est celle du film ou de l'épisode
+            row = self.db.execute("SELECT kind, ref, series FROM download WHERE id=?", (item_id,)).fetchone()
+            if not row:
+                raise ApiError(404, "téléchargement inconnu")
+            kind, item_id = row["kind"], row["ref"]
+            if kind == "episode":
+                body = dict(body, series_id=row["series"])
         if kind not in ("movie", "episode") or not item_id:
             raise ApiError(400, "kind (movie|episode) et id sont requis")
         done = 1 if dur and pos / dur >= DONE_RATIO else 0
@@ -2605,6 +2827,8 @@ ROUTES = {
     ("GET", "/api/play"): "play",
     ("GET", "/api/webplay"): "webplay",
     ("POST", "/api/progress"): "save_progress",
+    ("POST", "/api/keep"): "keep_start",
+    ("GET", "/api/recordings/library"): "recording_library",
     ("GET", "/api/history"): "history",
     ("DELETE", "/api/history"): "delete_history",
     ("GET", "/api/watchlist"): "watchlist",
@@ -2775,6 +2999,10 @@ def make_handler(app):
                 return self._json(200, {"ok": True, "stopped": relay.stop_all()})
             if url.path.startswith("/media/") and self.command in ("GET", "HEAD"):
                 return self._media(url.path[7:])
+            if url.path.startswith("/rec/") and self.command in ("GET", "HEAD"):
+                return self._rec(url.path[5:])
+            if url.path.startswith("/keep/") and self.command in ("GET", "HEAD"):
+                return self._keep(url.path[6:])
             if url.path == "/api/art/upload" and self.command == "POST":
                 return self._upload(q)
             name = ROUTES.get((self.command, url.path))
@@ -2833,18 +3061,33 @@ def make_handler(app):
             """Lecture dans la page web. mode=direct : le flux tel quel (le lecteur du navigateur le décode) ;
             mode=mp4 : ffmpeg le recopie en MP4 (vidéo telle quelle, son en AAC). Une connexion par abonnement."""
             mode = q.get("mode") or "mp4"
+            what = "%s %s" % (q.get("kind") or "live", q.get("id") or "")
             try:
                 t = app.relay_target(q)
             except ApiError as e:
+                log.warning("lecture web %s refusée : %s", what, e)
                 return self._json(e.status, {"error": str(e)})
             src, url = t["src"], t["input"]
+            # le fournisseur met parfois quelques secondes à fermer la connexion précédente (lecture ou
+            # téléchargement qui vient de s'arrêter) : on réessaie pendant 20 s avant d'abandonner
+            deadline = time.time() + 20
             if mode == "direct":
-                try:
-                    resp, handle = relay.open_direct(src, url, UA, self.headers.get("Range"))
-                except urllib.error.HTTPError as e:
-                    return self._json(502, {"error": "le fournisseur refuse la lecture (code %d)" % e.code})
-                except OSError as e:
-                    return self._json(502, {"error": "fournisseur injoignable : %s" % e})
+                while True:
+                    try:
+                        resp, handle = relay.open_direct(src, url, UA, self.headers.get("Range"))
+                        break
+                    except urllib.error.HTTPError as e:
+                        if time.time() < deadline and e.code in downloads.REFUSED:
+                            time.sleep(2)
+                            continue
+                        log.warning("lecture web %s : le fournisseur refuse (code %d)", what, e.code)
+                        return self._json(502, {"error": "le fournisseur refuse la lecture (code %d)" % e.code})
+                    except OSError as e:
+                        if time.time() < deadline:
+                            time.sleep(2)
+                            continue
+                        log.warning("lecture web %s : fournisseur injoignable (%s)", what, e)
+                        return self._json(502, {"error": "fournisseur injoignable : %s" % e})
                 self.send_response(resp.status)
                 for h in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
                     if resp.headers.get(h):
@@ -2858,8 +3101,20 @@ def make_handler(app):
                 if not relay.have_ffmpeg():
                     return self._json(503, {"error": "ffmpeg n'est pas installé sur le serveur"})
                 sub = q.get("sub")
-                handle = relay.start(src, url, UA, ss=to_int(q.get("ss")), audio=to_int(q.get("audio")),
-                                     sub=to_int(sub) if sub not in (None, "") else None, subkey=q.get("sk"))
+                first = b""
+                while True:
+                    handle = relay.start(src, url, UA, ss=to_int(q.get("ss")), audio=to_int(q.get("audio")),
+                                         sub=to_int(sub) if sub not in (None, "") else None, subkey=q.get("sk"))
+                    first = handle.stdout.read(65536)      # ffmpeg n'a rien sorti : flux refusé ou pas encore libre
+                    if first:
+                        break
+                    err = relay.last_error(handle)
+                    relay.release(src, handle)
+                    if time.time() < deadline:
+                        time.sleep(2)
+                        continue
+                    log.warning("lecture web %s : ffmpeg n'a rien reçu (%s)", what, err or "flux vide")
+                    return self._json(502, {"error": "flux indisponible" + (" : " + err if err else "")})
                 self.send_response(200)
                 self.send_header("Content-Type", "video/mp4")
                 self.send_header("Cache-Control", "no-store")
@@ -2867,6 +3122,11 @@ def make_handler(app):
                 self.end_headers()
                 self.close_connection = True
                 reader = handle.stdout
+                try:
+                    self.wfile.write(first)
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    relay.release(src, handle)
+                    return
             try:
                 while True:
                     chunk = reader.read(65536)
@@ -2877,6 +3137,174 @@ def make_handler(app):
                 pass                                    # le navigateur a changé de titre, avancé, ou fermé la page
             finally:
                 relay.release(src, handle)
+                if src is not None:
+                    app.dl.busy.freed[src] = time.time()   # le téléchargement qui reprend laissera le temps de fermer
+                    app.dl.wake.set()
+
+        def _range(self, size):
+            """(début, fin) demandés, None si la demande est invalide (réponse 416 déjà envoyée)."""
+            start, end = 0, size - 1
+            rng = self.headers.get("Range")
+            if rng:
+                m = re.match(r"bytes=(\d*)-(\d*)$", rng.strip())
+                if not m or (not m.group(1) and not m.group(2)) or (m.group(1) and int(m.group(1)) >= size):
+                    self.send_response(416)
+                    self.send_header("Content-Range", "bytes */%d" % size)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return None
+                if m.group(1):
+                    start = int(m.group(1))
+                    if m.group(2):
+                        end = min(int(m.group(2)), size - 1)
+                else:
+                    start = max(0, size - int(m.group(2)))
+            return start, end
+
+        def _rec(self, raw):
+            """Un enregistrement terminé (/rec/12.mkv), ou celui qui s'écrit en ce moment (/rec/live/12.ts)."""
+            if raw.startswith("live/"):
+                return self._rec_live(to_int(raw[5:].split(".")[0]))
+            r = app.db.execute("SELECT path FROM recording WHERE id=? AND state='fini'", (to_int(raw.split(".")[0]),)).fetchone()
+            if not r or not r["path"] or not os.path.isfile(r["path"]):
+                return self._json(404, {"error": "enregistrement introuvable"})
+            return self._file(r["path"])
+
+        def _rec_live(self, rid):
+            """L'enregistrement en cours, servi au fur et à mesure qu'il s'écrit (from=live : près du direct ;
+            from=start : depuis le début). Une seule connexion chez le fournisseur : celle de l'enregistrement."""
+            q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+            p = app.dl.rec_procs.get(rid)
+            if not p:
+                return self._json(404, {"error": "cet enregistrement n'est plus en cours"})
+            proc, part = p[0], p[1]
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp2t")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            if self.command == "HEAD":
+                return
+            for _ in range(50):                         # ffmpeg crée le fichier une fois le flux reconnu
+                if os.path.exists(part) or proc.poll() is not None:
+                    break
+                time.sleep(0.2)
+            try:
+                with open(part, "rb") as f:
+                    if q.get("from") != "start":
+                        size = os.path.getsize(part)
+                        f.seek(max(0, (size - 3 * 1024 * 1024) // 188 * 188))   # ~3 Mo avant le direct, aligné sur un paquet TS
+                    idle = 0
+                    while True:
+                        chunk = f.read(262144)
+                        if chunk:
+                            idle = 0
+                            self.wfile.write(chunk)
+                            continue
+                        if proc.poll() is not None:
+                            break                       # enregistrement terminé
+                        idle += 1
+                        if idle > 150:                  # 30 s sans rien : le flux est coupé
+                            break
+                        time.sleep(0.2)
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+
+        def _keep(self, raw):
+            """« Regarder et garder » : le fichier qui se télécharge, lisible pendant le téléchargement.
+            Un passage pas encore reçu est demandé en priorité au fil de téléchargement, puis attendu."""
+            jid = to_int(raw.split(".")[0])
+            row = app.db.execute("SELECT * FROM download WHERE id=? AND watch=1", (jid,)).fetchone()
+            if not row or row["state"] == "annule":
+                return self._json(404, {"error": "téléchargement inconnu"})
+            path = app.dl.watch_path(app.db, row)
+            size = row["size"] or 0
+            if row["state"] == "fini" or not size:
+                if row["state"] == "fini" and os.path.isfile(path):
+                    return self._file(path)
+                if not size:                            # taille pas encore connue : on attend qu'elle arrive
+                    for _ in range(100):
+                        time.sleep(0.2)
+                        row = app.db.execute("SELECT * FROM download WHERE id=?", (jid,)).fetchone()
+                        if row["size"]:
+                            break
+                    size = row["size"] or 0
+                    if not size:
+                        return self._json(503, {"error": "le téléchargement ne démarre pas"})
+            rg = self._range(size)
+            if rg is None:
+                return
+            start, end = rg
+            mime = MEDIA_MIME.get("." + (row["ext"] or "mkv").lower(), "application/octet-stream")
+            extra = {"Accept-Ranges": "bytes", "Cache-Control": "no-store"}
+            if self.headers.get("Range"):
+                extra["Content-Range"] = "bytes %d-%d/%d" % (start, end, size)
+            self._headers(206 if self.headers.get("Range") else 200, mime, end - start + 1, extra)
+            if self.command == "HEAD":
+                return
+            pos, waited = start, 0.0
+            try:
+                fh = None
+                while pos <= end:
+                    covered = downloads.covered_until(app.dl.got(jid), pos)
+                    if covered <= pos:
+                        st = app.db.execute("SELECT state FROM download WHERE id=?", (jid,)).fetchone()
+                        if not st or st["state"] == "annule":
+                            break
+                        if st["state"] == "fini":
+                            covered = size
+                        else:
+                            app.dl.want[jid] = pos          # la lecture est ici : le téléchargement y va d'abord
+                            app.dl.wake.set()
+                            time.sleep(0.25)
+                            waited += 0.25
+                            if waited > 120:
+                                break
+                            continue
+                    waited = 0.0
+                    if fh is None:
+                        fh = open(app.dl.watch_path(app.db, app.db.execute("SELECT * FROM download WHERE id=?",
+                                                                            (jid,)).fetchone()), "rb")
+                    fh.seek(pos)
+                    n = min(262144, covered - pos, end + 1 - pos)
+                    data = fh.read(n)
+                    if not data:
+                        time.sleep(0.25)
+                        continue
+                    self.wfile.write(data)
+                    pos += len(data)
+                if fh:
+                    fh.close()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+
+        def _file(self, path):
+            """Sert un fichier du serveur, en gérant les sauts dans le flux."""
+            size = os.path.getsize(path)
+            rg = self._range(size)
+            if rg is None:
+                return
+            start, end = rg
+            mime = MEDIA_MIME.get(os.path.splitext(path)[1].lower(), "application/octet-stream")
+            extra = {"Accept-Ranges": "bytes", "Cache-Control": "no-store"}
+            if self.headers.get("Range"):
+                extra["Content-Range"] = "bytes %d-%d/%d" % (start, end, size)
+            self._headers(206 if self.headers.get("Range") else 200, mime, end - start + 1, extra)
+            if self.command == "HEAD":
+                return
+            try:
+                with open(path, "rb") as fh:
+                    fh.seek(start)
+                    left = end - start + 1
+                    while left > 0:
+                        chunk = fh.read(min(262144, left))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        left -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
 
         def _media(self, raw):
             """Sert un fichier de la médiathèque, en gérant les sauts dans le flux."""

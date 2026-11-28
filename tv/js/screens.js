@@ -72,7 +72,7 @@ var App = {
       home: HomeScreen, live: LiveScreen, search: SearchScreen, settings: SettingsScreen, library: LibraryScreen,
       vod: function () { return CatalogScreen('vod'); }, series: function () { return CatalogScreen('series'); },
       later: function () { return WatchlistScreen('all'); }, history: function () { return HistoryScreen('all'); },
-      downloads: DownloadsScreen
+      downloads: DownloadsScreen, recordings: RecordingsScreen
     }[name];
     if (make) Router.replaceAll(make());
   },
@@ -105,6 +105,12 @@ var App = {
     Router.push(PlayerScreen({ mode: 'live', channels: channels, index: index, ctx: ctx || null }));
   },
   playReplay: function (channel, prog) { Router.push(PlayerScreen({ mode: 'replay', channel: channel, prog: prog })); },
+  playRecording: function (id) {
+    API.get('/api/recordings/library').then(function (d) {
+      var r = d.recordings.filter(function (x) { return x.id === id; })[0];
+      if (r) Router.push(PlayerScreen({ mode: 'rec', item: r, fromStart: true }));
+    }).catch(function (e) { Toast.show(e.message); });
+  },
   playMovie: function (item, fromStart) { Router.push(PlayerScreen({ mode: 'movie', item: item, fromStart: fromStart })); },
   // un bonus ou une bande-annonce du film : même lecteur, sans reprise ni historique
   playExtra: function (movie, extra) { Router.push(PlayerScreen({ mode: 'movie', item: movie, extra: extra, fromStart: true })); },
@@ -985,14 +991,13 @@ function GuideScreen(o) {
         .filter(Boolean).map(esc).join(' <span style="opacity:.45">|</span> ') + '</div>' +
       '<div class="scroll-y pd-plot" data-pad="40">' +
       (p.desc ? esc(p.desc) : '<span style="color:var(--muted)">' + tr('Pas de résumé pour ce programme.') + '</span>') +
-      '</div>' + (p.stop > nowSec() ? '<div class="pd-actions"><div class="btn primary focusable" data-act="pd-rec" data-key="pd-rec" data-default>' +
-        ICON.rec + trRec() + '</div></div>' : '') + '</div>') };
+      '</div>' + recActionsHTML(ch, p, true) + '</div>') };
     ov.onEnter = function (n) {
-      if (n && n.getAttribute('data-act') === 'pd-rec') { Router.closeOverlay(); return recordProgram(ch, p); }
+      if (n && n.getAttribute('data-act') === 'pd-rec') { Router.closeOverlay(); return recordProgram(ch, p, null, n.getAttribute('data-mode')); }
       Router.closeOverlay();
     };
     Router.overlay(ov);
-    if (p.stop > nowSec()) Focus.first(ov.el);
+    if ($('.pd-actions', ov.el)) Focus.first(ov.el);
   }
   s.show = function (returning) {
     if (!returning) { whenLabel(); load(true); } else { renderTime(); showInfo(); }
@@ -1391,6 +1396,11 @@ function PlayerScreen(o) {
       $('#p-title', s.el).textContent = o.prog.title || o.channel.name;
       $('#p-sub', s.el).textContent = hhmm(o.prog.start) + ' – ' + hhmm(o.prog.stop) +
         (o.prog.categ ? ' | ' + o.prog.categ : '');
+    } else if (o.mode === 'rec') {
+      setPoster(o.item.image || o.item.logo, !!o.item.image);
+      $('#p-title', s.el).textContent = o.item.title;
+      $('#p-sub', s.el).textContent = o.item.chan_name + ' · ' + dayLabel(o.item.start) + ' ' + hhmm(o.item.start) + ' – ' + hhmm(o.item.stop) +
+        (o.item.state === 'encours' ? '   |   ' + tr('Enregistrement en cours') : '');
     } else if (o.mode === 'movie') {
       setPoster(o.item.poster);
       $('#p-title', s.el).textContent = o.extra ? tr(o.extra.title) : o.item.name;
@@ -1421,7 +1431,7 @@ function PlayerScreen(o) {
     var d = Player.duration() || cur.duration || 0, pos = done ? d : Player.position();
     if (!d || pos < 5) return;
     lastSaved = Date.now();
-    var body = { kind: o.mode === 'movie' ? 'movie' : 'episode', id: cur.id, position: pos, duration: d };
+    var body = { kind: o.mode === 'rec' ? 'rec' : o.mode === 'movie' ? 'movie' : 'episode', id: cur.id, position: pos, duration: d };
     if (o.mode === 'episode') body.series_id = o.series.id;
     API.post('/api/progress', body).catch(function () {});
   }
@@ -1443,6 +1453,8 @@ function PlayerScreen(o) {
       cur = { id: o.channel.id, duration: o.prog.stop - o.prog.start };
       base = resumeAt !== null ? Math.max(0, Math.floor(resumeAt / 60) * 60) : 0; resumeAt = null;
       vodInfo(); q = '/api/play?kind=replay&id=' + o.channel.id + '&start=' + (o.prog.start + base) + '&stop=' + o.prog.stop;
+    } else if (o.mode === 'rec') {
+      cur = { id: o.item.id, duration: o.item.end - o.item.begin }; vodInfo();
     } else if (o.extra) {
       cur = o.item; vodInfo(); q = '/api/play?kind=extra&id=' + o.extra.id;
     } else if (o.mode === 'movie') {
@@ -1462,11 +1474,27 @@ function PlayerScreen(o) {
     // zapping : l'adresse de la chaîne voisine est souvent déjà connue (préparée pendant la lecture précédente) ;
     // on lance alors le flux tout de suite, et la demande au serveur ne sert plus qu'à « Chaînes récentes »
     var known = live && !retries && LiveUrls.get(cur.id);
-    var ask = known ? Promise.resolve(known) : API.get(q);
-    if (known) API.get(q).catch(function () {});
+    var ask = q ? (known ? Promise.resolve(known) : null) : null;
+    if (o.mode === 'rec') {               // enregistrement : le fichier du serveur (celui qui s'écrit, si en cours)
+      ask = Promise.resolve({ url: o.item.url + (o.item.state === 'encours' ? '?from=start' : ''), local: true,
+        start: resumeAt === null && !o.fromStart && !o.item.seen ? o.item.pos || 0 : 0 });
+    } else if (o.keep && cur && cur.id === o.keep.ref) {   // Regarder et garder : lu depuis le serveur pendant qu'il se télécharge
+      ask = Promise.resolve({ url: o.keep.url, local: true, start: o.fromStart ? 0 : o.keep.start || 0 });
+    }
+    if (!ask) ask = API.get(q);
+    if (known) API.get(q).then(function (d) {
+      // la chaîne s'enregistre en ce moment : on la regarde depuis l'enregistrement (pas de seconde connexion)
+      if (d.recording && alive && myIdx === idx && Player.url !== API.media(d.url)) {
+        LiveUrls.drop(cur.id);
+        Player.play(API.media(d.url), Object.assign(callbacks(), { live: true, rect: { x: 0, y: 0, w: 1920, h: 1080 },
+          display: displayPref(), buffer: Store.get('liveBuffer', 3) }));
+        Toast.show(tr('Lecture depuis l’enregistrement en cours'));
+      }
+    }).catch(function () {});
     ask.then(function (d) {
       if (!alive || myIdx !== idx) return;
       if (live && !d.local) LiveUrls.put(cur.id, d);
+      if (live && d.recording) Toast.show(tr('Lecture depuis l’enregistrement en cours'));
       curVer = d.version || null; verLeft = d.left || 0; verLabel = d.version_label || '';
       if (d.local && d.playable === false) setStatus('<div class="warn">' + esc(d.note || tr('Format non lu par le téléviseur')) + '</div>');
       Player.play(d.local ? API.media(d.url) : d.url, Object.assign(callbacks(), {
@@ -1849,10 +1877,7 @@ function PlayerScreen(o) {
       actions = '<div class="btn primary focusable" data-act="pd-replay" data-key="pd-replay" data-default>' +
         ICON.restart + tr(cur ? 'Depuis le début' : 'Voir en replay') + '</div>';
     }
-    if (!past) {
-      actions += '<div class="btn focusable" data-act="pd-rec" data-key="pd-rec"' + (actions ? '' : ' data-default') + '>' +
-        ICON.rec + trRec() + '</div>';
-    }
+    actions += recActionsHTML(ch, p, !actions, true);
     if (actions) actions = '<div class="pd-actions">' + actions + '</div>';
     var ov = { el: el('<div class="panel pd float">' +
       (p.image ? '<div class="pd-art"><img src="' + esc(API.img(p.image)) + '" alt="" onerror="this.parentNode.remove()"></div>' : '') +
@@ -1867,7 +1892,7 @@ function PlayerScreen(o) {
         App.playReplay(ch, p);
         return;
       }
-      if (n && n.getAttribute('data-act') === 'pd-rec') { Router.closeOverlay(); return recordProgram(ch, p); }
+      if (n && n.getAttribute('data-act') === 'pd-rec') { Router.closeOverlay(); return recordProgram(ch, p, null, n.getAttribute('data-mode')); }
       Router.closeOverlay();
     };
     Router.overlay(ov);
@@ -2176,6 +2201,7 @@ function PlayerScreen(o) {
     document.body.classList.remove('overlay-up');
     Player.stop();
     if (!live) Now.clear();
+    if (o.keep) setTimeout(function () { keepDecision(o.keep); }, 60);    // garder, supprimer ou plus tard
   };
   s.suspend = function () { save(); Player.suspend(); };
   s.resume = function () { Player.restore(); lastTick = Date.now(); showUI(); };
@@ -2383,6 +2409,7 @@ function MovieScreen(id) {
       '<div class="actions" data-group="act"' + (people.length ? ' data-nav-down="cast"' : '') + '><button class="btn focusable" data-default data-act="play" data-key="play">' +
       ICON.play + tr(resumable ? 'Reprendre' : 'Regarder') + '</button>' +
       (resumable ? '<button class="btn focusable" data-act="restart" data-key="restart">' + tr('Depuis le début') + '</button>' : '') +
+      (m.downloadable ? '<button class="btn focusable" data-act="keep" data-key="keep">' + ICON.download + tr('Regarder et garder') + '</button>' : '') +
       (m.local_trailer || m.trailer ? '<button class="btn focusable" data-act="trailer" data-key="trailer">' + ICON.film + tr('Bande-annonce') + '</button>' : '') +
       versionButtonHTML(m) + othersButtonHTML(m) + extrasButtonHTML(m) +
       (m.downloadable ? '<button class="btn square focusable" data-act="download" data-key="download" aria-label="' + tr('Télécharger sur le serveur') + '">' + ICON.download + '</button>' : '') +
@@ -2407,6 +2434,9 @@ function MovieScreen(id) {
     if (act === 'extras') extrasPanel(m);
     if (act === 'others') othersPanel(m);
     if (act === 'download') downloadMenu('movie', m);
+    if (act === 'keep') watchAndKeep({ kind: 'movie', id: m.id }, function (k) {
+      Router.push(PlayerScreen({ mode: 'movie', item: m, keep: k }));
+    });
     if (act === 'later') App.toggleWatchlist(m, function () { keepFocus(s.el, render); });
     if (act === 'fav') App.toggleFav(m, function () { keepFocus(s.el, render); });
     if (act === 'library') libraryAction('movie', m, function () { keepFocus(s.el, render); });
@@ -2504,7 +2534,19 @@ function SeriesScreen(id) {
     if (act === 'extras') return extrasPanel(d);
     if (act === 'cast') return castPanel(d);
     if (act === 'others') return othersPanel(d);
-    if (act === 'download') return downloadMenu('series', d, (d.seasons || []).map(function (x) { return x.season; }));
+    if (act === 'download') {
+      // « Regarder et garder » : l'épisode à reprendre (ou le premier pas encore vu)
+      var ep = (d.resume && flat.filter(function (e) { return e.id === d.resume.episode_id; })[0]) ||
+        flat.filter(function (e) { return !(e.progress && e.progress.done); })[0] || flat[0];
+      return downloadMenu('series', d, (d.seasons || []).map(function (x) { return x.season; }), ep && {
+        label: tr('Regarder et garder : S{s} · É{e}', { s: ep.season, e: ep.episode }),
+        go: function () {
+          watchAndKeep({ kind: 'episode', id: ep.id, series: d.id, ext: ep.ext }, function (k) {
+            Router.push(PlayerScreen({ mode: 'episode', series: series(), episodes: [ep], index: 0, keep: k }));
+          });
+        }
+      });
+    }
     if (act === 'later') return App.toggleWatchlist(d, function () { keepFocus(s.el, render); });
     if (act === 'fav') return App.toggleFav(d, function () { keepFocus(s.el, render); });
     if (act === 'library') return libraryAction('series', d, function () { keepFocus(s.el, render); });
@@ -3018,7 +3060,23 @@ function SearchScreen() {
    TÉLÉCHARGEMENTS ET ENREGISTREMENTS (tout se passe sur le serveur)
    ===================================================================== */
 var DL_STATE = { attente: 'En attente', encours: 'En cours', pause: 'En pause', fini: 'Terminé', erreur: 'Erreur', annule: 'Annulé',
-  prevu: 'Programmé', recupere: 'Récupération du replay', manque: 'Manqué' };
+  prevu: 'Programmé', recupere: 'Récupération du replay', manque: 'Manqué', range: 'Rangement…' };
+/* avancement d'un enregistrement : en direct d'après l'heure (marges comprises), depuis le replay d'après la durée reçue */
+function recProgress(r, now) {
+  var total = Math.max(1, r.end - r.begin), from = 0, pct = 0, left = 0;
+  if (r.state === 'encours') {
+    from = r.began > r.begin ? Math.min(100, (r.began - r.begin) * 100 / total) : 0;   // début manqué
+    pct = Math.min(100, Math.max(0, (now - r.begin) * 100 / total));
+    left = Math.max(0, r.end - now);
+  } else if (r.state === 'recupere') {
+    pct = Math.min(100, r.secs * 100 / total);
+  } else return null;
+  return { from: from, pct: pct, left: left };
+}
+function recBarHTML(pr) {
+  return '<div class="bar dlbar recbar"><b style="width:' + pr.from.toFixed(1) + '%"></b><i style="left:' + pr.from.toFixed(1) + '%;width:' +
+    Math.max(0, pr.pct - pr.from).toFixed(1) + '%"></i></div>';
+}
 function DownloadsScreen() {
   var s = baseScreen('downloads', headerHTML('downloads') +
     pageHead(tr('Téléchargements'), tr('Sur le serveur, jamais sur le téléviseur')) +
@@ -3032,33 +3090,42 @@ function DownloadsScreen() {
   function jobRow(j) {
     var pct = j.size ? Math.min(100, Math.floor(j.done * 100 / j.size)) : 0;
     var bits = [tr(DL_STATE[j.state] || j.state)];
+    if (j.watch && j.state === 'fini') bits = [tr('À trier')];
     if (j.state === 'encours') bits.push(pct + ' %', fmtSize(j.done) + (j.size ? ' / ' + fmtSize(j.size) : ''), j.speed ? fmtSize(j.speed) + '/s' : '');
     else if (j.size) bits.push(fmtSize(j.size));
     if (j.reason && j.state === 'attente') bits.push(tr(j.reason));
     if (j.error) bits.push(j.error);
+    if (j.watch && j.days_left != null) bits.push(tr(j.days_left > 1 ? 'effacé dans {n} jours' : 'effacé dans {n} jour', { n: j.days_left }));
     if (j.provider && j.state !== 'fini') bits.push(j.provider);
     return '<div class="set-row focusable dlrow st-' + j.state + '" data-job="' + j.id + '" data-key="j:' + j.id + '"><div>' +
-      (j.kind === 'replay' ? ICON.rec : ICON.download) + ' ' + esc(j.title) +
+      (j.watch ? ICON.play : ICON.download) + ' ' + esc(j.title) +
       '<small>' + esc(bits.filter(Boolean).join(' · ')) + '</small>' +
       (j.state === 'encours' || j.state === 'attente' && j.done ? bar(j.done, j.size) : '') + '</div></div>';
   }
   function recRow(r) {
     var when = dayLabel(r.start) + ' ' + hhmm(r.start) + ' – ' + hhmm(r.stop);
     var bits = [tr(DL_STATE[r.state] || r.state), r.mode === 'replay' ? tr('depuis le replay') : tr('en direct')];
+    var pr = recProgress(r, nowSec());
+    if (pr && r.state === 'encours') bits.push(tr('fin à {h}', { h: hhmm(r.end) }), tr('encore {d}', { d: dur(pr.left) }));
+    if (pr && r.state === 'recupere') bits.push(Math.round(pr.pct) + ' %');
     if (r.size && r.state !== 'prevu') bits.push(fmtSize(r.size));
     if (r.error) bits.push(r.error);
     return '<div class="set-row focusable dlrow st-' + r.state + '" data-rec="' + r.id + '" data-key="r:' + r.id + '"><div>' +
-      ICON.rec + ' ' + esc(r.title) + '<small>' + esc(r.chan_name + ' · ' + when + ' · ' + bits.filter(Boolean).join(' · ')) + '</small></div></div>';
+      ICON.rec + ' ' + esc(r.title) + '<small>' + esc(r.chan_name + ' · ' + when + ' · ' + bits.filter(Boolean).join(' · ')) + '</small>' +
+      (pr ? recBarHTML(pr) : '') + '</div></div>';
   }
   function render() {
     var h = '';
     if (data.problem) h += '<div class="dl-warn">' + esc(tr('Dossier des téléchargements : {e}', { e: data.problem })) + '<br>' +
       esc(tr('À régler dans la page web : Configuration › Stockage.')) + '</div>';
-    h += '<div class="set-title">' + tr('Enregistrements') + '</div>' +
-      (data.recordings.length ? data.recordings.map(recRow).join('') :
-        '<div class="dl-empty">' + tr('Aucun enregistrement. Dans le guide, choisissez un programme à venir puis « Enregistrer ».') + '</div>');
-    var jobs = data.jobs.filter(function (j) { return j.kind !== 'replay' || j.state !== 'fini'; });
-    h += '<div class="set-title">' + tr('Téléchargements') + '</div>' +
+    var recs = data.recordings.filter(function (r) { return r.state !== 'fini'; });
+    h += '<div class="set-title">' + tr('Enregistrements programmés') + '</div>' +
+      (recs.length ? recs.map(recRow).join('') :
+        '<div class="dl-empty">' + tr('Rien de programmé. Dans le guide, choisissez un programme puis « Enregistrer » ; ce qui est enregistré est dans Enregistrements.') + '</div>');
+    var sort = data.jobs.filter(function (j) { return j.watch && (j.keep === '' || j.keep === 'trier') && j.state !== 'annule'; });
+    if (sort.length) h += '<div class="set-title">' + tr('À trier') + (data.window ? '' : '') + '</div>' + sort.map(jobRow).join('');
+    var jobs = data.jobs.filter(function (j) { return sort.indexOf(j) < 0; });
+    h += '<div class="set-title">' + tr('Téléchargements') + (data.window ? '<span class="set-sub">' + esc(tr('plage horaire {w}', { w: data.window })) + '</span>' : '') + '</div>' +
       (jobs.length ? jobs.map(jobRow).join('') :
         '<div class="dl-empty">' + tr('Aucun téléchargement. Dans la fiche d’un film ou d’une série : « Télécharger ».') + '</div>');
     box.innerHTML = h;
@@ -3066,7 +3133,7 @@ function DownloadsScreen() {
   }
   function load(first) {
     Promise.all([API.get('/api/downloads'), API.get('/api/recordings')]).then(function (r) {
-      data = { jobs: r[0].jobs, problem: r[0].problem, recordings: r[1].recordings };
+      data = { jobs: r[0].jobs, problem: r[0].problem, window: r[0].window, recordings: r[1].recordings };
       if (Router.screen() === s && !Router.overlays.length) keepFocus(s.el, render); else if (first) render();
     }).catch(function (e) { box.innerHTML = errorHTML(e.message); });
   }
@@ -3083,21 +3150,36 @@ function DownloadsScreen() {
     if (jid) {
       var j = data.jobs.filter(function (x) { return String(x.id) === jid; })[0]; if (!j) return;
       var o = [];
+      if (j.watch && j.state !== 'annule') {
+        o.push(['watch', 'Regarder']);
+        if (j.keep !== 'garder') o.push(['keep', 'Garder dans ma bibliothèque']);
+        o.push(['discard', 'Supprimer']);
+      }
+      if (j.state === 'attente' && !j.force) o.push(['now', 'Lancer maintenant']);
       if (j.state === 'attente' || j.state === 'encours') o.push(['pause', 'Mettre en pause']);
       if (j.state === 'pause' || j.state === 'erreur') o.push(['resume', 'Reprendre']);
-      if (j.state !== 'fini' && j.state !== 'annule') o.push(['cancel', 'Annuler']);
-      if (j.state === 'fini' || j.state === 'annule' || j.state === 'erreur') o.push(['remove', 'Retirer de la liste']);
+      if (!j.watch && j.state !== 'fini' && j.state !== 'annule') o.push(['cancel', 'Annuler']);
+      if (!j.watch && (j.state === 'fini' || j.state === 'annule' || j.state === 'erreur')) o.push(['remove', 'Retirer de la liste']);
       return o.length && menu(j.title, o, function (v) {
+        if (v === 'watch') {
+          return watchAndKeep({ kind: j.kind, id: j.ref, series: j.series, ext: j.ext }, function (k) {
+            if (j.kind === 'movie') Router.push(PlayerScreen({ mode: 'movie', item: { id: j.ref, name: j.title }, keep: k }));
+            else Router.push(PlayerScreen({ mode: 'episode', series: { id: j.series, name: j.title }, index: 0, keep: k,
+              episodes: [{ id: j.ref, season: j.season, episode: j.episode, ext: j.ext, title: j.title }] }));
+          });
+        }
         API.post('/api/downloads/action', { id: j.id, action: v }).then(function () { load(); }).catch(function (e) { Toast.show(e.message); });
       });
     }
     if (rid) {
       var r = data.recordings.filter(function (x) { return String(x.id) === rid; })[0]; if (!r) return;
       var ro = [];
-      if (r.state === 'prevu' || r.state === 'attente') ro.push(['cancel', 'Annuler l’enregistrement']);
+      if (r.state === 'encours') ro.push(['watch', 'Regarder']);
+      if (r.state === 'prevu' || r.state === 'attente' || r.state === 'recupere') ro.push(['cancel', 'Annuler l’enregistrement']);
       if (r.state === 'encours') ro.push(['cancel', 'Arrêter (garder ce qui est enregistré)']);
-      if (['fini', 'erreur', 'annule', 'manque'].indexOf(r.state) >= 0) ro.push(['remove', 'Retirer de la liste']);
+      if (['erreur', 'annule', 'manque'].indexOf(r.state) >= 0) ro.push(['remove', 'Retirer de la liste']);
       return ro.length && menu(r.title, ro, function (v) {
+        if (v === 'watch') return App.playRecording(r.id);
         API.post('/api/recordings/action', { id: r.id, action: v }).then(function () { load(); }).catch(function (e) { Toast.show(e.message); });
       });
     }
@@ -3111,8 +3193,100 @@ function DownloadsScreen() {
   return s;
 }
 
+/* ===== Enregistrements : ce qui a été enregistré, par chaîne et par date ===== */
+function RecordingsScreen() {
+  var s = baseScreen('recordings', headerHTML('recordings') +
+    pageHead(tr('Enregistrements'), tr('Émissions enregistrées sur le serveur')) +
+    '<div class="page-top"><div class="chips" data-group="chips" data-nav-down="recs"><div class="row"></div></div></div>' +
+    '<div class="reclist scroll-y" data-group="recs" data-nav-up="chips" data-pad="80"></div>' +
+    '<div class="hints right"><span class="hint"><span class="key">OK</span>' + tr('Choix') + '</span>' +
+    '<span class="hint"><span class="key red">' + tr('Rouge') + '</span>' + tr('Supprimer') + '</span></div>');
+  var list = $('.reclist', s.el), chips = $('.chips .row', s.el), items = [], chan = 0;
+  function chipsHTML() {
+    var seen = {}, out = [[0, tr('Toutes')]];
+    items.forEach(function (r) { if (!seen[r.chan]) { seen[r.chan] = 1; out.push([r.chan, r.chan_name]); } });
+    return out.map(function (c) {
+      return '<div class="chip focusable' + (c[0] === chan ? ' active' : '') + '" data-chan="' + c[0] + '" data-key="c:' + c[0] + '">' + esc(c[1]) + '</div>';
+    }).join('');
+  }
+  function row(r) {
+    var length = r.stop - r.start, total = Math.max(1, r.end - r.begin);
+    var meta = [r.chan_name, dayLabel(r.start) + ' ' + hhmm(r.start), dur(length)];
+    if (r.state === 'encours') meta.push(tr('Enregistrement en cours'));
+    else if (r.seen) meta.push(tr('vu'));
+    else if (r.pos > 30) meta.push(tr('{d} restantes', { d: dur(Math.max(0, total - r.pos)) }));
+    var pr = r.state === 'encours' ? recProgress(r, nowSec()) : null;
+    var pct = !pr && !r.seen && r.pos ? Math.min(100, r.pos * 100 / total) : 0;
+    return '<div class="recrow focusable' + (r.state === 'encours' ? ' live' : '') + '" data-rec="' + r.id + '" data-key="rec:' + r.id + '">' +
+      '<div class="rr-art">' + (r.image ? '<img src="' + esc(API.img(r.image)) + '" alt="" onerror="this.remove()">' : '') +
+      logoHTML({ id: r.chan, name: r.chan_name, logo: r.logo }, 'rr-logo') +
+      (r.state === 'encours' ? '<span class="bdg red">● ' + tr('EN COURS') + '</span>' : '') + '</div>' +
+      '<div class="rr-txt"><div class="rr-t">' + esc(r.title) + '</div><div class="rr-m">' + esc(meta.join(' · ')) + '</div>' +
+      (r.desc ? '<div class="rr-d">' + esc(r.desc) + '</div>' : '') +
+      (pr ? recBarHTML(pr) : pct ? '<div class="bar dlbar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' : '') + '</div></div>';
+  }
+  function render() {
+    chips.innerHTML = chipsHTML();
+    var shown = items.filter(function (r) { return !chan || r.chan === chan; });
+    var h = '', last = null;
+    shown.forEach(function (r) {
+      var d = dayLabel(r.start);
+      if (d !== last) { h += '<div class="set-title">' + esc(d) + '</div>'; last = d; }
+      h += row(r);
+    });
+    list.innerHTML = h || '<div class="dl-empty">' + tr('Aucun enregistrement. Dans le guide, choisissez un programme puis « Enregistrer » ; pour une émission passée, « Récupérer ».') + '</div>';
+    var f = list.querySelector('.focusable'); if (f) f.setAttribute('data-default', '');
+  }
+  function load() {
+    API.get('/api/recordings/library').then(function (d) {
+      items = d.recordings;
+      keepFocus(s.el, render);
+    }).catch(function (e) { list.innerHTML = errorHTML(e.message); });
+  }
+  function find(n) { var id = Number(n.getAttribute('data-rec')); return items.filter(function (r) { return r.id === id; })[0]; }
+  function del(r) {
+    confirmDialog(tr('Supprimer « {t} » ?', { t: r.title }), tr('Le fichier est effacé du serveur (NAS).'), tr('Supprimer'), function () {
+      API.post('/api/recordings/action', { id: r.id, action: 'delete' }).then(load).catch(function (e) { Toast.show(e.message); });
+    });
+  }
+  s.onEnter = function (n) {
+    if (n.hasAttribute('data-chan')) { chan = Number(n.getAttribute('data-chan')); return keepFocus(s.el, render); }
+    var r = find(n); if (!r) return;
+    var o = [];
+    if (r.state === 'encours') o.push(['start', 'Regarder depuis le début']);
+    else {
+      if (r.pos > 30 && !r.seen) o.push(['resume', 'Reprendre']);
+      o.push(['start', r.pos > 30 && !r.seen ? 'Depuis le début' : 'Regarder']);
+      o.push([r.seen ? 'unseen' : 'seen', r.seen ? 'Marquer comme non vu' : 'Marquer comme vu']);
+      o.push(['delete', 'Supprimer']);
+    }
+    var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + esc(r.title) + '</div>' +
+      o.map(function (x, i) { return '<div class="opt focusable" data-v="' + x[0] + '"' + (i ? '' : ' data-default') + '><span>' + esc(tr(x[1])) + '</span></div>'; }).join('') +
+      '</div></div>') };
+    placePopMenu($('.popmenu', ov.el), '__none__');
+    ov.onEnter = function (m) {
+      var v = m.getAttribute('data-v'); Router.closeOverlay();
+      if (v === 'resume') return Router.push(PlayerScreen({ mode: 'rec', item: r }));
+      if (v === 'start') return Router.push(PlayerScreen({ mode: 'rec', item: r, fromStart: true }));
+      if (v === 'delete') return del(r);
+      if (v === 'seen' || v === 'unseen') API.post('/api/recordings/action', { id: r.id, action: v }).then(load);
+    };
+    Router.overlay(ov);
+  };
+  s.onKey = function (k) {
+    if (k === KEY.RED && Focus.current && Focus.current.hasAttribute('data-rec')) {
+      var r = find(Focus.current); if (r && r.state !== 'encours') del(r);
+      return true;
+    }
+    return false;
+  };
+  s.show = function () { load(); };
+  list.innerHTML = loadingHTML();
+  return s;
+}
+
 /* bouton « Télécharger » des fiches : la taille d'abord, puis la confirmation, dans un petit menu */
-function downloadMenu(kind, item, seasons) {
+function downloadMenu(kind, item, seasons, keep) {
   var q = kind === 'movie' ? 'kind=movie&id=' + item.id : 'kind=series&id=' + item.id;
   Toast.show(tr('Calcul de la taille…'));
   var asks = [API.get('/api/downloads/estimate?' + q)];
@@ -3122,6 +3296,7 @@ function downloadMenu(kind, item, seasons) {
     if (!r[0].ready) return Toast.show(tr('Dossier des téléchargements : {e}', { e: r[0].problem }) + ' — ' + tr('Configuration › Stockage, dans la page web'));
     var size = function (e) { return e.size ? (e.estimated ? '≈ ' : '') + fmtSize(e.size) : tr('taille inconnue'); };
     var opts = [];
+    if (keep) opts.push(['keep', keep.label]);
     if (kind === 'movie') opts.push(['all', tr('Télécharger le film') + ' · ' + size(r[0])]);
     else {
       (seasons || []).forEach(function (sn, i) {
@@ -3139,6 +3314,7 @@ function downloadMenu(kind, item, seasons) {
     ov.onEnter = function (n) {
       var v = n.getAttribute('data-v'); if (!v) return;
       Router.closeOverlay();
+      if (v === 'keep') return keep.go();
       var body = kind === 'movie' ? { kind: 'movie', id: item.id } :
         v === 'all' ? { kind: 'series', id: item.id } : { kind: 'season', id: item.id, season: Number(v.slice(1)) };
       API.post('/api/downloads/add', body).then(function (d) {
@@ -3149,13 +3325,57 @@ function downloadMenu(kind, item, seasons) {
   }).catch(function (e) { Toast.show(e.message); });
 }
 
-/* bouton « Enregistrer » d'un programme à venir ou en cours */
-function recordProgram(ch, p, done) {
-  API.post('/api/recordings/add', { chan: ch.id, start: p.start, stop: p.stop, title: p.title }).then(function (d) {
-    Toast.show(d.already ? tr('Déjà programmé') :
+/* boutons d'enregistrement d'une fiche de programme :
+   à venir → « Enregistrer » (en direct) et, si la chaîne a du replay, « Récupérer après la diffusion » ;
+   passé (encore dans le replay) → « Récupérer » */
+function recActionsHTML(ch, p, first, bare) {
+  var t = nowSec(), out = '';
+  var btn = function (mode, label, icon, primary) {
+    var b = '<div class="btn' + (primary ? ' primary' : '') + ' focusable" data-act="pd-rec" data-mode="' + mode + '" data-key="pd-rec-' + mode + '"' +
+      (first ? ' data-default' : '') + '>' + icon + label + '</div>';
+    first = false;
+    return b;
+  };
+  if (p.stop > t) {
+    out += btn('direct', trRec(), ICON.rec, !bare);
+    if (ch.archive) out += btn('replay', tr('Récupérer après la diffusion'), ICON.download);
+  } else if (ch.archive && (!ch.archive_days || p.start > t - ch.archive_days * 86400)) {
+    out += btn('replay', tr('Récupérer'), ICON.download, !bare);
+  }
+  return out && !bare ? '<div class="pd-actions">' + out + '</div>' : out;
+}
+function recordProgram(ch, p, done, mode) {
+  API.post('/api/recordings/add', { chan: ch.id, start: p.start, stop: p.stop, title: p.title, mode: mode || 'auto' }).then(function (d) {
+    Toast.show(d.already ? tr('Déjà programmé') : d.past ? tr('Récupération lancée : voir Enregistrements') :
       d.mode === 'replay' ? tr('Programmé : récupéré depuis le replay après la diffusion') : tr('Programmé : enregistré en direct sur le serveur'));
     if (done) done();
   }).catch(function (e) { Toast.show(e.message); });
+}
+
+/* « Regarder et garder » : le serveur télécharge, la TV lit depuis le serveur pendant ce temps */
+function watchAndKeep(body, go) {
+  Toast.show(tr('Préparation…'), 1500);
+  API.post('/api/keep', body).then(function (k) {
+    go({ job: k.job, url: k.url, start: k.start, ref: body.id, title: k.title });
+  }).catch(function (e) { Toast.show(e.message); });
+}
+/* après la lecture : garder (rangé dans la bibliothèque), supprimer, ou plus tard (« À trier », 30 jours) */
+function keepDecision(k) {
+  var opts = [['keep', 'Garder dans ma bibliothèque'], ['discard', 'Supprimer'], ['later', 'Plus tard (À trier, effacé dans 30 jours)']];
+  var ov = { el: el('<div class="pop-back"><div class="popmenu keepask"><div class="lbl">' + esc(k.title || tr('Ce film')) + '</div>' +
+    '<div class="here">' + esc(tr('Le garder sur le serveur ?')) + '</div>' +
+    opts.map(function (o, i) { return '<div class="opt focusable" data-v="' + o[0] + '"' + (i ? '' : ' data-default') + '><span>' + esc(tr(o[1])) + '</span></div>'; }).join('') +
+    '</div></div>') };
+  placePopMenu($('.popmenu', ov.el), '__none__');
+  var decide = function (v) {
+    API.post('/api/downloads/action', { id: k.job, action: v }).then(function () {
+      Toast.show(tr(v === 'keep' ? 'Gardé : il sera rangé dans votre bibliothèque' : v === 'discard' ? 'Supprimé' : 'Dans « À trier » (Téléchargés)'));
+    }).catch(function (e) { Toast.show(e.message); });
+  };
+  var picked = false;
+  ov.onEnter = function (n) { var v = n.getAttribute('data-v'); if (!v) return; picked = true; Router.closeOverlay(); decide(v); };
+  ov.onClose = function () { if (!picked) decide('later'); };          // Retour : on décidera plus tard
+  Router.overlay(ov);
 }
 
 function SettingsScreen() {

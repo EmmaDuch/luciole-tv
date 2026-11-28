@@ -185,7 +185,7 @@
         '<button id="nmount">' + tr('Monter le partage') + '</button><div class="res" id="nres"></div></details>' +
         '<label class="f">' + tr('Dossier des téléchargements') + '<input id="ddir" placeholder="/mnt/luciole/nas/Luciole" value="' + esc(S.dl || '') + '"></label>' +
         '<div class="pickbar"><span id="ppath"></span><button id="pnew">' + tr('Nouveau dossier') + '</button></div><div class="pick" id="plist"></div>' +
-        '<label class="chk"><input type="checkbox" id="dlib" checked> ' + tr('Les montrer aussi dans « Ma bibliothèque » (Films, Séries, Enregistrements)') + '</label>' +
+        '<label class="chk"><input type="checkbox" id="dlib" checked> ' + tr('Les montrer aussi dans « Ma bibliothèque » (Films, Séries)') + '</label>' +
         '<div class="res" id="dres"></div>' + nav('tmdb', tr('Continuer'), null, '<button id="skip">' + tr('Plus tard') + '</button>');
       $('nty').onchange = function () { $('nsmb').hidden = $('nty').value !== 'smb'; $('nshare').placeholder = $('nty').value === 'nfs' ? '/volume1/video' : 'video'; };
       var cur = S.dl || '/mnt/luciole';

@@ -1,5 +1,29 @@
 # Changements
 
+## Remix 33 (branche remix) — enregistrements, « Regarder et garder », plage horaire, corrections du test
+
+- **Écran Enregistrements** : « Enregistrés » dans le menu de la TV (sous TV), « Enregistrements » sur la page web
+  (sous Replay). Par chaîne et par date, avec image, résumé, reprise, « vu » et Supprimer. Ils ne vont plus dans
+  « Ma bibliothèque » (Configuration › Stockage propose de retirer l'ancien dossier).
+- **Deux choix** pour une émission à venir sur une chaîne avec replay : « Enregistrer » (en direct, par défaut) ou
+  « Récupérer après la diffusion ». **Récupérer** une émission passée depuis le replay. Une récupération interrompue
+  reprend à la minute près.
+- **Regarder une chaîne pendant son enregistrement** : depuis l'enregistrement en cours, sans seconde connexion.
+- **Barres de progression** des enregistrements (heure de fin, temps restant, début manqué en grisé, taille qui grandit)
+  et des récupérations ; la tâche interne du replay ne s'affiche plus en double sur la TV.
+- **MKV** : les enregistrements sont rangés en MKV sans réencodage, à partir de la première image complète (plus de
+  début gris dans VLC ; on peut avancer). Réglage pour garder le TS.
+- **Regarder et garder** : le serveur télécharge pendant la lecture ; à la fin Garder, Supprimer ou Plus tard
+  (« À trier », effacé au bout de 30 jours).
+- **Plage horaire des téléchargements** (Stockage) et « Lancer maintenant ».
+- Dossiers **Films gardés / Séries gardées** : les téléchargements et les films gardés y sont rangés.
+- Le serveur **patiente et réessaie** quand le fournisseur n'a pas encore libéré la connexion (lecture et reprise d'un
+  téléchargement) ; les erreurs de lecture de la page web vont dans le journal.
+- Page web : le direct en **M3U8** passe directement par la copie MP4 du serveur.
+- TV : plus de pastille « En cours » dans le menu ; l'heure, plus grande, y est centrée.
+- Stockage : cartes des partages plus larges ; l'explication LXC seulement en cas d'échec ; date du service de montage
+  corrigée. Ma bibliothèque : un long chemin ne passe plus sous « Retirer ».
+
 ## Remix 32 (branche remix) — téléchargements, enregistrements, partages réseau, assistant d'installation
 
 - **Téléchargements sur le serveur** : bouton Télécharger dans la fiche d'un film ou d'une série (TV et page web),
