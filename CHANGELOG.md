@@ -1,5 +1,15 @@
 # Changements
 
+## Remix 31 (branche remix) — surfaces et fenêtres aux couleurs du thème
+
+- TV et page web : fonds, cartes, menu latéral et grille du guide prennent un tout petit reflet de la couleur du thème
+  (vert pour Luciole, bleu pour Océan, etc.) au lieu d'un gris-vert fixe.
+- Toutes les fenêtres partagent la même surface teintée, un léger reflet en haut, le même bord et la même ombre :
+  sur la TV les petits menus, le guide, la fiche d'un programme, la liste des chaînes, le choix du bouquet et les
+  dialogues (code parental…) ; sur la page web les fiches, le menu des pistes, le code parental et les listes
+  déroulantes. La transparence réglable s'applique à toutes celles de la TV.
+- Les derniers panneaux collés au bord (fiche d'un programme dans TV en direct, choix du bouquet) deviennent flottants.
+
 ## Remix 30 (branche remix, TV seulement) — liste des chaînes flottante, transparence réglable
 
 - La liste des chaînes du lecteur (← pendant le direct) devient une fenêtre flottante à gauche ; ← remonte toujours au

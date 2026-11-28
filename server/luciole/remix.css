@@ -168,3 +168,17 @@ a { color:inherit; }
 }
 /* cases à cocher, boutons radio, curseurs : couleur du thème au lieu du bleu du système */
 html { accent-color:var(--accent); }
+
+/* ===== surfaces aux couleurs du thème : un tout petit reflet de l'accent dans les fonds, cartes et fenêtres ===== */
+html.theme-luciole { --bg:#1E2221; --rail:#171B18; --panel:#242927; --card:#292F2D; --card2:#303734; --line:#3A423F; }
+html.theme-ambre { --bg:#202121; --rail:#191918; --panel:#272727; --card:#2B2C2D; --card2:#333435; --line:#3E3F3F; }
+html.theme-ocean { --bg:#1B2126; --rail:#14191E; --panel:#20272E; --card:#242D35; --card2:#2B343E; --line:#343F4A; }
+html.theme-violet { --bg:#1E1F27; --rail:#17181E; --panel:#24252F; --card:#282B35; --card2:#30323E; --line:#3A3C4B; }
+html.theme-corail { --bg:#201F22; --rail:#19171A; --panel:#272529; --card:#2C2A2F; --card2:#343137; --line:#3E3B42; }
+html.theme-menthe { --bg:#1A2225; --rail:#131A1C; --panel:#1F292C; --card:#232E32; --card2:#2A363B; --line:#334146; }
+/* fenêtres (fiches, lecteur, menus, code parental, listes) : même surface teintée, même bord */
+.sheet, .pm-menu, .pincard, ::picker(select), .modal > .sheet {
+  background-color:var(--panel);
+  background-image:linear-gradient(180deg, rgba(var(--accent-rgb), .06) 0%, rgba(var(--accent-rgb), .015) 50%, rgba(var(--accent-rgb), 0) 100%);
+  border:1px solid rgba(var(--accent-rgb), .16);
+}

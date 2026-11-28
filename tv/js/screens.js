@@ -975,7 +975,7 @@ function GuideScreen(o) {
   };
   /* fiche d'un programme à venir */
   function progDetailGuide(ch, p) {
-    var ov = { el: el('<div class="panel pd">' +
+    var ov = { el: el('<div class="panel pd float">' +
       (p.image ? '<div class="pd-art"><img src="' + esc(API.img(p.image)) + '" alt="" onerror="this.parentNode.remove()"></div>' : '') +
       '<div class="pd-day">' + esc(dayLabel(p.start)) + ' · ' + esc(ch.name) + '</div>' +
       '<h2>' + esc(p.title || tr('Programme')) + '</h2>' +
@@ -1667,7 +1667,7 @@ function PlayerScreen(o) {
       var list = [{ id: 'fav', name: tr('Favoris') }, { id: 'all', name: tr('Toutes les chaînes') }].concat(d);
       var curCat = o.ctx ? String(o.ctx.cat) : '';
       // pas la classe « zap » : la mosaïque la cache, et ce choix doit aussi s'ouvrir par-dessus elle
-      var pv = { el: el('<div class="panel left zap-like"><div class="lbl">' + tr('Bouquet') + '</div>' +
+      var pv = { el: el('<div class="panel left zap-like float"><div class="lbl">' + tr('Bouquet') + '</div>' +
         '<div class="scroll-y" data-pad="120">' + list.map(function (c) {
           var here = String(c.id) === curCat;
           return '<div class="zrow focusable' + (here ? ' sel' : '') + '" data-bq="' + esc(c.id) + '" data-key="bq:' + esc(c.id) + '"' +
