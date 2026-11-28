@@ -1571,6 +1571,9 @@ class Luciole:
         rows = self.db.execute(f"SELECT * FROM {table} WHERE id != ? AND norm LIKE ? AND simp(norm) LIKE ? AND {lock.sql(table)} LIMIT 300",
                                (item_id, "%" + word + "%", "%" + key + "%")).fetchall()
         provs = {r["src"]: r["name"] for r in self.db.execute("SELECT src, name FROM provider")}
+        ckind = "vod" if kind == "vod" else "series"
+        cats = {r["id"]: r["name"] or r["orig_name"] or "" for r in
+                self.db.execute("SELECT id, name, orig_name FROM categories WHERE kind=?", (ckind,))}
         out = []
         for r in rows:
             if title_key(r["name"]) != key:
@@ -1589,6 +1592,8 @@ class Luciole:
             out.append({"kind": "movie" if kind == "vod" else "series", "id": r["id"], "name": r["name"],
                         "where": "Médiathèque" if local else (provs.get(r["src"]) or "Fournisseur"), "local": local,
                         "src": 0 if local else r["src"], "quality": q, "tags": tags,
+                        # le nom du bouquet du fournisseur : il porte souvent la qualité (« 4K HDR », « FHD »…)
+                        "bouquet": "" if local else cats.get(str(r["cat"]), ""),
                         "poster": self.img(r["poster"], 240) if r["poster"] else ""})
         out.sort(key=lambda o: (not o["local"], o["where"]))
         return out[:8]
@@ -1604,6 +1609,11 @@ class Luciole:
         item["people"] = self._people_list("movie" if kind == "vod" else "tv", tmdb, item.get("cast"))
         row = self.db.execute(f"SELECT name, year FROM {'vod' if kind == 'vod' else 'series'} WHERE id=?", (item_id,)).fetchone()
         item["others"] = self._same_title(kind, item_id, row["name"], row["year"]) if row else []
+        if item["others"] and item_id < medias.BASE:     # le bouquet de la copie affichée, pour comparer
+            c = self.db.execute(f"SELECT c.name, c.orig_name FROM {'vod' if kind == 'vod' else 'series'} t "
+                                "JOIN categories c ON c.kind = ? AND c.id = t.cat WHERE t.id = ?",
+                                ("vod" if kind == "vod" else "series", item_id)).fetchone()
+            item["bouquet"] = (c["name"] or c["orig_name"] or "") if c else ""
         if over.get("trailer"):
             item["trailer"] = _youtube_id(over["trailer"])
 

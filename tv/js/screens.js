@@ -2003,9 +2003,13 @@ function PlayerScreen(o) {
         : '<div class="opt">' + tr('Piste par défaut') + '</div>') +
       '<div class="lbl">' + tr('Sous-titres') + '</div>' + opt('t', -1, tr('Désactivés'), t.curText < 0) +
       t.text.map(function (a) { return opt('t', a.index, a.label, a.index === t.curText); }).join('');
-    var ov = { el: el('<div class="panel"><h2>' + tr('Image, son et sous-titres') + '</h2><div class="scroll-y" data-pad="60">' + html + '</div></div>') };
+    // un petit menu au-dessus du bouton, comme les versions et le tri (au lieu du panneau à droite)
+    var ov = { el: el('<div class="pop-back"><div class="popmenu tracks"><div class="lbl">' + tr('Image, son et sous-titres') + '</div>' +
+      '<div class="scroll-y" data-pad="40">' + html + '</div></div></div>') };
+    placePopMenu($('.popmenu', ov.el), 'tracks');
     ov.onEnter = function (n) {
       var type = n.getAttribute('data-type'), index = Number(n.getAttribute('data-index'));
+      if (!type) return;
       if (type === 'd') {
         var mode = n.getAttribute('data-index');
         Player.setDisplay(mode); Store.set(displayKey(), mode);
@@ -2636,11 +2640,14 @@ function othersButtonHTML(m) {
   return '<button class="btn focusable" data-act="others" data-key="others">' + tr('Autres sources') + '<span class="ver-n">' + m.others.length + '</span></button>';
 }
 function othersPanel(m) {
-  var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr('Aussi disponible') + '</div>' +
+  // chaque copie : d'où elle vient, puis le nom de son bouquet (la qualité y est souvent écrite) et le titre
+  var here = m.bouquet ? '<div class="here">' + tr('Cette copie : {b}', { b: m.bouquet }) + '</div>' : '';
+  var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr('Aussi disponible') + '</div>' + here +
     '<div class="scroll-y" data-pad="40">' + m.others.map(function (o, i) {
       var sub = [o.quality, (o.tags || []).join(' ')].filter(Boolean).join(' · ');
       return '<div class="opt focusable" data-i="' + i + '"' + (i ? '' : ' data-default') + '><span>' +
         (o.local ? ICON.library || '' : srcBadge(o.src, 'inline')) + ' ' + esc(o.local ? tr('Médiathèque') : o.where) +
+        (o.bouquet ? '<b class="bq"> · ' + esc(o.bouquet) + '</b>' : '') +
         '<small class="t2">' + esc(o.name + (sub ? ' · ' + sub : '')) + '</small></span>' + ICON.arrowRight + '</div>';
     }).join('') + '</div></div></div>') };
   placePopMenu($('.popmenu', ov.el), 'others');
@@ -2678,7 +2685,11 @@ function placePopMenu(menu, act) {
   var anchor = (Router.screen() && $('[data-act="' + act + '"]', Router.screen().el)) || Focus.current;
   if (!anchor || !anchor.getBoundingClientRect) return;
   var r = anchor.getBoundingClientRect(), x = r.left / SCALE, y = r.bottom / SCALE + 12;
-  menu.style.left = Math.round(Math.min(x, 1920 - 760)) + 'px';
+  if (!r.width) {      // bouton caché (barre du lecteur réduite) : en bas à droite, au-dessus des infos
+    menu.style.right = '56px'; menu.style.bottom = '300px'; menu.style.maxHeight = '700px'; return;
+  }
+  var w = menu.classList.contains('tracks') ? 620 : 740;      // largeur du menu (voir app.css)
+  menu.style.left = Math.round(Math.min(x, 1920 - w - 40)) + 'px';
   menu.style.top = Math.round(y) + 'px';
   menu.style.maxHeight = Math.round(1080 - y - 40) + 'px';
   if (1080 - y < 360) {

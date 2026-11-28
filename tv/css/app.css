@@ -910,3 +910,9 @@ body.mosaic-up [data-screen="player"] .player-ui, body.mosaic-up .p-status, body
         box-shadow:0 0 0 2px rgba(255,255,255,.25); }
 .tdot.theme-luciole { background:#B6F23A; } .tdot.theme-ambre { background:#F5B544; } .tdot.theme-ocean { background:#4CB8F5; }
 .tdot.theme-violet { background:#B18CFF; } .tdot.theme-corail { background:#FF7A6B; } .tdot.theme-menthe { background:#3EE0B8; }
+/* autres sources : bouquet du fournisseur ; choix image/son/sous-titres du lecteur en petit menu */
+.popmenu .bq { font-weight:600; color:var(--accent); }
+.popmenu .here { margin:-4px 8px 10px; font-size:19px; color:var(--muted); }
+.popmenu.tracks { width:620px; }
+.popmenu.tracks .scroll-y .lbl { margin-top:12px; }
+.popmenu.tracks .opt .t { margin-left:auto; color:var(--muted); font-size:19px; }

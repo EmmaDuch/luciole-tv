@@ -1,5 +1,13 @@
 # Changements
 
+## Remix 27 (branche remix) — bouquet des autres sources, petit menu du lecteur
+
+- « Autres sources » (TV) et « Aussi disponible » (page web) affichent aussi le nom du bouquet du fournisseur de chaque
+  copie, qui porte souvent la qualité (« 4K HDR », « FHD »…) ; sur la TV, le bouquet de la copie affichée est rappelé
+  en tête du menu, pour comparer.
+- Lecteur TV (films, séries et direct) : « Image, son et sous-titres » s'ouvre en petit menu au-dessus du bouton, au
+  lieu du panneau à droite de l'écran.
+
 ## Remix 26 (branche remix, serveur seulement) — décalage image et son
 
 - Lecture web par ffmpeg à partir d'une position (reprise d'un film, changement de langue ou de sous-titres) : l'image,

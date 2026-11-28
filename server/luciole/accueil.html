@@ -252,6 +252,7 @@
     background:rgba(255,255,255,.06); color:var(--text); font:inherit; font-size:13px; cursor:pointer; }
   .oth:hover { border-color:rgba(var(--accent-rgb),.7); }
   .oth small { color:var(--accent); font-weight:700; }
+  .oth em { font-style:normal; color:var(--muted); }
   .sh-people { padding:22px 40px 4px; }
   .sh-people h3 { margin:0 0 14px; font-size:17px; }
   .pp-row { display:flex; gap:18px; overflow-x:auto; padding-bottom:10px; scrollbar-width:thin; }
@@ -916,7 +917,8 @@
         '<div class="sh-acts">' + acts + '</div>' +
         ((m.others || []).length ? '<div class="sh-others"><span>' + tr('Aussi disponible') + '</span>' + m.others.map(function (o, i) {
           var sub = [o.quality].concat(o.tags || []).filter(Boolean).join(' · ');
-          return '<button class="oth" data-o="' + i + '">' + esc(o.local ? tr('Médiathèque') : o.where) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</button>';
+          return '<button class="oth" data-o="' + i + '">' + esc(o.local ? tr('Médiathèque') : o.where) +
+            (o.bouquet ? '<em>' + esc(o.bouquet) + '</em>' : '') + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</button>';
         }).join('') + '</div>' : '') +
         '</div></div>' +
         (people.length ? '<div class="sh-people"><h3>' + tr('Distribution') + '</h3><div class="pp-row">' + people.map(function (a) {
