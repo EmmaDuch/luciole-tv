@@ -1681,7 +1681,7 @@
     var tools = [];
     if (!d.tools.smb) tools.push(tr('cifs-utils manque (SMB)'));
     if (!d.tools.nfs) tools.push(tr('nfs-common manque (NFS)'));
-    $('sthelper').textContent = (d.helper ? tr('Le service de montage a répondu le {d}.', { d: new Date(d.helper * 1000).toLocaleString(loc) }) :
+    $('sthelper').textContent = (d.helper ? tr('Le service de montage a répondu le {d}.', { d: new Date(d.helper * 1000).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-BE') }) :
       tr('Le service de montage (luciole-partages) n’a encore jamais répondu : il est installé par install.sh.')) +
       (tools.length ? ' ' + tools.join(' · ') + '.' : '') +
       ' ' + tr('Dans un conteneur LXC non privilégié, le montage est refusé par le noyau : montez alors le partage sur l’hôte Proxmox et passez-le au conteneur (point de montage), puis choisissez simplement le dossier ci-dessous.');
