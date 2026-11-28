@@ -71,7 +71,8 @@ var App = {
     var make = {
       home: HomeScreen, live: LiveScreen, search: SearchScreen, settings: SettingsScreen, library: LibraryScreen,
       vod: function () { return CatalogScreen('vod'); }, series: function () { return CatalogScreen('series'); },
-      later: function () { return WatchlistScreen('all'); }, history: function () { return HistoryScreen('all'); }
+      later: function () { return WatchlistScreen('all'); }, history: function () { return HistoryScreen('all'); },
+      downloads: DownloadsScreen
     }[name];
     if (make) Router.replaceAll(make());
   },
@@ -495,6 +496,7 @@ function LiveScreen() {
       frame.classList.add('live');
       s.el.classList.add('previewing');
       Player.play(d.url, {
+        beat: d.beat,
         live: true, rect: frameRect(),
         onError: function () { stopPreview(); Toast.show(tr('Aperçu impossible pour {n}', { n: ch.name })); },
         onEnd: function () { stopPreview(); }
@@ -983,9 +985,14 @@ function GuideScreen(o) {
         .filter(Boolean).map(esc).join(' <span style="opacity:.45">|</span> ') + '</div>' +
       '<div class="scroll-y pd-plot" data-pad="40">' +
       (p.desc ? esc(p.desc) : '<span style="color:var(--muted)">' + tr('Pas de résumé pour ce programme.') + '</span>') +
-      '</div></div>') };
-    ov.onEnter = function () { Router.closeOverlay(); };
+      '</div>' + (p.stop > nowSec() ? '<div class="pd-actions"><div class="btn primary focusable" data-act="pd-rec" data-key="pd-rec" data-default>' +
+        ICON.rec + trRec() + '</div></div>' : '') + '</div>') };
+    ov.onEnter = function (n) {
+      if (n && n.getAttribute('data-act') === 'pd-rec') { Router.closeOverlay(); return recordProgram(ch, p); }
+      Router.closeOverlay();
+    };
     Router.overlay(ov);
+    if (p.stop > nowSec()) Focus.first(ov.el);
   }
   s.show = function (returning) {
     if (!returning) { whenLabel(); load(true); } else { renderTime(); showInfo(); }
@@ -1463,6 +1470,7 @@ function PlayerScreen(o) {
       curVer = d.version || null; verLeft = d.left || 0; verLabel = d.version_label || '';
       if (d.local && d.playable === false) setStatus('<div class="warn">' + esc(d.note || tr('Format non lu par le téléviseur')) + '</div>');
       Player.play(d.local ? API.media(d.url) : d.url, Object.assign(callbacks(), {
+        beat: d.beat,
         live: live, rect: { x: 0, y: 0, w: 1920, h: 1080 }, display: displayPref(),
         buffer: live ? Store.get('liveBuffer', 3) : 5,
         start: resumeAt !== null && !replay ? resumeAt : (o.fromStart ? 0 : (d.start || 0))
@@ -1838,9 +1846,14 @@ function PlayerScreen(o) {
     if (p.categ) meta.push(p.categ);
     var actions = '';
     if (ch.archive && (past || cur)) {
-      actions = '<div class="pd-actions"><div class="btn primary focusable" data-act="pd-replay" data-key="pd-replay" data-default>' +
-        ICON.restart + tr(cur ? 'Depuis le début' : 'Voir en replay') + '</div></div>';
+      actions = '<div class="btn primary focusable" data-act="pd-replay" data-key="pd-replay" data-default>' +
+        ICON.restart + tr(cur ? 'Depuis le début' : 'Voir en replay') + '</div>';
     }
+    if (!past) {
+      actions += '<div class="btn focusable" data-act="pd-rec" data-key="pd-rec"' + (actions ? '' : ' data-default') + '>' +
+        ICON.rec + trRec() + '</div>';
+    }
+    if (actions) actions = '<div class="pd-actions">' + actions + '</div>';
     var ov = { el: el('<div class="panel pd float">' +
       (p.image ? '<div class="pd-art"><img src="' + esc(API.img(p.image)) + '" alt="" onerror="this.parentNode.remove()"></div>' : '') +
       '<div class="pd-day">' + esc(dayLabel(p.start)) + '</div>' +
@@ -1854,6 +1867,7 @@ function PlayerScreen(o) {
         App.playReplay(ch, p);
         return;
       }
+      if (n && n.getAttribute('data-act') === 'pd-rec') { Router.closeOverlay(); return recordProgram(ch, p); }
       Router.closeOverlay();
     };
     Router.overlay(ov);
@@ -2371,6 +2385,7 @@ function MovieScreen(id) {
       (resumable ? '<button class="btn focusable" data-act="restart" data-key="restart">' + tr('Depuis le début') + '</button>' : '') +
       (m.local_trailer || m.trailer ? '<button class="btn focusable" data-act="trailer" data-key="trailer">' + ICON.film + tr('Bande-annonce') + '</button>' : '') +
       versionButtonHTML(m) + othersButtonHTML(m) + extrasButtonHTML(m) +
+      (m.downloadable ? '<button class="btn square focusable" data-act="download" data-key="download" aria-label="' + tr('Télécharger sur le serveur') + '">' + ICON.download + '</button>' : '') +
       libButtonHTML(m.library) +
       '<button class="btn square focusable' + (m.watchlist ? ' on' : '') + '" data-act="later" data-key="later" aria-label="' + tr('À regarder plus tard') + '">' +
       (m.watchlist ? ICON.bookmarkFill : ICON.bookmark) + '</button>' +
@@ -2391,6 +2406,7 @@ function MovieScreen(id) {
     }
     if (act === 'extras') extrasPanel(m);
     if (act === 'others') othersPanel(m);
+    if (act === 'download') downloadMenu('movie', m);
     if (act === 'later') App.toggleWatchlist(m, function () { keepFocus(s.el, render); });
     if (act === 'fav') App.toggleFav(m, function () { keepFocus(s.el, render); });
     if (act === 'library') libraryAction('movie', m, function () { keepFocus(s.el, render); });
@@ -2440,6 +2456,7 @@ function SeriesScreen(id) {
       (r ? '<button class="btn focusable" data-act="restart" data-key="restart">' + tr('Depuis le début') + '</button>' : '') +
       (d.local_trailer || d.trailer ? '<button class="btn focusable" data-act="trailer" data-key="trailer">' + ICON.film + tr('Bande-annonce') + '</button>' : '') +
       othersButtonHTML(d) + castButtonHTML(d) + extrasButtonHTML(d) +
+      (d.downloadable ? '<button class="btn square focusable" data-act="download" data-key="download" aria-label="' + tr('Télécharger sur le serveur') + '">' + ICON.download + '</button>' : '') +
       libButtonHTML(d.library) +
       '<button class="btn square focusable' + (d.watchlist ? ' on' : '') + '" data-act="later" data-key="later" aria-label="' + tr('À regarder plus tard') + '">' +
       (d.watchlist ? ICON.bookmarkFill : ICON.bookmark) + '</button>' +
@@ -2487,6 +2504,7 @@ function SeriesScreen(id) {
     if (act === 'extras') return extrasPanel(d);
     if (act === 'cast') return castPanel(d);
     if (act === 'others') return othersPanel(d);
+    if (act === 'download') return downloadMenu('series', d, (d.seasons || []).map(function (x) { return x.season; }));
     if (act === 'later') return App.toggleWatchlist(d, function () { keepFocus(s.el, render); });
     if (act === 'fav') return App.toggleFav(d, function () { keepFocus(s.el, render); });
     if (act === 'library') return libraryAction('series', d, function () { keepFocus(s.el, render); });
@@ -2996,6 +3014,150 @@ function SearchScreen() {
 /* =====================================================================
    RÉGLAGES
    ===================================================================== */
+/* =====================================================================
+   TÉLÉCHARGEMENTS ET ENREGISTREMENTS (tout se passe sur le serveur)
+   ===================================================================== */
+var DL_STATE = { attente: 'En attente', encours: 'En cours', pause: 'En pause', fini: 'Terminé', erreur: 'Erreur', annule: 'Annulé',
+  prevu: 'Programmé', recupere: 'Récupération du replay', manque: 'Manqué' };
+function DownloadsScreen() {
+  var s = baseScreen('downloads', headerHTML('downloads') +
+    pageHead(tr('Téléchargements'), tr('Sur le serveur, jamais sur le téléviseur')) +
+    '<div class="settings dlbox scroll-y" data-group="set" data-pad="80"></div>' +
+    '<div class="hints right"><span class="hint"><span class="key">OK</span>' + tr('Choix') + '</span></div>');
+  var box = $('.dlbox', s.el), data = { jobs: [], recordings: [] }, timer = null;
+  function bar(done, size) {
+    var pct = size ? Math.min(100, Math.round(done * 100 / size)) : 0;
+    return '<div class="bar dlbar"><i style="width:' + pct + '%;background:var(--accent)"></i></div>';
+  }
+  function jobRow(j) {
+    var pct = j.size ? Math.min(100, Math.floor(j.done * 100 / j.size)) : 0;
+    var bits = [tr(DL_STATE[j.state] || j.state)];
+    if (j.state === 'encours') bits.push(pct + ' %', fmtSize(j.done) + (j.size ? ' / ' + fmtSize(j.size) : ''), j.speed ? fmtSize(j.speed) + '/s' : '');
+    else if (j.size) bits.push(fmtSize(j.size));
+    if (j.reason && j.state === 'attente') bits.push(tr(j.reason));
+    if (j.error) bits.push(j.error);
+    if (j.provider && j.state !== 'fini') bits.push(j.provider);
+    return '<div class="set-row focusable dlrow st-' + j.state + '" data-job="' + j.id + '" data-key="j:' + j.id + '"><div>' +
+      (j.kind === 'replay' ? ICON.rec : ICON.download) + ' ' + esc(j.title) +
+      '<small>' + esc(bits.filter(Boolean).join(' · ')) + '</small>' +
+      (j.state === 'encours' || j.state === 'attente' && j.done ? bar(j.done, j.size) : '') + '</div></div>';
+  }
+  function recRow(r) {
+    var when = dayLabel(r.start) + ' ' + hhmm(r.start) + ' – ' + hhmm(r.stop);
+    var bits = [tr(DL_STATE[r.state] || r.state), r.mode === 'replay' ? tr('depuis le replay') : tr('en direct')];
+    if (r.size && r.state !== 'prevu') bits.push(fmtSize(r.size));
+    if (r.error) bits.push(r.error);
+    return '<div class="set-row focusable dlrow st-' + r.state + '" data-rec="' + r.id + '" data-key="r:' + r.id + '"><div>' +
+      ICON.rec + ' ' + esc(r.title) + '<small>' + esc(r.chan_name + ' · ' + when + ' · ' + bits.filter(Boolean).join(' · ')) + '</small></div></div>';
+  }
+  function render() {
+    var h = '';
+    if (data.problem) h += '<div class="dl-warn">' + esc(tr('Dossier des téléchargements : {e}', { e: data.problem })) + '<br>' +
+      esc(tr('À régler dans la page web : Configuration › Stockage.')) + '</div>';
+    h += '<div class="set-title">' + tr('Enregistrements') + '</div>' +
+      (data.recordings.length ? data.recordings.map(recRow).join('') :
+        '<div class="dl-empty">' + tr('Aucun enregistrement. Dans le guide, choisissez un programme à venir puis « Enregistrer ».') + '</div>');
+    var jobs = data.jobs.filter(function (j) { return j.kind !== 'replay' || j.state !== 'fini'; });
+    h += '<div class="set-title">' + tr('Téléchargements') + '</div>' +
+      (jobs.length ? jobs.map(jobRow).join('') :
+        '<div class="dl-empty">' + tr('Aucun téléchargement. Dans la fiche d’un film ou d’une série : « Télécharger ».') + '</div>');
+    box.innerHTML = h;
+    var f = box.querySelector('.focusable'); if (f) f.setAttribute('data-default', '');
+  }
+  function load(first) {
+    Promise.all([API.get('/api/downloads'), API.get('/api/recordings')]).then(function (r) {
+      data = { jobs: r[0].jobs, problem: r[0].problem, recordings: r[1].recordings };
+      if (Router.screen() === s && !Router.overlays.length) keepFocus(s.el, render); else if (first) render();
+    }).catch(function (e) { box.innerHTML = errorHTML(e.message); });
+  }
+  function menu(title, opts, onPick) {
+    var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + esc(title) + '</div>' +
+      opts.map(function (o, i) { return '<div class="opt focusable" data-v="' + o[0] + '"' + (i ? '' : ' data-default') + '><span>' + esc(tr(o[1])) + '</span></div>'; }).join('') +
+      '</div></div>') };
+    placePopMenu($('.popmenu', ov.el), '__none__');
+    ov.onEnter = function (n) { var v = n.getAttribute('data-v'); Router.closeOverlay(); if (v) onPick(v); };
+    Router.overlay(ov);
+  }
+  s.onEnter = function (n) {
+    var jid = n.getAttribute('data-job'), rid = n.getAttribute('data-rec');
+    if (jid) {
+      var j = data.jobs.filter(function (x) { return String(x.id) === jid; })[0]; if (!j) return;
+      var o = [];
+      if (j.state === 'attente' || j.state === 'encours') o.push(['pause', 'Mettre en pause']);
+      if (j.state === 'pause' || j.state === 'erreur') o.push(['resume', 'Reprendre']);
+      if (j.state !== 'fini' && j.state !== 'annule') o.push(['cancel', 'Annuler']);
+      if (j.state === 'fini' || j.state === 'annule' || j.state === 'erreur') o.push(['remove', 'Retirer de la liste']);
+      return o.length && menu(j.title, o, function (v) {
+        API.post('/api/downloads/action', { id: j.id, action: v }).then(function () { load(); }).catch(function (e) { Toast.show(e.message); });
+      });
+    }
+    if (rid) {
+      var r = data.recordings.filter(function (x) { return String(x.id) === rid; })[0]; if (!r) return;
+      var ro = [];
+      if (r.state === 'prevu' || r.state === 'attente') ro.push(['cancel', 'Annuler l’enregistrement']);
+      if (r.state === 'encours') ro.push(['cancel', 'Arrêter (garder ce qui est enregistré)']);
+      if (['fini', 'erreur', 'annule', 'manque'].indexOf(r.state) >= 0) ro.push(['remove', 'Retirer de la liste']);
+      return ro.length && menu(r.title, ro, function (v) {
+        API.post('/api/recordings/action', { id: r.id, action: v }).then(function () { load(); }).catch(function (e) { Toast.show(e.message); });
+      });
+    }
+  };
+  box.innerHTML = loadingHTML();
+  load(true);
+  timer = setInterval(function () {
+    if (!document.body.contains(s.el)) return clearInterval(timer);      // écran quitté
+    if (Router.screen() === s) load();
+  }, 3000);
+  return s;
+}
+
+/* bouton « Télécharger » des fiches : la taille d'abord, puis la confirmation, dans un petit menu */
+function downloadMenu(kind, item, seasons) {
+  var q = kind === 'movie' ? 'kind=movie&id=' + item.id : 'kind=series&id=' + item.id;
+  Toast.show(tr('Calcul de la taille…'));
+  var asks = [API.get('/api/downloads/estimate?' + q)];
+  (seasons || []).forEach(function (sn) { asks.push(API.get('/api/downloads/estimate?kind=season&id=' + item.id + '&season=' + sn)); });
+  Promise.all(asks).then(function (r) {
+    Toast.hide && Toast.hide();
+    if (!r[0].ready) return Toast.show(tr('Dossier des téléchargements : {e}', { e: r[0].problem }) + ' — ' + tr('Configuration › Stockage, dans la page web'));
+    var size = function (e) { return e.size ? (e.estimated ? '≈ ' : '') + fmtSize(e.size) : tr('taille inconnue'); };
+    var opts = [];
+    if (kind === 'movie') opts.push(['all', tr('Télécharger le film') + ' · ' + size(r[0])]);
+    else {
+      (seasons || []).forEach(function (sn, i) {
+        var e = r[i + 1];
+        opts.push(['s' + sn, tr('Saison {n}', { n: sn }) + ' · ' + tr('{n} épisodes', { n: e.count }) + ' · ' + size(e)]);
+      });
+      opts.push(['all', tr('Toute la série') + ' · ' + tr('{n} épisodes', { n: r[0].count }) + ' · ' + size(r[0])]);
+    }
+    var foot = '<div class="here">' + esc(tr('Place libre : {s}', { s: fmtSize(r[0].free) || '?' })) + '</div>';
+    var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr('Télécharger sur le serveur') + '</div>' + foot +
+      '<div class="scroll-y" data-pad="40">' + opts.map(function (o, i) {
+        return '<div class="opt focusable" data-v="' + o[0] + '"' + (i ? '' : ' data-default') + '><span>' + esc(o[1]) + '</span>' + ICON.download + '</div>';
+      }).join('') + '</div></div></div>') };
+    placePopMenu($('.popmenu', ov.el), 'download');
+    ov.onEnter = function (n) {
+      var v = n.getAttribute('data-v'); if (!v) return;
+      Router.closeOverlay();
+      var body = kind === 'movie' ? { kind: 'movie', id: item.id } :
+        v === 'all' ? { kind: 'series', id: item.id } : { kind: 'season', id: item.id, season: Number(v.slice(1)) };
+      API.post('/api/downloads/add', body).then(function (d) {
+        Toast.show(tr('{n} téléchargement(s) ajouté(s) — voir Téléchargements', { n: d.added }));
+      }).catch(function (e) { Toast.show(e.message); });
+    };
+    Router.overlay(ov);
+  }).catch(function (e) { Toast.show(e.message); });
+}
+
+/* bouton « Enregistrer » d'un programme à venir ou en cours */
+function recordProgram(ch, p, done) {
+  API.post('/api/recordings/add', { chan: ch.id, start: p.start, stop: p.stop, title: p.title }).then(function (d) {
+    Toast.show(d.already ? tr('Déjà programmé') :
+      d.mode === 'replay' ? tr('Programmé : récupéré depuis le replay après la diffusion') : tr('Programmé : enregistré en direct sur le serveur'));
+    if (done) done();
+  }).catch(function (e) { Toast.show(e.message); });
+}
+
 function SettingsScreen() {
   var s = baseScreen('settings', headerHTML('settings') +
     pageHead(tr('Réglages'), 'Luciole ' + VERSION) + '<div class="settings scroll-y" data-group="set" data-pad="80"></div>');

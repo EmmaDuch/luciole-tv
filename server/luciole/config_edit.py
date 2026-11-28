@@ -17,7 +17,7 @@ import shutil
 import tempfile
 import tomllib
 
-from .common import DEFAULTS, XTREAM_DEFAULTS, load_config, to_int
+from .common import DEFAULTS, XTREAM_DEFAULTS, is_example, load_config, to_int
 
 # ce que la page modifie, section par section (le reste du fichier est conservé)
 # (le téléviseur a déjà son onglet ; le jeton d'accès et le dossier des données restent au terminal)
@@ -67,6 +67,7 @@ def public(path):
         e.update(x or {})
         view = {k: e.get(k) for k in XT_FIELDS if k != "password"}
         view["password_set"] = bool(e.get("password"))
+        view["exemple"] = is_example(x)
         view["_was"] = len(out["xtream"])
         out["xtream"].append(view)
     out["data_dir"] = (raw.get("server") or {}).get("data_dir") or DEFAULTS["server"]["data_dir"]

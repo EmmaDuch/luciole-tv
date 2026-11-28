@@ -1660,6 +1660,140 @@
     }).catch(fail('tvpaired'));
   };
 
+  /* ================= stockage : partages réseau et dossiers ================= */
+  var st = { data: null, timer: null };
+  function stPost(path, body) { return cfPost(path, body); }
+  function adminThen(id, go) {
+    return api('POST', '/api/config/check', {}).then(function (c) {
+      if (c.admin && !cf.admin) {
+        say(id, tr('Cet onglet est protégé par un mot de passe d’administration.'));
+        return askPassword(tr('Stockage'), tr('Mot de passe d’administration'), function (v) {
+          cf.admin = v; return go().catch(function (e) { cf.admin = ''; throw e; });
+        });
+      }
+      return go();
+    }).catch(fail(id));
+  }
+  function loadStock() { $('stbody').hidden = true; return adminThen('stmsg', function () { return stPost('/api/storage').then(showStock); }); }
+  var ST_LABEL = { ok: 'Monté', erreur: 'Erreur', attente: 'En attente', retire: 'Retiré' };
+  function showStock(d) {
+    st.data = d; $('stmsg').textContent = ''; $('stbody').hidden = false;
+    var tools = [];
+    if (!d.tools.smb) tools.push(tr('cifs-utils manque (SMB)'));
+    if (!d.tools.nfs) tools.push(tr('nfs-common manque (NFS)'));
+    $('sthelper').textContent = (d.helper ? tr('Le service de montage a répondu le {d}.', { d: new Date(d.helper * 1000).toLocaleString(loc) }) :
+      tr('Le service de montage (luciole-partages) n’a encore jamais répondu : il est installé par install.sh.')) +
+      (tools.length ? ' ' + tools.join(' · ') + '.' : '') +
+      ' ' + tr('Dans un conteneur LXC non privilégié, le montage est refusé par le noyau : montez alors le partage sur l’hôte Proxmox et passez-le au conteneur (point de montage), puis choisissez simplement le dossier ci-dessous.');
+    var box = $('stshares'); box.textContent = '';
+    (d.shares || []).forEach(function (x) { box.append(stCard(x)); });
+    if (!d.shares.length) box.append(mk('p', 'muted', tr('Aucun partage. Si le dossier est déjà accessible sur le serveur (disque local, montage de l’hôte), vous pouvez passer directement aux dossiers.')));
+    $('stdl').value = d.dl_dir || ''; $('strec').value = d.rec_dir || '';
+    say('stdlres', d.dl_dir ? (d.dl_problem ? tr('Problème : {m}', { m: d.dl_problem }) : tr('Prêt.')) : tr('Pas encore choisi : les téléchargements sont désactivés.'), !!d.dl_problem || !d.dl_dir);
+    say('strecres', d.rec_dir ? (d.rec_problem ? tr('Problème : {m}', { m: d.rec_problem }) : tr('Prêt.')) : tr('Vide : le dossier des téléchargements.'), !!d.rec_problem);
+    clearTimeout(st.timer);
+    if (d.pending && tab === 'stock') st.timer = setTimeout(function () { stPost('/api/storage').then(function (n) { if (tab === 'stock') showStock(n); }); }, 2500);
+    $('stsaved').textContent = d.pending ? tr('Montage en cours…') : '';
+  }
+  function stCard(x) {
+    var p = mk('div', 'panel cfsub stsh'); p._x = x;
+    var h = mk('h3'), title = mk('span', 'grow', x.name || tr('Nouveau partage'));
+    var badge = mk('span', 'stst' + (x.mounted ? ' ok' : x.state === 'erreur' ? ' bad' : ''), x.mounted ? tr('Monté') : tr(ST_LABEL[x.state] || x.state || 'Nouveau'));
+    var del = mk('button', 'link danger', tr('Retirer'));
+    del.onclick = function () {
+      confirmBox(tr('Retirer « {n} »', { n: x.name || tr('Nouveau partage') }), tr('Le partage sera démonté. Les fichiers sur le NAS ne sont pas touchés. Rien ne change tant que vous n’avez pas enregistré.'),
+        function () { p.remove(); return Promise.resolve(); }, tr('Retirer'));
+    };
+    h.append(title, x.name ? badge : mk('span'), del); p.append(h);
+    if (x.message && !x.mounted) p.append(mk('p', 'stmsg', x.message));
+    if (x.path && x.name) { var where = mk('p', 'muted', tr('Dossier sur le serveur : {p}', { p: x.path })); where.style.fontSize = '13px'; where.style.margin = '6px 0 0'; p.append(where); }
+    var f = {};
+    function row(label, el) { var l = mk('label', 'row'); l.append(mk('span', '', label), el); p.append(l); return l; }
+    function inp(key, type, ph) { var i = mk('input'); i.type = type || 'text'; if (ph) i.placeholder = ph; i.value = x[key] == null ? '' : x[key]; f[key] = i; return i; }
+    var ty = mk('select'); [['smb', 'SMB (Windows, Synology, Xpenology)'], ['nfs', 'NFS']].forEach(function (o) { var op = mk('option', '', tr(o[1])); op.value = o[0]; ty.append(op); });
+    ty.value = x.type || 'smb'; f.type = ty; row(tr('Type'), ty);
+    row(tr('Nom court'), inp('name', 'text', 'nas')).title = tr('Lettres minuscules et chiffres : le dossier sera /mnt/luciole/<nom>');
+    f.name.oninput = function () { title.textContent = f.name.value || tr('Nouveau partage'); };
+    row(tr('Serveur'), inp('host', 'text', '192.168.1.x'));
+    row(tr('Partage'), inp('share', 'text', 'video'));
+    var smbRows = [row(tr('Utilisateur'), inp('user', 'text')), row(tr('Mot de passe'), inp('password', 'password', x.has_password ? tr('●●●●●● enregistré : vide pour le garder') : ''))];
+    f.password.value = ''; f.password.autocomplete = 'new-password';
+    var ver = mk('select'); [['', 'Automatique'], ['3.1.1', '3.1.1'], ['3.0', '3.0'], ['2.1', '2.1'], ['2.0', '2.0'], ['1.0', '1.0 (ancien)']].forEach(function (o) { var op = mk('option', '', tr(o[1])); op.value = o[0]; ver.append(op); });
+    ver.value = x.vers || ''; f.version = ver; smbRows.push(row(tr('Version SMB'), ver));
+    var ro = mk('label', 'chk'); var roi = mk('input'); roi.type = 'checkbox'; roi.checked = !!x.ro; f.readonly = roi;
+    ro.append(roi, document.createTextNode(' ' + tr('Lecture seule (pour une médiathèque, pas pour les téléchargements)'))); p.append(ro);
+    function sync() { smbRows.forEach(function (r) { r.hidden = ty.value !== 'smb'; }); f.share.placeholder = ty.value === 'nfs' ? '/volume1/video' : 'video'; }
+    ty.onchange = sync; sync();
+    var tl = mk('div', 'tools'); tl.style.marginTop = '8px';
+    var tb = mk('button', 'btn', tr('Tester le serveur')), res = mk('span', 'res');
+    tb.onclick = function () {
+      res.textContent = tr('Test…');
+      stPost('/api/storage/probe', { host: f.host.value.trim(), type: ty.value }).then(function (r) {
+        res.textContent = ''; res.append(mk('span', r.ok ? 'ok' : 'msg', r.message));
+      }).catch(function (e) { res.textContent = ''; res.append(mk('span', 'msg', e.message)); });
+    };
+    tl.append(tb, res); p.append(tl);
+    p._get = function () {
+      var o = { type: ty.value, name: f.name.value.trim(), host: f.host.value.trim(), share: f.share.value.trim(), ro: roi.checked };
+      if (ty.value === 'smb') { o.user = f.user.value.trim(); o.vers = ver.value; if (f.password.value) o.password = f.password.value; }
+      return o;
+    };
+    return p;
+  }
+  $('stadd').onclick = function () {
+    var box = $('stshares'); var empty = box.querySelector('p.muted'); if (empty) empty.remove();
+    var c = stCard({ type: 'smb' }); box.append(c); c.querySelector('input').focus();
+  };
+  $('stsave').onclick = function () {
+    var list = [].map.call($('stshares').querySelectorAll('.stsh'), function (c) { return c._get(); });
+    $('stsaved').textContent = tr('Enregistrement…');
+    stPost('/api/storage/shares', { shares: list }).then(function () {
+      $('stsaved').textContent = tr('Montage en cours…');
+      return stPost('/api/storage').then(showStock);
+    }).catch(function (e) { $('stsaved').textContent = ''; $('stsaved').append(mk('span', 'msg', e.message)); });
+  };
+  $('stdirs').onclick = function () {
+    $('stdirsres').textContent = tr('Vérification…');
+    stPost('/api/storage/dirs', { dl_dir: $('stdl').value.trim(), rec_dir: $('strec').value.trim(), library: $('stlib').checked }).then(function () {
+      $('stdirsres').textContent = ''; $('stdirsres').append(mk('span', 'ok', tr('Enregistré.')));
+      return stPost('/api/storage').then(showStock);
+    }).catch(function (e) { $('stdirsres').textContent = ''; $('stdirsres').append(mk('span', 'msg', e.message)); });
+  };
+  /* choisir un dossier sur le serveur */
+  function pickDir(start, onPick) {
+    var cur = start || '/mnt/luciole';
+    dialog(tr('Choisir un dossier'), function (body) {
+      var path = mk('div', 'muted'), list = mk('div', 'pickl'), tl = mk('div', 'tools'), nb = mk('button', 'btn', tr('Nouveau dossier'));
+      tl.style.marginTop = '10px'; tl.append(nb);
+      body.append(path, list, tl);
+      function open(dir) {
+        stPost('/api/storage/browse', { path: dir }).then(function (r) {
+          cur = r.path; path.textContent = r.path + (r.writable ? '' : '  ·  ' + tr('lecture seule'));
+          list.textContent = '';
+          if (r.parent) { var up = mk('button', '', '↰  ..'); up.onclick = function () { open(r.parent); }; list.append(up); }
+          r.dirs.forEach(function (n) { var b = mk('button', '', '📁  ' + n); b.onclick = function () { open(r.path.replace(/\/$/, '') + '/' + n); }; list.append(b); });
+          if (!r.dirs.length) list.append(mk('p', 'muted', tr('Aucun sous-dossier.')));
+        }).catch(function (e) {
+          if (dir !== '/mnt') return open('/mnt');
+          list.textContent = ''; list.append(mk('p', 'msg', e.message));
+        });
+      }
+      nb.onclick = function () {
+        var n = prompt(tr('Nom du nouveau dossier'), 'Luciole'); if (!n) return;
+        stPost('/api/storage/mkdir', { path: cur, name: n }).then(function (r) { open(r.path); }).catch(function (e) { alert(e.message); });
+      };
+      open(cur);
+    }, function () { onPick(cur); }, tr('Choisir ce dossier'));
+    $('dlg').classList.add('wide');
+  }
+  document.querySelectorAll('[data-pick]').forEach(function (b) {
+    b.onclick = function (e) {
+      e.preventDefault();
+      var id = b.getAttribute('data-pick');
+      pickDir($(id).value.trim() || $('stdl').value.trim(), function (p) { $(id).value = p; });
+    };
+  });
+
   /* ================= onglets et état ================= */
   /* ---------- configuration : le fichier config.toml, sans terminal ---------- */
   var cf = { admin: '', data: null };
@@ -1831,7 +1965,7 @@
     return Promise.resolve();
   }
   var LOAD = {
-    play: loadPlay,
+    play: loadPlay, stock: loadStock,
     subs: loadSubs, lib: loadLib,
     bq: function () { return loadBouquets(true); },
     chans: function () { return fillCatSelect('ccat').then(loadChans); },
@@ -1938,7 +2072,7 @@
       $('set-sub').textContent = tr(b.getAttribute('data-sub') || '');
       if (location.hash.replace('#', '') !== tab) history.replaceState(null, '', '#' + tab);
       window.scrollTo(0, 0);
-      ['subs', 'lib', 'bq', 'chans', 'items', 'medias', 'tv', 'names', 'guide', 'cats', 'conf', 'play', 'iptv', 'biblio'].forEach(function (t) { $('t-' + t).hidden = t !== tab; });
+      ['subs', 'lib', 'bq', 'chans', 'items', 'medias', 'tv', 'names', 'guide', 'cats', 'conf', 'play', 'stock', 'iptv', 'biblio'].forEach(function (t) { $('t-' + t).hidden = t !== tab; });
       LOAD[tab]();
     };
   });

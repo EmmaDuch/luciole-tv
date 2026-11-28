@@ -56,9 +56,11 @@ Puis, dans la console du conteneur (`pct enter 105`) :
 ```sh
 cd /root && tar xzf luciole-server-1.0.1.tar.gz && cd luciole-server
 sh install.sh
-nano /etc/luciole/config.toml        # vos abonnements, voir plus bas
-systemctl start luciole luciole-sync.timer
 ```
+
+À la fin, le script affiche une adresse comme `http://192.168.1.x:8765/assistant` : ouvrez-la dans un navigateur,
+l'**assistant d'installation** demande l'abonnement, la clé TMDB (facultative), le dossier des téléchargements
+et explique le réglage du téléviseur. Rien à éditer avec `nano`.
 
 ## Exemple 2 : un Raspberry Pi ou un PC
 
@@ -67,9 +69,9 @@ Sur un Raspberry Pi OS 64 bits ou une Debian fraîchement installée, en root :
 ```sh
 cd /root && tar xzf luciole-server-1.0.1.tar.gz && cd luciole-server
 sh install.sh
-nano /etc/luciole/config.toml
-systemctl start luciole luciole-sync.timer
 ```
+
+puis l'assistant dans le navigateur, comme ci-dessus.
 
 C'est tout : le script installe les paquets, crée l'utilisateur `luciole`, les services et l'adresse `luciole.local`.
 Le Raspberry Pi garde son propre nom ; `luciole.local` pointe vers lui en plus.
@@ -83,7 +85,9 @@ Le Raspberry Pi garde son propre nom ; `luciole.local` pointe vers lui en plus.
 - demande, à la première installation, si la médiathèque reste **en lecture seule** (par défaut) ou si Luciole
   peut **écrire** dans vos dossiers pour convertir le son (voir « Conversion du son ») ; dans ce cas il installe `ffmpeg`.
   Sans question : `LUCIOLE_ECRITURE=oui sh install.sh` ou `=non` ;
-- installe les services `luciole`, `luciole-sync` (toutes les 6 heures) et, si besoin, `luciole-mdns`.
+- installe les services `luciole`, `luciole-sync` (toutes les 6 heures) et, si besoin, `luciole-mdns` ;
+- installe `cifs-utils` et `nfs-common`, crée `/mnt/luciole` et le petit service root `luciole-partages`
+  qui monte les partages réseau choisis dans la page web (voir « Stockage »).
 
 Pour ne pas publier `luciole.local` : `LUCIOLE_MDNS=non sh install.sh`.
 
@@ -330,6 +334,34 @@ runuser -u luciole -- python3 -c "import sqlite3; d=sqlite3.connect('/var/lib/lu
 ```
 
 Le service doit pouvoir écrire `config.toml` : `install.sh` le règle (une mise à jour suffit).
+
+### Stockage : partages réseau, téléchargements et enregistrements
+
+Films, séries et émissions enregistrées sont rangés **sur le serveur**, jamais sur le téléviseur.
+
+- **Partages réseau** : type (SMB pour un NAS Synology/Xpenology ou un partage Windows, ou NFS), serveur, nom du
+  partage, utilisateur et mot de passe (SMB). **Tester le serveur** vérifie qu'il répond ; **Enregistrer et monter**
+  le monte dans `/mnt/luciole/<nom>`, au démarrage aussi. Le mot de passe reste dans `/etc/luciole/partages`, lisible
+  par root seulement.
+- Dans un **conteneur LXC non privilégié** (Proxmox), le noyau refuse tout montage : montez le partage sur l'hôte
+  Proxmox, passez-le au conteneur (`pct set 105 -mp0 /mnt/pve/nas,mp=/mnt/nas`), puis choisissez simplement
+  `/mnt/nas/…` comme dossier. Pensez aux droits : l'utilisateur `luciole` du conteneur doit pouvoir y écrire.
+- **Dossiers** : celui des téléchargements, et celui des enregistrements (vide : le même). **Parcourir…** ouvre un
+  petit explorateur ; **Nouveau dossier** en crée un. La case « Ma bibliothèque » ajoute `Films`, `Séries` et
+  `Enregistrements` à la médiathèque : ce qui est téléchargé y apparaît tout seul.
+
+Rangement : `Films/Titre/Titre.mkv`, `Séries/Série/Saison 01/Série - S01E02 - Titre.mkv`,
+`Enregistrements/Chaîne/Émission - 2026-11-28 20h00.ts`. Les fichiers en cours restent dans un dossier caché `.luciole`.
+
+**Télécharger** (fiche d'un film ou d'une série, sur la TV et sur la page web) donne la taille avant de lancer :
+le film, une saison ou toute la série, avec la place libre. Un abonnement ne permet souvent qu'une connexion à la
+fois : le téléchargement **se met en pause** quand on regarde sur cet abonnement (téléviseur, page web ou
+enregistrement), puis **reprend** où il en était.
+
+**Enregistrer** (guide de la TV, fiche d'un programme, ou TV en direct › Enregistrer sur la page web) programme une
+émission à venir. Si la chaîne a du replay, l'émission est récupérée **depuis le replay** après sa diffusion (rien
+n'est bloqué pendant l'émission) ; sinon elle est enregistrée **en direct**, avec 2 minutes de marge avant et 5 après,
+et l'abonnement est occupé pendant ce temps. Le suivi est dans **Téléchargements** (TV et page web).
 
 ### Médiathèque
 

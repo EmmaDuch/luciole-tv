@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D1017'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23B6F23A'/%3E%3C/svg%3E">
+<title>Luciole – Installation</title>
+<script>
+  try { document.documentElement.className = 'theme-' + (JSON.parse(localStorage.getItem('luciole.web.theme')) || 'luciole'); }
+  catch (e) { document.documentElement.className = 'theme-luciole'; }</script>
+<style>
+  :root { --bg:#1B1E23; --card:#252931; --card2:#2C313A; --line:#353B45; --text:#EEF1F4; --muted:#98A1AD; --soft:#C6CDD6;
+          --red:#EF5B5B; --green:#55C98B; --accent:#F5B544; --accent-rgb:245,181,68; --on-accent:#1A1204; }
+  html.theme-luciole { --accent:#B6F23A; --accent-rgb:182,242,58; --on-accent:#0F1A02; }
+  html.theme-ocean { --accent:#4CB8F5; --accent-rgb:76,184,245; --on-accent:#04121C; }
+  html.theme-violet { --accent:#B18CFF; --accent-rgb:177,140,255; --on-accent:#140A2A; }
+  html.theme-corail { --accent:#FF7A6B; --accent-rgb:255,122,107; --on-accent:#2A0905; }
+  html.theme-menthe { --accent:#3EE0B8; --accent-rgb:62,224,184; --on-accent:#03201A; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; color:var(--text); font:16px/1.5 system-ui, "Segoe UI", Inter, sans-serif;
+    background:radial-gradient(1200px 600px at 80% -10%, rgba(var(--accent-rgb),.10), transparent 60%), var(--bg); }
+  .wrap { max-width:760px; margin:0 auto; padding:48px 20px 80px; }
+  .brand { display:flex; align-items:center; gap:12px; margin-bottom:28px; }
+  .dot { width:16px; height:16px; border-radius:50%; background:var(--accent);
+    box-shadow:0 0 8px 1px rgba(var(--accent-rgb),.75), 0 0 22px 6px rgba(var(--accent-rgb),.25); }
+  .brand b { font-size:22px; letter-spacing:.02em; } .brand span { color:var(--muted); }
+  .steps { display:flex; gap:6px; margin-bottom:18px; }
+  .steps i { flex:1; height:4px; border-radius:3px; background:var(--line); }
+  .steps i.on { background:var(--accent); } .steps i.done { background:rgba(var(--accent-rgb),.45); }
+  .card { background:rgba(37,41,49,.92); border:1px solid var(--line); border-radius:18px; padding:28px 30px; box-shadow:0 20px 60px rgba(0,0,0,.35); }
+  h1 { margin:0 0 6px; font-size:26px; } h2 { font-size:17px; margin:22px 0 8px; }
+  p { margin:8px 0; color:var(--soft); } .muted { color:var(--muted); font-size:14px; }
+  label.f { display:flex; flex-direction:column; gap:6px; margin:14px 0; font-size:14px; color:var(--muted); }
+  input, select { font:inherit; color:var(--text); background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; width:100%; }
+  input:focus, select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(var(--accent-rgb),.2); }
+  select option { background:var(--card2); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+  .nav { display:flex; gap:10px; margin-top:26px; align-items:center; }
+  .nav .sp { flex:1; }
+  button { font:inherit; cursor:pointer; border-radius:10px; padding:10px 18px; border:1px solid var(--line); background:var(--card2); color:var(--text); }
+  button:hover { border-color:rgba(var(--accent-rgb),.6); }
+  button.main { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:650; }
+  button:disabled { opacity:.5; cursor:default; }
+  .res { margin-top:10px; font-size:14px; min-height:20px; }
+  .ok { color:var(--accent); } .bad { color:#FF8A7A; }
+  .chk { display:flex; gap:10px; align-items:flex-start; margin:12px 0; color:var(--soft); font-size:14px; cursor:pointer; }
+  .chk input { width:auto; margin-top:4px; accent-color:var(--accent); }
+  details { margin-top:14px; border:1px solid var(--line); border-radius:12px; padding:10px 14px; background:rgba(0,0,0,.12); }
+  summary { cursor:pointer; color:var(--soft); }
+  .pick { max-height:240px; overflow:auto; border:1px solid var(--line); border-radius:10px; margin-top:8px; background:rgba(0,0,0,.15); }
+  .pick button { display:block; width:100%; text-align:left; border:0; border-radius:0; background:transparent; padding:8px 12px; }
+  .pick button:hover { background:rgba(255,255,255,.06); }
+  .pickbar { display:flex; gap:8px; align-items:center; margin-top:8px; font-size:13px; color:var(--muted); }
+  .pickbar span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .addr { font:600 22px/1.3 ui-monospace, Menlo, monospace; color:var(--accent); background:rgba(0,0,0,.2); border-radius:12px; padding:14px 18px; margin:10px 0; }
+  .sum { display:grid; grid-template-columns:170px 1fr; gap:6px 14px; margin:12px 0; font-size:15px; }
+  .sum dt { color:var(--muted); } .sum dd { margin:0; }
+  code { background:rgba(255,255,255,.07); padding:1px 6px; border-radius:6px; font-size:13px; }
+  @media (max-width:600px) { .two { grid-template-columns:1fr; } .card { padding:22px 18px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><div class="dot"></div><b>Luciole</b><span id="sub">Installation</span></div>
+  <div class="steps" id="steps"></div>
+  <div class="card" id="card"></div>
+</div>
+<script src="i18n.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var token = new URLSearchParams(location.search).get('token') || '';
+  function api(method, path, body) {
+    var o = { method: method, headers: { 'X-Luciole-Admin': '1' } };
+    if (token) o.headers['X-Luciole-Token'] = token;
+    if (body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
+    return fetch(path, o).then(function (r) {
+      return r.json().then(function (d) { if (!r.ok) throw new Error(d.error ? tr(d.error) : tr('erreur {n}', { n: r.status })); return d; });
+    });
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function say(id, text, bad) { var n = $(id); n.className = 'res ' + (bad ? 'bad' : 'ok'); n.textContent = text; }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  /* l'état survit au redémarrage du serveur (le temps de quelques secondes) */
+  var KEY = 'luciole.setup';
+  var S = {};
+  try { S = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
+  function keep() { try { var c = Object.assign({}, S); delete c.sub_pw; sessionStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} }
+  S.admin = S.admin || '';
+  function post(path, body) { body = body || {}; body.admin = S.admin; return api('POST', path, body); }
+
+  var STEPS = ['accueil', 'abonnement', 'tmdb', 'stockage', 'resume', 'tv'];
+  function bar(i) {
+    $('steps').innerHTML = STEPS.map(function (_, j) { return '<i class="' + (j < i ? 'done' : j === i ? 'on' : '') + '"></i>'; }).join('');
+  }
+  function show(name) { S.step = name; keep(); bar(STEPS.indexOf(name)); VIEWS[name](); window.scrollTo(0, 0); var f = $('card').querySelector('input, select'); if (f) f.focus(); }
+  function nav(back, nextLabel, onNext, extra) {
+    return '<div class="nav">' + (back ? '<button id="back">' + tr('Retour') + '</button>' : '') + '<span class="sp"></span>' + (extra || '') +
+      '<button class="main" id="next">' + esc(nextLabel) + '</button></div>';
+  }
+  function wire(back, onNext) {
+    if ($('back')) $('back').onclick = function () { show(back); };
+    $('next').onclick = onNext;
+  }
+
+  var VIEWS = {
+    accueil: function () {
+      $('card').innerHTML = '<h1>' + tr('Bienvenue dans Luciole') + '</h1>' +
+        '<p>' + tr('Quelques questions et tout est prêt : votre abonnement IPTV, la fiche des films (facultatif), l’endroit où ranger les téléchargements, puis le téléviseur. Rien à taper dans un terminal.') + '</p>' +
+        '<p class="muted">' + tr('Tout se change ensuite dans Configuration.') + '</p>' +
+        '<div id="adm"></div>' +
+        nav(null, tr('Commencer'));
+      api('POST', '/api/config/check', {}).then(function (c) {
+        if (c.admin) {
+          $('adm').innerHTML = '<h2>' + tr('Mot de passe d’administration') + '</h2><p class="muted">' + tr('Cette installation en a déjà un.') + '</p>' +
+            '<label class="f">' + tr('Mot de passe') + '<input type="password" id="apw" autocomplete="current-password" value="' + esc(S.admin) + '"></label><div class="res" id="ares"></div>';
+          wire(null, function () {
+            S.admin = $('apw').value;
+            post('/api/config/read').then(function () { keep(); show('abonnement'); }).catch(function (e) { say('ares', e.message, true); });
+          });
+        } else {
+          $('adm').innerHTML = '<h2>' + tr('Mot de passe d’administration (conseillé)') + '</h2>' +
+            '<p class="muted">' + tr('Il protège Configuration : identifiants, partages, dossiers. Laissez vide pour vous en passer.') + '</p>' +
+            '<div class="two"><label class="f">' + tr('Mot de passe') + '<input type="password" id="apw" autocomplete="new-password"></label>' +
+            '<label class="f">' + tr('Encore une fois') + '<input type="password" id="apw2" autocomplete="new-password"></label></div><div class="res" id="ares"></div>';
+          wire(null, function () {
+            var a = $('apw').value, b = $('apw2').value;
+            if (a !== b) return say('ares', tr('Les deux mots de passe ne sont pas les mêmes.'), true);
+            if (!a) return show('abonnement');
+            api('POST', '/api/config/admin', { admin: '', new: a }).then(function () { S.admin = a; keep(); show('abonnement'); })
+              .catch(function (e) { say('ares', e.message, true); });
+          });
+        }
+      }).catch(function (e) { $('adm').innerHTML = '<div class="res bad">' + esc(e.message) + '</div>'; wire(null, function () { show('abonnement'); }); });
+    },
+
+    abonnement: function () {
+      var x = S.sub || {};
+      $('card').innerHTML = '<h1>' + tr('Votre abonnement IPTV') + '</h1>' +
+        '<p>' + tr('Les informations « Xtream Codes » données par votre fournisseur. Elles restent sur ce serveur, dans son fichier de configuration.') + '</p>' +
+        '<label class="f">' + tr('Nom affiché') + '<input id="snom" placeholder="' + tr('Mon abonnement') + '" value="' + esc(x.nom || '') + '"></label>' +
+        '<label class="f">' + tr('Adresse du serveur (avec le port)') + '<input id="sserver" placeholder="http://fournisseur.example:8080" value="' + esc(x.server || '') + '"></label>' +
+        '<div class="two"><label class="f">' + tr('Identifiant') + '<input id="suser" autocomplete="off" value="' + esc(x.username || '') + '"></label>' +
+        '<label class="f">' + tr('Mot de passe') + '<input id="spw" type="password" autocomplete="new-password" value="' + esc(S.sub_pw || '') + '"></label></div>' +
+        '<label class="f">' + tr('Format du direct') + '<select id="sfmt"><option value="ts">' + tr('TS (flux continu)') + '</option><option value="m3u8">' + tr('M3U8 (HLS, par morceaux)') + '</option></select></label>' +
+        '<p class="muted">' + tr('Un second abonnement s’ajoute plus tard dans Configuration › Serveur.') + '</p>' +
+        '<div class="res" id="sres"></div>' + nav('accueil', tr('Tester et continuer'));
+      $('sfmt').value = x.live_format || 'ts';
+      wire('accueil', function () {
+        var sub = { nom: $('snom').value.trim() || tr('Mon abonnement'), server: $('sserver').value.trim(), username: $('suser').value.trim(), live_format: $('sfmt').value };
+        var pw = $('spw').value;
+        if (!sub.server || !sub.username || !pw) return say('sres', tr('Adresse, identifiant et mot de passe sont nécessaires.'), true);
+        $('next').disabled = true; say('sres', tr('Connexion au fournisseur…'));
+        post('/api/config/test', { xtream: Object.assign({ password: pw }, sub) }).then(function (r) {
+          $('next').disabled = false;
+          if (!r.ok) return say('sres', tr('Le fournisseur refuse : {e}', { e: tr(r.error || '') }), true);
+          S.sub = sub; S.sub_pw = pw; S.sub_info = r; keep(); show('tmdb');
+        }).catch(function (e) { $('next').disabled = false; say('sres', e.message, true); });
+      });
+    },
+
+    tmdb: function () {
+      $('card').innerHTML = '<h1>' + tr('Fiches des films et séries') + ' <span class="muted">' + tr('(facultatif)') + '</span></h1>' +
+        '<p>' + tr('Avec une clé TMDB gratuite, Luciole complète les fiches : résumés, affiches, acteurs avec leur photo, bandes-annonces.') + '</p>' +
+        '<p class="muted">' + tr('Créez un compte sur themoviedb.org, puis Paramètres › API : copiez la « clé d’API » (v3).') + '</p>' +
+        '<label class="f">' + tr('Clé TMDB') + '<input id="tkey" autocomplete="off" placeholder="' + tr('vide : sans fiches détaillées') + '" value="' + esc(S.tmdb || '') + '"></label>' +
+        '<label class="f">' + tr('Langue des fiches') + '<select id="tlang"><option value="fr-FR">Français</option><option value="fr-BE">Français (Belgique)</option><option value="en-US">English</option><option value="nl-NL">Nederlands</option><option value="de-DE">Deutsch</option></select></label>' +
+        nav('abonnement', tr('Continuer'));
+      $('tlang').value = S.lang || 'fr-FR';
+      wire('abonnement', function () { S.tmdb = $('tkey').value.trim(); S.lang = $('tlang').value; keep(); show('stockage'); });
+    },
+
+    stockage: function () {
+      $('card').innerHTML = '<h1>' + tr('Téléchargements et enregistrements') + ' <span class="muted">' + tr('(facultatif)') + '</span></h1>' +
+        '<p>' + tr('Luciole peut télécharger des films et des séries, et enregistrer des émissions, sur ce serveur (jamais sur le téléviseur). Choisissez un dossier ; un sous-dossier « Luciole » est une bonne idée.') + '</p>' +
+        '<details id="shd"><summary>' + tr('Le dossier est sur un NAS : monter un partage réseau') + '</summary>' +
+        '<p class="muted">' + tr('Le partage apparaîtra dans /mnt/luciole/nas. Dans un conteneur LXC non privilégié, le noyau refuse le montage : montez-le alors sur l’hôte Proxmox, passez-le au conteneur et choisissez simplement son dossier ci-dessous.') + '</p>' +
+        '<div class="two"><label class="f">' + tr('Type') + '<select id="nty"><option value="smb">SMB (Windows, Synology, Xpenology)</option><option value="nfs">NFS</option></select></label>' +
+        '<label class="f">' + tr('Serveur') + '<input id="nhost" placeholder="192.168.1.x"></label></div>' +
+        '<label class="f">' + tr('Partage') + '<input id="nshare" placeholder="video"></label>' +
+        '<div class="two" id="nsmb"><label class="f">' + tr('Utilisateur') + '<input id="nuser" autocomplete="off"></label>' +
+        '<label class="f">' + tr('Mot de passe') + '<input id="npw" type="password" autocomplete="new-password"></label></div>' +
+        '<button id="nmount">' + tr('Monter le partage') + '</button><div class="res" id="nres"></div></details>' +
+        '<label class="f">' + tr('Dossier des téléchargements') + '<input id="ddir" placeholder="/mnt/luciole/nas/Luciole" value="' + esc(S.dl || '') + '"></label>' +
+        '<div class="pickbar"><span id="ppath"></span><button id="pnew">' + tr('Nouveau dossier') + '</button></div><div class="pick" id="plist"></div>' +
+        '<label class="chk"><input type="checkbox" id="dlib" checked> ' + tr('Les montrer aussi dans « Ma bibliothèque » (Films, Séries, Enregistrements)') + '</label>' +
+        '<div class="res" id="dres"></div>' + nav('tmdb', tr('Continuer'), null, '<button id="skip">' + tr('Plus tard') + '</button>');
+      $('nty').onchange = function () { $('nsmb').hidden = $('nty').value !== 'smb'; $('nshare').placeholder = $('nty').value === 'nfs' ? '/volume1/video' : 'video'; };
+      var cur = S.dl || '/mnt/luciole';
+      function open(dir) {
+        post('/api/storage/browse', { path: dir }).then(function (r) {
+          cur = r.path; $('ppath').textContent = r.path + (r.writable ? '' : '  ·  ' + tr('lecture seule'));
+          var h = r.parent ? '<button data-p="' + esc(r.parent) + '">↰  ..</button>' : '';
+          h += r.dirs.map(function (n) { var p = r.path.replace(/\/$/, '') + '/' + n; return '<button data-p="' + esc(p) + '">📁  ' + esc(n) + '</button>'; }).join('');
+          $('plist').innerHTML = h || '<p class="muted" style="padding:8px 12px;margin:0">' + tr('Aucun sous-dossier.') + '</p>';
+        }).catch(function () { if (dir !== '/mnt') open('/mnt'); });
+      }
+      $('plist').onclick = function (e) { var b = e.target.closest('[data-p]'); if (!b) return; open(b.getAttribute('data-p')); $('ddir').value = b.getAttribute('data-p'); };
+      $('pnew').onclick = function () {
+        var n = prompt(tr('Nom du nouveau dossier'), 'Luciole'); if (!n) return;
+        post('/api/storage/mkdir', { path: cur, name: n }).then(function (r) { $('ddir').value = r.path; open(r.path); }).catch(function (e) { say('dres', e.message, true); });
+      };
+      open(cur);
+      $('nmount').onclick = function () {
+        var sh = { name: 'nas', type: $('nty').value, host: $('nhost').value.trim(), share: $('nshare').value.trim() };
+        if (sh.type === 'smb') { sh.user = $('nuser').value.trim(); if ($('npw').value) sh.password = $('npw').value; }
+        say('nres', tr('Test du serveur…'));
+        post('/api/storage/probe', { host: sh.host, type: sh.type }).then(function (p) {
+          if (!p.ok) throw new Error(p.message);
+          return post('/api/storage').then(function (d) {
+            var list = (d.shares || []).filter(function (x) { return x.name !== 'nas'; }).map(function (x) {
+              return { name: x.name, type: x.type, host: x.host, share: x.share, ro: x.ro, user: x.user, vers: x.vers };
+            });
+            return post('/api/storage/shares', { shares: list.concat([sh]) });
+          });
+        }).then(function () {
+          say('nres', tr('Montage en cours…'));
+          var tries = 0;
+          (function wait() {
+            post('/api/storage').then(function (d) {
+              var me = (d.shares || []).filter(function (x) { return x.name === 'nas'; })[0] || {};
+              if (me.mounted) { say('nres', tr('Monté dans {p}.', { p: me.path })); open(me.path); return; }
+              if (!d.pending && me.state === 'erreur') return say('nres', me.message || tr('Erreur'), true);
+              if (++tries > 15) return say('nres', d.helper ? tr('Pas encore monté. Vérifiez dans Configuration › Stockage.') :
+                tr('Le service de montage ne répond pas (luciole-partages). Il est installé par install.sh, en root.'), true);
+              setTimeout(wait, 1500);
+            });
+          })();
+        }).catch(function (e) { say('nres', e.message, true); });
+      };
+      $('skip').onclick = function () { S.dl = ''; keep(); show('resume'); };
+      wire('tmdb', function () {
+        var d = $('ddir').value.trim();
+        if (!d) { S.dl = ''; keep(); return show('resume'); }
+        say('dres', tr('Vérification…'));
+        post('/api/storage/dirs', { dl_dir: d, rec_dir: '', library: $('dlib').checked }).then(function () { S.dl = d; keep(); show('resume'); })
+          .catch(function (e) { say('dres', e.message, true); });
+      });
+    },
+
+    resume: function () {
+      var i = S.sub_info || {};
+      $('card').innerHTML = '<h1>' + tr('C’est presque fini') + '</h1>' +
+        '<dl class="sum"><dt>' + tr('Abonnement') + '</dt><dd>' + esc((S.sub || {}).nom || '') + (i.exp ? ' · ' + esc(tr('jusqu’au {d}', { d: new Date(i.exp * 1000).toLocaleDateString() })) : '') + '</dd>' +
+        '<dt>' + tr('Fiches TMDB') + '</dt><dd>' + (S.tmdb ? tr('oui') : tr('non')) + '</dd>' +
+        '<dt>' + tr('Téléchargements') + '</dt><dd>' + (S.dl ? esc(S.dl) : tr('plus tard')) + '</dd>' +
+        '<dt>' + tr('Administration') + '</dt><dd>' + (S.admin ? tr('protégée par un mot de passe') : tr('sans mot de passe')) + '</dd></dl>' +
+        '<p>' + tr('Luciole enregistre la configuration, redémarre, puis charge les chaînes, les films et les séries. Ça prend une à quelques minutes.') + '</p>' +
+        '<div class="res" id="rres"></div>' + nav('stockage', tr('Enregistrer et charger'));
+      wire('stockage', function () {
+        if (!S.sub || !S.sub_pw) return show('abonnement');           // mot de passe perdu (page rechargée) : on le redemande
+        $('next').disabled = true; say('rres', tr('Enregistrement…'));
+        post('/api/config/read').then(function (c) {
+          var subs = c.xtream || [];
+          var ex = subs.filter(function (x) { return x.exemple; })[0];
+          var keepSubs = subs.filter(function (x) { return !x.exemple; }).map(function (x) { return { _was: x._was }; });
+          var mine = Object.assign({ _was: ex ? ex._was : -1, password: S.sub_pw }, S.sub);
+          var conf = { xtream: keepSubs.concat([mine]) };
+          if (S.tmdb) conf.medias = { tmdb_key: S.tmdb, langue: S.lang };
+          else conf.medias = { langue: S.lang };
+          return post('/api/config/save', { config: conf });
+        }).then(function () {
+          delete S.sub_pw; keep();
+          say('rres', tr('Redémarrage du serveur…'));
+          return waitBack();
+        }).then(function () {
+          say('rres', tr('Chargement des chaînes, films et séries…'));
+          return api('POST', '/api/sync', {}).then(watchSync);
+        }).then(function () { show('tv'); })
+          .catch(function (e) { $('next').disabled = false; say('rres', e.message, true); });
+      });
+    },
+
+    tv: function () {
+      var host = location.hostname, port = location.port || '80';
+      $('card').innerHTML = '<h1>' + tr('Le téléviseur') + '</h1>' +
+        '<p>' + tr('Installez Luciole.wgt sur le téléviseur Samsung (mode développeur, Tizen Studio ou un outil d’installation). Au premier lancement, l’appli demande l’adresse du serveur :') + '</p>' +
+        '<div class="addr">' + esc(host) + (port !== '80' ? ':' + esc(port) : '') + '</div>' +
+        '<p class="muted">' + tr('Le démarrage de Luciole avec le téléviseur se règle ensuite dans Configuration › Téléviseur.') + '</p>' +
+        '<div class="res" id="tres"></div>' +
+        '<div class="nav"><a href="reglages#tv' + (token ? '' : '') + '"><button>' + tr('Configuration › Téléviseur') + '</button></a><span class="sp"></span>' +
+        '<button class="main" id="next">' + tr('Terminer') + '</button></div>';
+      api('GET', '/api/status').then(function (s) {
+        say('tres', tr('{l} chaînes, {v} films, {s} séries chargés.', { l: s.counts.live, v: s.counts.vod, s: s.counts.series }));
+      }).catch(function () {});
+      $('next').onclick = function () { try { sessionStorage.removeItem(KEY); } catch (e) {} location.href = './'; };
+    }
+  };
+
+  function waitBack() {
+    var n = 0;
+    return sleep(2500).then(function loop() {
+      return api('GET', '/api/status').then(function (s) {
+        if (s.setup) throw new Error(tr('La configuration n’a pas été prise en compte.'));
+        return s;
+      }, function () {
+        if (++n > 40) throw new Error(tr('Le serveur ne redémarre pas. Regardez : journalctl -u luciole'));
+        return sleep(1500).then(loop);
+      });
+    });
+  }
+  function watchSync() {
+    return sleep(2000).then(function loop() {
+      return api('GET', '/api/status').then(function (s) {
+        say('rres', tr('Chargement… {l} chaînes, {v} films, {s} séries', { l: s.counts.live, v: s.counts.vod, s: s.counts.series }));
+        if (s.syncing) return sleep(2000).then(loop);
+        return s;
+      });
+    });
+  }
+
+  document.title = 'Luciole – ' + tr('Installation');
+  $('sub').textContent = tr('Installation');
+  show(STEPS.indexOf(S.step) >= 0 && S.step !== 'resume' ? S.step : 'accueil');
+})();
+</script>
+</body>
+</html>

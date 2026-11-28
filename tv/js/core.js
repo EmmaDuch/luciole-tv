@@ -1,7 +1,7 @@
 /* Luciole — socle : stockage, API, touches, focus, navigation entre écrans */
 'use strict';
 
-var VERSION = '1.1.0-remix31';
+var VERSION = '1.1.0-remix32';
 var IS_TV = typeof window.tizen !== 'undefined';
 var SCALE = 1;
 
@@ -63,6 +63,8 @@ function tint(id) { return TINTS[Math.abs(Number(id) || 0) % TINTS.length]; }
 
 /* ---------- icônes (traits simples) ---------- */
 var ICON = {
+  download: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>',
+  rec: '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>',
   sort: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>',
   chevDown: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   play: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>',
@@ -413,7 +415,7 @@ function confirmDialog(title, text, okLabel, onOk) {
 /* ---------- menu latéral, commun à tous les écrans ---------- */
 var NAV = [['home', 'Accueil', 'home'], ['live', 'TV', 'tv'], ['vod', 'Films', 'film'], ['series', 'Séries', 'series'],
   ['later', 'Favoris', 'heart'], ['history', 'Historique', 'history24'], ['library', 'Bibliothèque', 'library'],
-  ['search', 'Recherche', 'search'], ['settings', 'Réglages', 'settings']];
+  ['downloads', 'Téléchargés', 'download'], ['search', 'Recherche', 'search'], ['settings', 'Réglages', 'settings']];
 
 /* Ce qui est en train d'être regardé : pastille en bas du menu. */
 var Now = {
@@ -504,3 +506,11 @@ var LiveUrls = {
   put: function (id, d) { if (d && d.url) this.m[id] = { d: d, t: Date.now() }; },
   clear: function () { this.m = {}; }
 };
+
+/* remix : taille lisible (« 4,2 Go », « 820 Mo ») */
+function fmtSize(b) {
+  if (!b) return '';
+  var dec = LANG === 'en' ? '.' : ',';
+  if (b >= 1e9) return (b / 1e9).toFixed(b >= 1e11 ? 0 : 1).replace('.', dec) + ' ' + tr('Go');
+  return Math.max(1, Math.round(b / 1e6)) + ' ' + tr('Mo');
+}

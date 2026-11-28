@@ -1,0 +1,12 @@
+[Unit]
+Description=Luciole - monte les partages réseau demandés depuis la page web
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# root : seul ce petit service a le droit de monter ; il n'accepte que la liste écrite par Luciole,
+# vérifiée champ par champ (luciole/shares.py)
+Type=oneshot
+WorkingDirectory=/opt/luciole
+ExecStart=/usr/bin/python3 -m luciole.shares --appliquer /var/lib/luciole
+TimeoutStartSec=180

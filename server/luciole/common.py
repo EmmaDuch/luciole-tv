@@ -48,8 +48,11 @@ def _providers(raw):
     if isinstance(raw, dict):
         raise SystemExit("config.toml : écrivez chaque abonnement dans un bloc [[xtream]], avec deux crochets")
     raw = raw or []
-    out, seen = [], set()
+    out, seen, examples = [], set(), 0
     for i, entry in enumerate(raw, 1):
+        if is_example(entry):
+            examples += 1                # le bloc d'exemple de l'installation : l'assistant de la page web le remplacera
+            continue
         x = dict(XTREAM_DEFAULTS)
         x.update(entry or {})
         where = "config.toml, serveur n°%d" % i
@@ -70,9 +73,15 @@ def _providers(raw):
         seen.add(x["id"])
         x["decalage"] = max(0, to_int(x["decalage"], 0))
         out.append(x)
-    if not out:
+    if not out and not examples:
         raise SystemExit("config.toml : ajoutez au moins un abonnement dans un bloc [[xtream]]")
     return out
+
+
+def is_example(entry):
+    """Le bloc [[xtream]] tel que l'installation l'écrit, pas encore rempli."""
+    e = entry or {}
+    return "adresse-du-fournisseur" in str(e.get("server") or "") or str(e.get("username") or "") == "votre_identifiant"
 
 
 SCHEMA = """
@@ -165,6 +174,13 @@ CREATE INDEX IF NOT EXISTS media_show_norm ON media_show(norm);
 CREATE TABLE IF NOT EXISTS media_match(path TEXT PRIMARY KEY, tmdb INT, kind TEXT, title TEXT, year INT);
 -- Plusieurs versions d'un même film (4K, 1080p…) : une seule fiche, celle du fichier « représentant » (grp),
 -- et la version qui démarre si on l'a choisie à la main
+CREATE TABLE IF NOT EXISTS download(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, ref INT, series INT, season INT,
+                                    episode INT, ext TEXT, title TEXT, dest TEXT, size INT DEFAULT 0, done INT DEFAULT 0,
+                                    state TEXT, error TEXT, added INT, finished INT, src INT, start INT, stop INT,
+                                    chan INT, reason TEXT);
+CREATE TABLE IF NOT EXISTS recording(id INTEGER PRIMARY KEY AUTOINCREMENT, chan INT, chan_name TEXT, title TEXT,
+                                     start INT, stop INT, before INT DEFAULT 120, after INT DEFAULT 300, mode TEXT,
+                                     state TEXT, path TEXT, error TEXT, size INT DEFAULT 0, created INT, job INT);
 CREATE TABLE IF NOT EXISTS media_pref(vod INT PRIMARY KEY, file INT);
 """
 

@@ -1,5 +1,20 @@
 # Changements
 
+## Remix 32 (branche remix) — téléchargements, enregistrements, partages réseau, assistant d'installation
+
+- **Téléchargements sur le serveur** : bouton Télécharger dans la fiche d'un film ou d'une série (TV et page web),
+  avec la taille avant de lancer (film, saison, série entière) et la place libre. Rangement Films / Séries par titre
+  et saison. Pause automatique quand l'abonnement sert à regarder, reprise là où ça s'était arrêté.
+- **Enregistrements** d'émissions à venir : depuis le guide et la fiche d'un programme sur la TV, depuis TV en direct
+  sur la page web. Récupéré depuis le replay après la diffusion quand la chaîne en a un, sinon enregistré en direct.
+- Nouvel écran **Téléchargés** sur la TV et page **Téléchargements** sur le web : progression, pause, reprise, annulation.
+- Configuration › **Stockage** : partages SMB/NFS montés dans `/mnt/luciole` par un petit service root
+  (`luciole-partages`), choix des dossiers avec un explorateur, ajout automatique à « Ma bibliothèque ».
+- **Assistant d'installation** dans la page web (`/assistant`) : à la première installation, plus besoin de `nano`.
+  Mot de passe d'administration, abonnement (testé avant d'enregistrer), clé TMDB, dossier des téléchargements,
+  puis l'adresse à taper sur le téléviseur. Relançable depuis Configuration › Serveur.
+- Le service peut écrire dans `/mnt`, `/media` et `/srv` (dossiers des téléchargements) ; mettre à jour avec `install.sh`.
+
 ## Remix 31 (branche remix) — surfaces et fenêtres aux couleurs du thème
 
 - TV et page web : fonds, cartes, menu latéral et grille du guide prennent un tout petit reflet de la couleur du thème

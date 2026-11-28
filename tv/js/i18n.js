@@ -19,6 +19,8 @@ function tr(s, p) {
   return out;
 }
 
+function trRec() { return LANG === 'en' ? 'Record' : 'Enregistrer'; }
+
 var EN = {
   /* communs */
   'Chargement…': 'Loading…', 'Réessayer': 'Try again', 'Annuler': 'Cancel', 'Enregistrer': 'Save',
@@ -247,7 +249,47 @@ var EN = {
   'Les bouquets verrouillés demandent le code. Il se choisit sur la page web.': 'Locked bouquets ask for the code. It is chosen on the web page.',
   'ouvert': 'open', 'fermé': 'locked', 'Bouquets verrouillés refermés': 'Locked bouquets closed again', 'Bouquets verrouillés ouverts': 'Locked bouquets opened', 'Taille des sous-titres': 'Subtitle size',
   'Petite': 'Small', 'Moyenne': 'Medium', 'Grande': 'Large', 'Très grande': 'Extra large', 'Dans une série': 'Within a series',
-  'Un changement fait pendant un épisode est gardé pour les épisodes suivants de la même série.': 'A change made during an episode is kept for the next episodes of the same series.'
+  'Un changement fait pendant un épisode est gardé pour les épisodes suivants de la même série.': 'A change made during an episode is kept for the next episodes of the same series.',
+  /* téléchargements, enregistrements, stockage */
+  'Télécharger sur le serveur': 'Download to the server',
+  'Téléchargements': 'Downloads',
+  'depuis le replay': 'from catch-up',
+  'en direct': 'live',
+  'Dossier des téléchargements : {e}': 'Downloads folder: {e}',
+  'Enregistrements': 'Recordings',
+  'Aucun téléchargement. Dans la fiche d’un film ou d’une série : « Télécharger ».': 'No downloads. On a movie or series page: “Download”.',
+  'Calcul de la taille…': 'Working out the size…',
+  'taille inconnue': 'size unknown',
+  'Télécharger le film': 'Download the movie',
+  '{n} épisodes': '{n} episodes',
+  'Toute la série': 'Whole series',
+  'Place libre : {s}': 'Free space: {s}',
+  'En attente': 'Waiting',
+  'En pause': 'Paused',
+  'Erreur': 'Error',
+  'Annulé': 'Cancelled',
+  'Programmé': 'Scheduled',
+  'Récupération du replay': 'Fetching catch-up',
+  'Manqué': 'Missed',
+  'enregistrement en cours': 'recording in progress',
+  'lecture en cours sur la TV': 'playing on the TV',
+  'lecture en cours dans la page web': 'playing in the web page',
+  'Télécharger': 'Download',
+  'Téléchargés': 'Downloads',
+  'Sur le serveur, jamais sur le téléviseur': 'On the server, never on the TV',
+  'Choix': 'Choice',
+  'À régler dans la page web : Configuration › Stockage.': 'Set it up in the web page: Settings › Storage.',
+  'Aucun enregistrement. Dans le guide, choisissez un programme à venir puis « Enregistrer ».': 'No recordings. In the guide, pick an upcoming programme, then “Record”.',
+  'Configuration › Stockage, dans la page web': 'Settings › Storage, in the web page',
+  '{n} téléchargement(s) ajouté(s) — voir Téléchargements': '{n} download(s) added — see Downloads',
+  'Déjà programmé': 'Already scheduled',
+  'Programmé : récupéré depuis le replay après la diffusion': 'Scheduled: fetched from catch-up after it airs',
+  'Programmé : enregistré en direct sur le serveur': 'Scheduled: recorded live on the server',
+  'OK': 'OK',
+  'Mettre en pause': 'Pause',
+  'Retirer de la liste': 'Remove from the list',
+  'Annuler l’enregistrement': 'Cancel the recording',
+  'Arrêter (garder ce qui est enregistré)': 'Stop (keep what was recorded)'
 };
 
 var DAYS = { fr: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };

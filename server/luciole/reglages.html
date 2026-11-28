@@ -144,6 +144,18 @@
   #t-conf .panel { margin-bottom:18px; }
   #t-conf .row { margin:8px 0; }
   #t-conf .row > span { min-width:150px; }
+  #t-stock .row > span { min-width:170px; color:var(--muted); font-size:14px; }
+  #t-stock .row input[type=text], #t-stock .row input[type=password], #t-stock .row select { flex:1; }
+  #t-stock .res { font-size:14px; margin:4px 0 0; }
+  .stsh h3 { margin:0; font-size:17px; display:flex; gap:10px; align-items:center; }
+  .stsh h3 .grow { flex:1; }
+  .stst { font-size:13px; padding:3px 10px; border-radius:999px; background:rgba(255,255,255,.08); color:var(--muted); font-weight:500; }
+  .stst.ok { background:rgba(var(--accent-rgb, 74,222,128),.16); color:var(--accent); }
+  .stst.bad { background:rgba(255,138,122,.14); color:#FF8A7A; }
+  .stsh .stmsg { font-size:13px; color:#FF8A7A; margin:6px 0 0; }
+  .pickl { max-height:52vh; overflow:auto; display:flex; flex-direction:column; gap:2px; margin-top:8px; }
+  .pickl button { text-align:left; padding:8px 10px; border-radius:8px; background:transparent; border:0; color:inherit; cursor:pointer; font:inherit; }
+  .pickl button:hover { background:rgba(255,255,255,.07); }
   #cfsubs { grid-template-columns:repeat(auto-fill,minmax(520px,1fr)); }
   #t-conf .row input[type=number] { width:96px; text-align:right; }
   #t-conf .row input[type=text], #t-conf .row input[type=password], #t-conf .row input[type=url], #t-conf .row select { flex:1; min-width:0; }
@@ -239,6 +251,7 @@
     <div class="sn-grp">Application</div>
     <button role="tab" data-tab="subs" data-sub="État de vos abonnements, échéances et connexions." aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4z"/><path d="M4 10h16"/></svg><span>Abonnements</span></button>
     <button role="tab" data-tab="conf" data-sub="Abonnements, réseau, TMDB et synchronisation, sans terminal." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></svg><span>Serveur</span></button>
+    <button role="tab" data-tab="stock" data-sub="Partages réseau (SMB, NFS) et dossiers des téléchargements et des enregistrements." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg><span>Stockage</span></button>
     <button role="tab" data-tab="play" data-sub="Le lecteur de la page web et la façon de relayer les flux." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg><span>Lecture</span></button>
     <button role="tab" data-tab="tv" data-sub="Démarrage automatique de Luciole avec le téléviseur." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Téléviseur</span></button>
     <div class="sn-grp">Bibliothèque</div>
@@ -507,10 +520,39 @@
     </div>
   </section>
 
+  <section id="t-stock" hidden>
+    <p class="help">Les films, séries et enregistrements téléchargés restent sur le serveur, jamais sur le téléviseur.
+      Un partage réseau (par exemple un dossier partagé du NAS) est monté dans <code>/mnt/luciole/&lt;nom&gt;</code>,
+      puis choisi comme dossier ci-dessous. Les fichiers en cours sont gardés dans un dossier caché <code>.luciole</code>.</p>
+    <p class="summary" id="stmsg"></p>
+    <div id="stbody" hidden>
+      <div class="panel">
+        <h2>Partages réseau</h2>
+        <p class="muted" id="sthelper"></p>
+        <div class="acct" id="stshares"></div>
+        <div class="tools" style="margin-top:12px"><button class="btn" id="stadd">Ajouter un partage</button>
+          <button class="btn primary" id="stsave">Enregistrer et monter</button><span class="res" id="stsaved"></span></div>
+      </div>
+      <div class="panel">
+        <h2>Dossiers</h2>
+        <label class="row"><span>Téléchargements</span><input type="text" id="stdl" placeholder="/mnt/luciole/nas/Luciole"><button class="btn" data-pick="stdl">Parcourir…</button></label>
+        <p class="res" id="stdlres"></p>
+        <label class="row"><span>Enregistrements TV</span><input type="text" id="strec" placeholder="vide : le même dossier"><button class="btn" data-pick="strec">Parcourir…</button></label>
+        <p class="res" id="strecres"></p>
+        <label class="chk"><input type="checkbox" id="stlib" checked> Ajouter Films, Séries et Enregistrements à « Ma bibliothèque » (les téléchargements y apparaissent tout seuls)</label>
+        <div class="tools" style="margin-top:12px"><button class="btn primary" id="stdirs">Enregistrer les dossiers</button><span class="res" id="stdirsres"></span></div>
+        <p class="muted">Rangement : <code>Films/Titre/Titre.mkv</code>, <code>Séries/Série/Saison 01/Série - S01E02 - Titre.mkv</code>,
+          <code>Enregistrements/Chaîne/Émission - date.ts</code>. Un téléchargement se met en pause quand l’abonnement sert à regarder
+          (téléviseur, page web ou enregistrement), puis reprend où il en était.</p>
+      </div>
+    </div>
+  </section>
+
   <section id="t-conf" hidden>
     <p class="help">Le fichier <code id="cfpath">config.toml</code> du serveur, sans terminal. Les mots de passe et la clé TMDB
       ne sont jamais renvoyés à cette page : laissez le champ vide pour garder celui enregistré.
-      <b>Enregistrer</b> vérifie tout, garde l'ancienne version et redémarre le serveur.</p>
+      <b>Enregistrer</b> vérifie tout, garde l'ancienne version et redémarre le serveur.
+      <a class="tok" href="assistant">Relancer l'assistant d'installation</a></p>
     <p class="summary" id="cfmsg"></p>
     <div id="cfbody" hidden>
       <div class="panel">

@@ -217,6 +217,20 @@
   .sh-close { position:absolute; right:14px; top:14px; z-index:2; width:38px; height:38px; border-radius:50%; border:0; background:rgba(0,0,0,.45);
     color:#fff; font-size:20px; cursor:pointer; }
   .sh-body { padding:6px 40px 34px; }
+  /* téléchargements */
+  .dlwrap { position:relative; display:inline-block; }
+  .dlmenu { left:0; right:auto; top:calc(100% + 8px); width:360px; z-index:5; }
+  .dlp { margin:8px 10px; font-size:13px; color:var(--muted); line-height:1.45; }
+  .dl-h { font-size:18px; margin:22px 0 10px; display:flex; align-items:center; }
+  .dl-list { display:flex; flex-direction:column; gap:8px; max-width:980px; }
+  .dlr { display:flex; gap:10px; align-items:center; padding:12px 14px; border-radius:12px; background:var(--card); border:1px solid var(--line); }
+  .dlr .dlt { flex:1; min-width:0; } .dlr .dlt b { display:block; } .dlr .dlt small { color:var(--muted); font-size:13px; }
+  .dlr .pbar { height:4px; border-radius:3px; background:rgba(255,255,255,.1); margin-top:8px; overflow:hidden; }
+  .dlr .pbar i { display:block; height:100%; background:var(--accent); }
+  .dlr.st-erreur small, .dlr.st-manque small { color:#FF8A7A; }
+  .dl-warn { padding:12px 16px; border-radius:12px; background:rgba(255,138,122,.1); border:1px solid rgba(255,138,122,.35); margin:10px 0; max-width:980px; }
+  .rp .tx small { display:block; font-size:12px; }
+  .rp .st .btn { white-space:nowrap; }
   /* replay */
   .sheet.rpl { width:min(860px, 100%); display:flex; flex-direction:column; max-height:calc(100vh - 80px); }
   .rp-head { display:flex; gap:16px; align-items:center; padding:28px 32px 10px; }
@@ -385,6 +399,13 @@
   </div>
 
   <!-- ================= BIBLIOTHÈQUE ================= -->
+  <div class="vmain" id="v-dl" hidden>
+    <div class="vtop"><h1>Téléchargements</h1><span class="muted" style="margin-left:10px">Sur le serveur</span></div>
+    <div class="dl-warn" id="dlwarn" hidden></div>
+    <h2 class="dl-h">Enregistrements</h2><div class="dl-list" id="reclist"></div>
+    <h2 class="dl-h">Téléchargements <button class="btn" id="dlclear" style="margin-left:12px;font-size:12px;padding:4px 10px">Retirer les terminés</button></h2>
+    <div class="dl-list" id="dllist"></div>
+  </div>
   <div class="vmain" id="v-lib" hidden style="height:calc(100vh - 62px)">
     <div class="vtop"><h1>Bibliothèque</h1><span class="badge-n" id="lcount">0</span></div>
     <div class="lchips" id="lkind"><button class="lchip on" data-k="movie">Films</button><button class="lchip" data-k="series">Séries</button></div>
@@ -701,8 +722,10 @@
         ? '<button class="btn" id="pstop">' + tr('Arrêter') + '</button>'
         : '<button class="btn main" id="pgo">' + tr('Regarder') + '</button>') +
       (ch.archive ? '<button class="btn" id="prep">' + tr('Replay') + '</button>' : '') +
+      '<button class="btn" id="precb">● ' + trRec() + '</button>' +
       '<button class="btn" id="pfav">' + tr(ch.fav ? 'Retirer des favoris' : 'Ajouter aux favoris') + '</button></div>';
     if ($('prep')) $('prep').onclick = function () { openReplay(ch); };
+    if ($('precb')) $('precb').onclick = function () { openRecord(ch); };
     if ($('pstop')) $('pstop').onclick = stop;
     if ($('pgo')) $('pgo').onclick = function () { play(ch); };
     $('pfav').onclick = function () {
@@ -710,6 +733,118 @@
     };
   }
   function msg(t) { $('plmsg').hidden = !t; $('plmsg').textContent = t || ''; }
+
+  /* ----- téléchargements et enregistrements (sur le serveur) ----- */
+  var dlTimer = null;
+  function size(b) {
+    if (!b) return '';
+    return b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', loc.indexOf('fr') === 0 ? ',' : '.') + ' ' + tr('Go') : Math.max(1, Math.round(b / 1e6)) + ' ' + tr('Mo');
+  }
+  var DLST = { attente: 'En attente', encours: 'En cours', pause: 'En pause', fini: 'Terminé', erreur: 'Erreur', annule: 'Annulé',
+    prevu: 'Programmé', recupere: 'Récupération du replay', manque: 'Manqué' };
+  function dlMenu(kind, m) {
+    var box = $('shdlm');
+    if (!box.hidden) { box.hidden = true; return; }
+    box.innerHTML = '<h4>' + tr('Calcul de la taille…') + '</h4>'; box.hidden = false;
+    var seasons = kind === 'series' ? (m.seasons || []).map(function (x) { return x.season; }) : [];
+    var asks = [api('GET', '/api/downloads/estimate?kind=' + (kind === 'movie' ? 'movie' : 'series') + '&id=' + m.id)];
+    seasons.forEach(function (sn) { asks.push(api('GET', '/api/downloads/estimate?kind=season&id=' + m.id + '&season=' + sn)); });
+    Promise.all(asks).then(function (r) {
+      if (!r[0].ready) {
+        box.innerHTML = '<h4>' + tr('Télécharger sur le serveur') + '</h4><p class="dlp">' + esc(tr('Dossier des téléchargements : {e}', { e: r[0].problem })) +
+          '<br><a class="tok" href="' + esc(S.link('reglages#stock')) + '">' + tr('Configuration › Stockage') + '</a></p>';
+        return;
+      }
+      var sz = function (e) { return e.size ? (e.estimated ? '≈ ' : '') + size(e.size) : tr('taille inconnue'); };
+      var opts = kind === 'movie' ? [['movie', tr('Télécharger le film'), sz(r[0])]] : seasons.map(function (sn, i) {
+        return ['s' + sn, tr('Saison {n}', { n: sn }) + ' · ' + tr('{n} épisodes', { n: r[i + 1].count }), sz(r[i + 1])];
+      }).concat([['series', tr('Toute la série') + ' · ' + tr('{n} épisodes', { n: r[0].count }), sz(r[0])]]);
+      box.innerHTML = '<h4>' + tr('Télécharger sur le serveur') + '</h4>' + opts.map(function (o) {
+        return '<button data-v="' + o[0] + '">' + esc(o[1]) + '<small>' + esc(o[2]) + '</small></button>';
+      }).join('') + '<p class="dlp">' + esc(tr('Place libre : {s}', { s: size(r[0].free) || '?' })) + ' · ' + esc(r[0].dir) + '</p>';
+    }).catch(function (e) { box.innerHTML = '<p class="dlp">' + esc(e.message) + '</p>'; });
+    box.onclick = function (e) {
+      e.stopPropagation();
+      var b = e.target.closest('button[data-v]'); if (!b) return;
+      var v = b.getAttribute('data-v');
+      var body = v === 'movie' ? { kind: 'movie', id: m.id } : v === 'series' ? { kind: 'series', id: m.id } : { kind: 'season', id: m.id, season: Number(v.slice(1)) };
+      api('POST', '/api/downloads/add', body).then(function (d) {
+        box.innerHTML = '<p class="dlp">' + esc(tr('{n} téléchargement(s) ajouté(s)', { n: d.added })) + ' — <a href="#dl">' + tr('voir') + '</a></p>';
+      }).catch(function (er) { box.innerHTML = '<p class="dlp">' + esc(er.message) + '</p>'; });
+    };
+  }
+  document.addEventListener('click', function () { var b = $('shdlm'); if (b) b.hidden = true; });
+  function loadDl() {
+    Promise.all([api('GET', '/api/downloads'), api('GET', '/api/recordings')]).then(function (r) {
+      var d = r[0], rec = r[1];
+      $('dlwarn').hidden = !d.problem;
+      $('dlwarn').innerHTML = d.problem ? esc(tr('Dossier des téléchargements : {e}', { e: d.problem })) + ' — <a class="tok" href="' + esc(S.link('reglages#stock')) + '">' +
+        tr('Configuration › Stockage') + '</a>' : '';
+      $('reclist').innerHTML = rec.recordings.length ? rec.recordings.map(function (x) {
+        var bits = [tr(DLST[x.state] || x.state), x.mode === 'replay' ? tr('depuis le replay') : tr('en direct'), size(x.size), x.error];
+        return '<div class="dlr st-' + x.state + '"><div class="dlt"><b>● ' + esc(x.title) + '</b><small>' + esc(x.chan_name + ' · ' +
+          new Date(x.start * 1000).toLocaleString(loc, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' – ' + hm(x.stop)) +
+          ' · ' + esc(bits.filter(Boolean).join(' · ')) + '</small></div>' +
+          (['prevu', 'attente', 'encours'].indexOf(x.state) >= 0 ? '<button class="btn" data-rc="' + x.id + '">' + tr(x.state === 'encours' ? 'Arrêter' : 'Annuler') + '</button>' :
+            '<button class="btn" data-rr="' + x.id + '">' + tr('Retirer') + '</button>') + '</div>';
+      }).join('') : '<p class="muted">' + tr('Aucun enregistrement. Dans TV en direct, choisissez une chaîne puis « Enregistrer ».') + '</p>';
+      var jobs = d.jobs.filter(function (j) { return j.kind !== 'replay'; });
+      $('dllist').innerHTML = jobs.length ? jobs.map(function (j) {
+        var pct = j.size ? Math.min(100, Math.floor(j.done * 100 / j.size)) : 0;
+        var bits = [tr(DLST[j.state] || j.state)];
+        if (j.state === 'encours') bits.push(pct + ' %', size(j.done) + (j.size ? ' / ' + size(j.size) : ''), j.speed ? size(j.speed) + '/s' : '');
+        else if (j.size) bits.push(size(j.size));
+        if (j.reason && j.state === 'attente') bits.push(tr(j.reason));
+        if (j.error) bits.push(j.error);
+        var acts = '';
+        if (j.state === 'attente' || j.state === 'encours') acts += '<button class="btn" data-da="pause" data-id="' + j.id + '">' + tr('Pause') + '</button>';
+        if (j.state === 'pause' || j.state === 'erreur') acts += '<button class="btn" data-da="resume" data-id="' + j.id + '">' + tr('Reprendre') + '</button>';
+        if (j.state !== 'fini' && j.state !== 'annule') acts += '<button class="btn" data-da="cancel" data-id="' + j.id + '">' + tr('Annuler') + '</button>';
+        else acts += '<button class="btn" data-da="remove" data-id="' + j.id + '">' + tr('Retirer') + '</button>';
+        return '<div class="dlr st-' + j.state + '"><div class="dlt"><b>⤓ ' + esc(j.title) + '</b><small>' + esc(bits.filter(Boolean).join(' · ')) +
+          (j.state === 'fini' ? ' · ' + esc(j.dest) : '') + '</small>' +
+          (j.state === 'encours' || (j.state === 'attente' && j.done) ? '<div class="pbar"><i style="width:' + pct + '%"></i></div>' : '') + '</div>' + acts + '</div>';
+      }).join('') : '<p class="muted">' + tr('Aucun téléchargement. Dans la fiche d’un film ou d’une série : « Télécharger ».') + '</p>';
+    }).catch(function (e) { $('dlwarn').hidden = false; $('dlwarn').textContent = e.message; });
+  }
+  $('v-dl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'dlclear') return api('POST', '/api/downloads/action', { id: 0, action: 'clear' }).then(loadDl);
+    if (b.hasAttribute('data-da')) return api('POST', '/api/downloads/action', { id: Number(b.getAttribute('data-id')), action: b.getAttribute('data-da') }).then(loadDl);
+    if (b.hasAttribute('data-rc')) return api('POST', '/api/recordings/action', { id: Number(b.getAttribute('data-rc')), action: 'cancel' }).then(loadDl);
+    if (b.hasAttribute('data-rr')) return api('POST', '/api/recordings/action', { id: Number(b.getAttribute('data-rr')), action: 'remove' }).then(loadDl);
+  };
+  /* programmer un enregistrement : les programmes à venir de la chaîne */
+  function openRecord(ch) {
+    var box = $('sheet');
+    box.innerHTML = '<div class="sheet rpl"><button class="sh-close" aria-label="Fermer">✕</button>' +
+      '<div class="rp-head">' + logo(ch) + '<div><h2>' + esc(ch.name) + '</h2><div class="muted" id="rpsub">' + tr('Chargement…') + '</div></div></div>' +
+      '<div class="rp-list" id="rplist"></div></div>';
+    box.hidden = false;
+    box.querySelector('.sh-close').onclick = closeSheet;
+    box.onclick = function (e) { if (e.target === box) closeSheet(); };
+    Promise.all([api('GET', '/api/epg?id=' + ch.id), api('GET', '/api/recordings/marks')]).then(function (r) {
+      var t = r[0].now, marks = r[1].marks || {};
+      var progs = (r[0].programmes || []).filter(function (p) { return p.stop > t; });
+      $('rpsub').textContent = progs.length ? tr(ch.archive ? 'Enregistré depuis le replay après la diffusion (rien n’est bloqué pendant l’émission)' :
+        'Enregistré en direct sur le serveur : l’abonnement est occupé pendant l’émission') : tr('Pas de programme à venir dans le guide');
+      $('rplist').innerHTML = progs.map(function (p, i) {
+        var done = marks[ch.id + ':' + p.start];
+        return '<div class="rp" data-i="' + i + '"><div class="tm">' + hm(p.start) + '<small>' + hm(p.stop) + '</small></div>' +
+          '<div class="tx"><b>' + esc(p.title || tr('Sans titre')) + '</b><small class="muted">' + esc(new Date(p.start * 1000).toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' })) +
+          '</small>' + (p.desc ? '<p>' + esc(p.desc) + '</p>' : '') + '</div>' +
+          '<div class="st">' + (done ? '<span class="lv">' + tr('Programmé') + '</span>' : '<button class="btn" data-rec="' + i + '">● ' + trRec() + '</button>') + '</div></div>';
+      }).join('');
+      $('rplist').onclick = function (e) {
+        var b = e.target.closest('[data-rec]'); if (!b) return;
+        var p = progs[Number(b.getAttribute('data-rec'))];
+        b.disabled = true;
+        api('POST', '/api/recordings/add', { chan: ch.id, start: p.start, stop: p.stop, title: p.title }).then(function () {
+          b.outerHTML = '<span class="lv">' + tr('Programmé') + '</span>';
+        }).catch(function (er) { b.disabled = false; alert(er.message); });
+      };
+    }).catch(function (e) { $('rpsub').textContent = e.message; });
+  }
 
   /* ----- replay : les émissions passées d'une chaîne, par jour ; lecture dans le lecteur plein écran ----- */
   function dayKey(t) { var d = new Date(t * 1000); d.setHours(0, 0, 0, 0); return d.getTime(); }
@@ -905,6 +1040,7 @@
         }
       }
       if (m.trailer) acts += '<a class="btn" target="_blank" rel="noopener" href="' + esc(S.link('trailer?v=' + encodeURIComponent(m.trailer))) + '">' + tr('Bande-annonce') + '</a>';
+      if (m.downloadable) acts += '<span class="dlwrap"><button class="btn" id="shdl">⤓ ' + tr('Télécharger') + '</button><div class="pm-menu dlmenu" id="shdlm" hidden></div></span>';
       var bg = m.backdrop ? 'background-image:url(\'' + esc(img(m.backdrop)) + '\')' : '';
       box.innerHTML = '<div class="sheet"><button class="sh-close" aria-label="' + tr('Fermer') + '">✕</button>' +
         '<div class="sh-hero" style="' + bg + '">' +
@@ -927,6 +1063,7 @@
         }).join('') + '</div></div>' : '') +
         '<div class="sh-body" id="shbody"></div></div>';
       box.querySelector('.sh-close').onclick = closeSheet;
+      if ($('shdl')) $('shdl').onclick = function (e) { e.stopPropagation(); dlMenu(kind, m); };
       Array.prototype.forEach.call(box.querySelectorAll('.oth'), function (b) {
         b.onclick = function () { var o = m.others[Number(b.getAttribute('data-o'))]; openSheet(o.kind, o.id); };
       });
@@ -1129,8 +1266,11 @@
   function openLive(o) { pending = o || null; if (location.hash === '#live') route(); else location.hash = '#live'; }
   function route() {
     var h = location.hash.replace('#', '');
-    var live = h === 'live' || h === 'fav' || h === 'replay', vod = h === 'films' || h === 'series', lib = h === 'lib';
-    $('v-dash').hidden = live || vod || lib; $('v-live').hidden = !live; $('v-vod').hidden = !vod; $('v-lib').hidden = !lib;
+    var live = h === 'live' || h === 'fav' || h === 'replay', vod = h === 'films' || h === 'series', lib = h === 'lib', dl = h === 'dl';
+    $('v-dash').hidden = live || vod || lib || dl; $('v-live').hidden = !live; $('v-vod').hidden = !vod; $('v-lib').hidden = !lib;
+    $('v-dl').hidden = !dl;
+    clearInterval(dlTimer);
+    if (dl) { document.title = 'Luciole – ' + tr('Téléchargements'); if (playing) stop(); loadDl(); dlTimer = setInterval(loadDl, 3000); return; }
     document.title = 'Luciole – ' + tr(live ? 'TV en direct' : vod ? (h === 'films' ? 'Films' : 'Séries') : lib ? 'Bibliothèque' : 'Tableau de bord');
     if (!live && playing) stop();
     if (vod) return vodRoute(h === 'films' ? 'vod' : 'series');
@@ -1149,6 +1289,7 @@
   window.addEventListener('hashchange', route);
 
   api('GET', '/api/status').then(function (s) {
+    if (s.setup) { location.replace('assistant' + location.search); return; }   // première installation : l'assistant
     (s.providers || []).forEach(function (p) { providers[p.src] = p; });
     catalog(s);
     route();

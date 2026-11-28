@@ -34,6 +34,12 @@ var Player = {
     opts = opts || {};
     this.stop();
     this.url = url; this.cb = opts; this.posSec = 0; this.durationSec = 0;
+    // remix : la lecture occupe l'abonnement ; le serveur met ses téléchargements en pause tant qu'elle bat
+    if (opts.beat) {
+      var b = opts.beat;
+      this.beatId = b;
+      this.beatT = setInterval(function () { API.get('/api/beat?b=' + encodeURIComponent(b)).catch(function () {}); }, 60000);
+    }
     this.rect = opts.rect || { x: 0, y: 0, w: 1920, h: 1080 };
     $('#video-layer').style.display = '';
     this.state = 'loading';
@@ -141,6 +147,10 @@ var Player = {
   duration: function () { return this.durationSec; },
 
   stop: function () {
+    if (this.beatT) {
+      clearInterval(this.beatT); this.beatT = null;
+      API.get('/api/beat?stop=1&b=' + encodeURIComponent(this.beatId)).catch(function () {});
+    }
     clearTimeout(this.prepareTimer);
     this.url = ''; this.state = 'idle'; this.cb = {};
     this.showSubtitle('', 0);

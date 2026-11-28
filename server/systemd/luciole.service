@@ -13,7 +13,9 @@ RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
 # /etc/luciole : la page web peut réécrire config.toml (onglet Configuration)
-ReadWritePaths=/var/lib/luciole /etc/luciole
+# /mnt, /media, /srv : dossiers des téléchargements et des enregistrements (partages montés depuis la page web
+# dans /mnt/luciole, ou dossier passé au conteneur par l'hôte). Les droits du dossier décident du reste.
+ReadWritePaths=/var/lib/luciole /etc/luciole -/mnt -/media -/srv
 ProtectHome=true
 PrivateTmp=true
 

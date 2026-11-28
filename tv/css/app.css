@@ -959,3 +959,11 @@ body.theme-menthe { --grid: #233D37; --grid2: #20322D; }
 .dialog-back { background:rgba(var(--bg-rgb), .72); }
 .cast-back { background:linear-gradient(to top, rgba(var(--bg-rgb),.96) 0, rgba(var(--bg-rgb),.9) 380px, rgba(var(--bg-rgb),.25) 640px); }
 .hints.right { background:rgba(var(--win-rgb), var(--win-a)); border:1px solid rgba(var(--accent-rgb), .12); }
+/* téléchargements */
+.dlbox .set-row svg { width:24px; height:24px; vertical-align:-4px; margin-right:6px; }
+.dlbox .dlbar { width:640px; margin-top:12px; }
+.dlbox .st-erreur small, .dlbox .st-manque small { color:#FF8A7A; }
+.dlbox .set-row.focused small { color:var(--on-sel-soft); }
+.dl-warn { margin:0 0 18px; padding:18px 24px; border-radius:16px; background:rgba(255,138,122,.12); border:1px solid rgba(255,138,122,.35); font-size:21px; line-height:1.45; }
+.dl-empty { padding:10px 26px 24px; color:var(--muted); font-size:20px; }
+.set-title { font-size:24px; font-weight:700; margin:22px 0 10px; color:var(--soft); }
