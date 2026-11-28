@@ -916,3 +916,11 @@ body.mosaic-up [data-screen="player"] .player-ui, body.mosaic-up .p-status, body
 .popmenu.tracks { width:620px; }
 .popmenu.tracks .scroll-y .lbl { margin-top:12px; }
 .popmenu.tracks .opt .t { margin-left:auto; color:var(--muted); font-size:19px; }
+/* lecteur : guide de la chaîne et fiche d'un programme en fenêtre flottante (au lieu d'un panneau collé à droite) */
+.panel.float { top:48px; bottom:48px; right:48px; width:600px; padding:36px 36px 26px; border-radius:22px;
+  background:rgba(14,19,18,.94); border:1px solid rgba(255,255,255,.08); box-shadow:0 30px 90px rgba(0,0,0,.65); }
+.panel.float h2 { font-size:30px; }
+.panel.float.pd { width:680px; bottom:auto; max-height:calc(100% - 96px); }
+.panel.float .pd-art { height:300px; }
+.panel.float .pd-plot { max-height:240px; }
+.panel.float.pd { background:#0E1312; }

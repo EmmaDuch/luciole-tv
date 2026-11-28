@@ -1635,7 +1635,7 @@ function PlayerScreen(o) {
   /* ----- panneaux ----- */
   function guidePanel() {
     var ch = o.channels[idx], progs = [];
-    var ov = { el: el('<div class="panel"><h2>' + esc(ch.name) + '</h2><div class="lbl">' + tr('Guide des programmes') + '</div>' +
+    var ov = { el: el('<div class="panel float"><h2>' + esc(ch.name) + '</h2><div class="lbl">' + tr('Guide des programmes') + '</div>' +
       '<div class="scroll-y" data-pad="60"><div class="state" style="position:static;margin-top:120px">' + loadingHTML() + '</div></div></div>') };
     ov.onEnter = function (n) {
       var i = n && n.getAttribute('data-pi');
@@ -1841,7 +1841,7 @@ function PlayerScreen(o) {
       actions = '<div class="pd-actions"><div class="btn primary focusable" data-act="pd-replay" data-key="pd-replay" data-default>' +
         ICON.restart + tr(cur ? 'Depuis le début' : 'Voir en replay') + '</div></div>';
     }
-    var ov = { el: el('<div class="panel pd">' +
+    var ov = { el: el('<div class="panel pd float">' +
       (p.image ? '<div class="pd-art"><img src="' + esc(API.img(p.image)) + '" alt="" onerror="this.parentNode.remove()"></div>' : '') +
       '<div class="pd-day">' + esc(dayLabel(p.start)) + '</div>' +
       '<h2>' + esc(p.title) + '</h2>' +

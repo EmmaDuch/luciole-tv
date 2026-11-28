@@ -1,5 +1,10 @@
 # Changements
 
+## Remix 29 (branche remix, TV seulement) — guide du lecteur en fenêtre flottante
+
+- Dans le lecteur du direct, le guide de la chaîne et la fiche d'un programme s'ouvrent en fenêtres flottantes
+  (coins arrondis, marges autour) au lieu d'un panneau collé au bord droit de l'écran.
+
 ## Remix 28 (branche remix, TV seulement) — liste des chaînes du lecteur
 
 - Liste des chaînes ouverte avec ← pendant le direct : un nouvel appui sur ← remonte d'un coup au choix du bouquet,
