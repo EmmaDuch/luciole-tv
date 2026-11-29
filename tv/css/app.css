@@ -1000,3 +1000,12 @@ body.theme-menthe { --grid: #233D37; --grid2: #20322D; }
 @keyframes recblink { to { visibility:hidden; } }
 .rec-hint { font-size:18px; color:var(--soft); display:inline-flex; align-items:center; gap:6px; }
 .rec-hint .key.red { width:18px; height:18px; border-radius:50%; background:#E5484D; display:inline-block; padding:0; min-width:0; }
+
+/* fiche : rangée de boutons qui défile si elle est trop longue ; bulle sous les boutons carrés */
+.detail .acts { width: calc(1920px - var(--side, 0px) - 120px); overflow: hidden; margin: 0 -24px -64px; padding: 14px 24px 64px; }
+.detail .acts .actions { margin-top: 0; width: -webkit-max-content; width: max-content; }
+.detail .acts .actions > * { -webkit-flex-shrink: 0; flex-shrink: 0; }
+.btn[data-tip] { position: relative; }
+.btn[data-tip].focused::after { content: attr(data-tip); position: absolute; top: 78px; left: 50%; -webkit-transform: translateX(-50%); transform: translateX(-50%);
+  padding: 6px 14px; border-radius: 8px; background: rgba(0,0,0,.82); color: #fff; font-size: 18px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.detail .acts .btn:not(.square) { padding: 0 28px; }

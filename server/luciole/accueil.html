@@ -352,6 +352,23 @@
     align-items:center; justify-content:center; cursor:pointer; }
   .pm-head .back svg { width:20px; height:20px; }
 
+  .pm-ctl { position:absolute; left:0; right:0; bottom:0; z-index:3; display:flex; align-items:center; gap:10px; padding:26px 18px 16px;
+    background:linear-gradient(0deg, rgba(0,0,0,.8), transparent); transition:opacity .3s; }
+  .pmodal.idle .pm-ctl { opacity:0; }
+  .pm-ctl button { height:38px; min-width:38px; padding:0 10px; border:0; border-radius:10px; background:rgba(255,255,255,.1); color:#fff;
+    font:inherit; font-size:14px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+  .pm-ctl button:hover { background:rgba(var(--accent-rgb),.25); }
+  .pm-ctl button svg { width:20px; height:20px; }
+  .pm-ctl .tm { font-size:14px; font-variant-numeric:tabular-nums; color:#fff; min-width:56px; text-align:center; }
+  .pm-seek { position:relative; flex:1; height:30px; display:flex; align-items:center; cursor:pointer; }
+  .pm-seek .pm-rail { position:relative; width:100%; height:6px; border-radius:6px; background:rgba(255,255,255,.25); }
+  .pm-seek:hover .pm-rail { height:8px; }
+  .pm-seek .pm-rail i { position:absolute; left:0; top:0; bottom:0; border-radius:6px; background:var(--accent); }
+  .pm-seek .pm-rail b { position:absolute; top:50%; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#fff; }
+  .pm-seek .tip { position:absolute; bottom:30px; -webkit-transform:translateX(-50%); transform:translateX(-50%); padding:4px 8px; border-radius:6px;
+    background:rgba(0,0,0,.85); color:#fff; font-size:13px; font-variant-numeric:tabular-nums; pointer-events:none; white-space:nowrap; }
+  .pm-seek.off { cursor:default; opacity:.5; }
+
 </style>
 <link rel="stylesheet" href="remix.css">
 </head>
@@ -479,6 +496,16 @@
       <span>Langue et sous-titres</span></button>
     <div class="pm-menu" id="pmtmenu" hidden></div></div>
   <div class="pm-box"><div class="wp-box" id="pmbox"></div><div class="pl-msg" id="pmmsg" hidden></div></div>
+  <div class="pm-ctl" id="pmctl" hidden>
+    <button id="pmpp" aria-label="Lecture / pause"></button>
+    <button class="skip" id="pmb10" title="Reculer de 10 s (←)">−10 s</button>
+    <button class="skip" id="pmf30" title="Avancer de 30 s (→)">+30 s</button>
+    <span class="tm" id="pmtc">0:00</span>
+    <div class="pm-seek" id="pmseek"><div class="pm-rail"><i id="pmfill"></i><b id="pmknob"></b></div><span class="tip" id="pmtip" hidden></span></div>
+    <span class="tm" id="pmtd">–:––</span>
+    <button id="pmvol" aria-label="Son"></button>
+    <button id="pmfs" aria-label="Plein écran"></button>
+  </div>
 </div>
 
 <script src="i18n.js"></script>
@@ -1420,7 +1447,9 @@
     pT.key = custom && pT.s >= 0 ? Math.random().toString(36).slice(2, 12) + Date.now().toString(36) : '';
     var mp4 = d.mp4 + (pT.a > 0 ? '&audio=' + pT.a : '') + (pT.s >= 0 ? '&sub=' + pT.s + '&sk=' + pT.key : '');
     pmsg(tr('Connexion…'));
-    pw.load({ direct: d.direct, mp4: mp4, type: d.type, forceMp4: custom, live: false, ffmpeg: d.ffmpeg, token: token, start: start || 0, duration: it.duration,
+    seekWant = null;
+    pw.load({ direct: d.direct, mp4: mp4, type: d.type, forceMp4: custom, live: false, ffmpeg: d.ffmpeg, token: token, start: start || 0,
+      duration: it.duration || d.duration || 0, controls: false,
       onState: function (t) { pmsg(t ? tr(t) : ''); $('pmmode').textContent = pwMode(); },
       onFail: function (t) { pmsg(tr(t)); }, onTime: saveProg, onVideo: subsAttach });
   }
@@ -1431,10 +1460,11 @@
     pmsg(tr('Connexion…'));
     var q = 'kind=' + it.kind + '&id=' + it.id + (it.series ? '&series=' + it.series : '') + (it.ext ? '&ext=' + encodeURIComponent(it.ext) : '') +
       (it.version ? '&version=' + it.version : '') + (it.extra || '');
-    $('pmtracks').hidden = true; $('pmtmenu').hidden = true;
+    $('pmtracks').hidden = true; $('pmtmenu').hidden = true; $('pmctl').hidden = it.kind === 'live';
     api('GET', '/api/webplay?' + q).then(function (d) {
       if (pItem !== it) return;
       var t = d.tracks || { audio: [], subs: [] };
+      if (!it.duration && t.duration) it.duration = t.duration;     // durée lue par ffprobe quand le fournisseur ne la donne pas
       pT = { tracks: t, d: d, a: 0, s: -1, key: '' };
       // la dernière langue et les derniers sous-titres choisis reviennent d'eux-mêmes s'ils existent
       var pref = {}; try { pref = JSON.parse(localStorage.getItem('luciole.web.tracks')) || {}; } catch (e) { /* rien */ }
@@ -1448,11 +1478,66 @@
     var P = WebPlayer.prefs();
     return { html5: 'HTML5', videojs: 'Video.js', artplayer: 'ArtPlayer' }[P.player] || '';
   }
+  /* ----- barre de lecture : position sur toute la durée, et saut à n'importe quel moment.
+     Fichier lu tel quel : le navigateur saute lui-même. Copie par ffmpeg : on relance avec ss (même langue et sous-titres). ----- */
+  var seekWant = null, seekT = null;
+  function hms(t) {
+    t = Math.max(0, Math.floor(t || 0));
+    var h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s2 = t % 60;
+    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s2 < 10 ? '0' : '') + s2;
+  }
+  function vodDur() { return (pItem && (pItem.duration || (pT && pT.d && pT.d.duration))) || pw.duration() || 0; }
+  function seekTo(t) {
+    if (!pItem || pItem.kind === 'live' || !pT) return;
+    var dur = vodDur();
+    t = Math.max(0, dur ? Math.min(t, dur - 5) : t);
+    if (pw.seek(t)) { seekWant = null; ctlDraw(); return; }
+    // copie par ffmpeg : on attend que les appuis s'arrêtent avant de relancer, pour ne pas ouvrir dix flux
+    seekWant = t; ctlDraw();
+    clearTimeout(seekT);
+    seekT = setTimeout(function () { if (seekWant === null || !pItem) return; saveProg(seekWant, dur); vodLoad(seekWant); }, 700);
+  }
+  function seekBy(d) { seekTo((seekWant !== null ? seekWant : pw.position()) + d); }
+  function ctlDraw() {
+    if (!pItem || $('pmctl').hidden) return;
+    var dur = vodDur(), pos = seekWant !== null ? seekWant : pw.position();
+    $('pmtc').textContent = hms(pos); $('pmtd').textContent = dur ? hms(dur) : '–:––';
+    var pc = dur ? Math.min(100, pos / dur * 100) : 0;
+    $('pmfill').style.width = pc + '%'; $('pmknob').style.left = pc + '%';
+    $('pmseek').classList.toggle('off', !dur);
+    $('pmpp').innerHTML = S.svg(pw.paused() ? 'play' : 'pause');
+    var v = pw.video(); $('pmvol').innerHTML = S.svg(v && v.muted ? 'mute' : 'volume');
+  }
+  setInterval(ctlDraw, 500);
+  function seekFrac(e) { var r = $('pmseek').getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); }
+  $('pmseek').onclick = function (e) { var dur = vodDur(); if (dur) seekTo(seekFrac(e) * dur); };
+  $('pmseek').onmousemove = function (e) {
+    var dur = vodDur(), tip = $('pmtip'); if (!dur) { tip.hidden = true; return; }
+    var f = seekFrac(e); tip.hidden = false; tip.textContent = hms(f * dur); tip.style.left = f * 100 + '%';
+  };
+  $('pmseek').onmouseleave = function () { $('pmtip').hidden = true; };
+  $('pmb10').onclick = function () { seekBy(-10); };
+  $('pmf30').onclick = function () { seekBy(30); };
+  $('pmpp').onclick = function () { pw.toggle(); setTimeout(ctlDraw, 50); };
+  $('pmvol').onclick = function () { var v = pw.video(); if (v) { v.muted = !v.muted; ctlDraw(); } };
+  $('pmfs').innerHTML = S.svg('fullscreen');
+  $('pmfs').onclick = function () {
+    if (document.fullscreenElement) document.exitFullscreen(); else if ($('pmodal').requestFullscreen) $('pmodal').requestFullscreen();
+  };
+  $('pmbox').addEventListener('click', function (e) { if (e.target.tagName === 'VIDEO' && !$('pmctl').hidden) { pw.toggle(); setTimeout(ctlDraw, 50); } });
+  document.addEventListener('keydown', function (e) {
+    if ($('pmodal').hidden || $('pmctl').hidden || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
+    if (e.key === 'ArrowLeft') { seekBy(-10); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { seekBy(30); e.preventDefault(); }
+    else if (e.key === ' ' || e.key === 'k') { pw.toggle(); setTimeout(ctlDraw, 50); e.preventDefault(); }
+    else if (e.key === 'f') $('pmfs').click();
+    else if (e.key === 'm') $('pmvol').click();
+  });
   function closePlayer() {
     var kj = pItem && pItem.keepJob ? pItem : null;
     if (kj) setTimeout(function () { keepAsk(kj.keepJob, kj.title); }, 50);
     if (pItem) saveProg(pw.position(), pw.duration());
-    pw.stop(); pItem = null; pmsg(''); subsStop(); pT = null; $('pmtmenu').hidden = true;
+    pw.stop(); pItem = null; pmsg(''); subsStop(); pT = null; $('pmtmenu').hidden = true; seekWant = null; clearTimeout(seekT);
     $('pmodal').hidden = true;
     api('POST', '/relay/stop', {}).catch(function () {});
   }
@@ -1464,7 +1549,8 @@
     else if (!$('sheet').hidden) closeSheet();
   });
   $('pmodal').addEventListener('mousemove', function () {
-    var m = this; m.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(function () { m.classList.add('idle'); }, 2500);
+    var m = this; m.classList.remove('idle'); clearTimeout(idleT);
+    idleT = setTimeout(function () { if (!pw.paused()) m.classList.add('idle'); }, 2500);      // en pause, la barre reste
   });
 
   /* ----- recherche (barre du haut) ----- */

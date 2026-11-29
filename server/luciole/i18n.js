@@ -395,6 +395,7 @@ var EN = {
   'Aussi disponible': 'Also available',
   'Océan': 'Ocean', 'Violet': 'Purple', 'Corail': 'Coral', 'Menthe': 'Mint', 'Thème Océan': 'Ocean theme', 'Thème Violet': 'Purple theme', 'Thème Corail': 'Coral theme', 'Thème Menthe': 'Mint theme',
   'Replay sur {n} jours': 'Catch-up over {n} days', 'Aucune émission disponible en replay': 'No programme available for catch-up', 'Aujourd’hui': 'Today', 'Hier': 'Yesterday', 'Sans titre': 'Untitled', 'indisponible': 'unavailable', 'En cours': 'On now',
+  'Lecture / pause': 'Play / pause', 'Reculer de 10 s (←)': 'Back 10 s (←)', 'Avancer de 30 s (→)': 'Forward 30 s (→)', 'Son': 'Sound', 'Plein écran': 'Full screen', '−10 s': '−10 s', '+30 s': '+30 s',
   'Langue et sous-titres': 'Language and subtitles', 'Sous-titres': 'Subtitles', 'Désactivés': 'Off', 'forcés': 'forced', 'image, non pris en charge': 'image, not supported', 'stéréo': 'stereo', 'Piste {n}': 'Track {n}', 'Français': 'French', 'Anglais': 'English', 'Néerlandais': 'Dutch', 'Allemand': 'German', 'Espagnol': 'Spanish', 'Italien': 'Italian', 'Portugais': 'Portuguese', 'Japonais': 'Japanese', 'Coréen': 'Korean', 'Chinois': 'Chinese', 'Arabe': 'Arabic', 'Russe': 'Russian', 'Turc': 'Turkish', 'Polonais': 'Polish',
   'Code parental': 'Parental code', 'Choisir un code parental': 'Choose a parental code', 'Nouveau code (4 à 8 chiffres)': 'New code (4 to 8 digits)',
   'Code actuel': 'Current code', 'Verrouillé': 'Locked', 'Verrouiller': 'Lock', 'Nouveau code': 'New code',

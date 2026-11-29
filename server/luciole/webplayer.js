@@ -89,7 +89,7 @@
       }).then(function () {
         if (my !== gen) return;
         teardown();
-        var c = cur = { spec: spec };
+        var c = cur = { spec: spec, kind: kind };
         var started = false;
         function ok() {
           if (started) return; started = true; clearTimeout(c.timer);
@@ -116,7 +116,7 @@
           spec.onVideo && spec.onVideo(c.video);
         } else {
           var v = document.createElement('video');
-          v.setAttribute('playsinline', ''); v.autoplay = true; v.controls = true;
+          v.setAttribute('playsinline', ''); v.autoplay = true; v.controls = spec.controls !== false;
           if (P.player === 'videojs') v.className = 'video-js vjs-big-play-centered vjs-fill';
           box.appendChild(v);
           c.video = v;
@@ -180,6 +180,19 @@
         if (!c || !c.video) return 0;
         return isFinite(c.video.duration) && c.spec.mode === 'direct' ? c.video.duration : (c.spec.duration || 0);
       },
+      /* avancer : dans un fichier lu tel quel, le navigateur saute lui-même ; sinon (copie par ffmpeg) la page
+         relance la lecture avec ss — seek() répond false dans ce cas */
+      seek: function (t) {
+        var c = cur;
+        if (!c || !c.video || c.spec.mode !== 'direct' || c.kind !== 'file') return false;
+        try { c.video.currentTime = Math.max(0, t); return true; } catch (e) { return false; }
+      },
+      toggle: function () {
+        var c = cur; if (!c || !c.video) return;
+        if (c.video.paused) { var r = c.video.play(); if (r && r.catch) r.catch(function () {}); } else c.video.pause();
+      },
+      paused: function () { var c = cur; return !!(c && c.video && c.video.paused); },
+      video: function () { return cur && cur.video; },
       stop: function () { gen++; teardown(); },
       prefs: prefs
     };

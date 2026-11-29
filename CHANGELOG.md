@@ -1,5 +1,15 @@
 # Changements
 
+## Remix 35 (branche remix) — avancer dans la vidéo sur la page web, boutons de la fiche
+
+- Page web, films, épisodes, enregistrements et « Regarder et garder » : **barre de lecture sur toute la durée**.
+  Un clic saute à ce moment-là, aussi quand le serveur convertit avec ffmpeg (la lecture repart de là, même langue et
+  mêmes sous-titres). Boutons **−10 s / +30 s**, flèches ← →, espace pour la pause, F pour le plein écran, M pour le son.
+  La durée vient de ffprobe quand le fournisseur ne la donne pas.
+- TV, fiche film et série : « Depuis le début » devient un bouton **↺** (bulle « Depuis le début »), la flèche devient
+  **« Télécharger »** en toutes lettres, « Autres sources » devient « Sources » ; si la rangée est trop longue, elle
+  **défile** avec la télécommande : plus de bouton coupé.
+
 ## Remix 34 (branche remix) — regarder pendant l'enregistrement, REC, séries en « Regarder et garder »
 
 - Enregistrer la chaîne qu'on regarde (touche rouge, ou fiche du programme) : la TV lâche sa connexion, le serveur

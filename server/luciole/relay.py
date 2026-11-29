@@ -125,13 +125,14 @@ def _clean_subs():
 
 
 def probe(url, user_agent, timeout=10):
-    """Pistes son et sous-titres d'un film ou d'un épisode (ffprobe ne lit que le début du fichier)."""
-    cmd = ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams", "-probesize", "8M", "-analyzeduration", "6M"]
+    """Pistes son et sous-titres d'un film ou d'un épisode, et sa durée (ffprobe ne lit que le début du fichier)."""
+    cmd = ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams", "-show_format", "-probesize", "8M", "-analyzeduration", "6M"]
     if url.startswith(("http://", "https://")):
         cmd += ["-user_agent", user_agent]
     try:
         r = subprocess.run(cmd + [url], capture_output=True, timeout=timeout)
-        streams = json.loads(r.stdout or b"{}").get("streams") or []
+        info = json.loads(r.stdout or b"{}")
+        streams = info.get("streams") or []
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
     audio, subs = [], []
@@ -146,7 +147,11 @@ def probe(url, user_agent, timeout=10):
             subs.append({"i": len(subs), "lang": lang, "title": title, "codec": st.get("codec_name") or "",
                          "text": (st.get("codec_name") or "") in TEXT_SUBS,
                          "forced": bool(disp.get("forced")), "default": bool(disp.get("default"))})
-    return {"audio": audio, "subs": subs}
+    try:                                                 # durée totale : la barre de la page web en a besoin
+        dur = float((info.get("format") or {}).get("duration") or 0)
+    except (TypeError, ValueError):
+        dur = 0
+    return {"audio": audio, "subs": subs, "duration": int(dur) if dur > 0 else 0}
 
 
 def keyframe_before(url, user_agent, ss, timeout=8):

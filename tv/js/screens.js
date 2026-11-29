@@ -2471,18 +2471,18 @@ function MovieScreen(id) {
         esc([m.director ? tr('Réalisation : {n}', { n: m.director }) : '', m.cast && !people.length ? tr('Avec : {n}', { n: m.cast }) : ''].filter(Boolean).join(' · ')).slice(0, 220) + '</div>' : '') +
       (resumable ? '<div style="display:flex;align-items:center;gap:16px"><div class="bar" style="width:440px"><i style="width:' + p.pct + '%"></i></div>' +
         '<span class="meta" style="font-size:19px">' + esc(remainingLabel(p)) + '</span></div>' : '') +
-      '<div class="actions" data-group="act"' + (people.length ? ' data-nav-down="cast"' : '') + '><button class="btn focusable" data-default data-act="play" data-key="play">' +
+      '<div class="acts scroll-x" data-padx="40"><div class="actions" data-group="act"' + (people.length ? ' data-nav-down="cast"' : '') + '><button class="btn focusable" data-default data-act="play" data-key="play">' +
       ICON.play + tr(resumable ? 'Reprendre' : 'Regarder') + '</button>' +
-      (resumable ? '<button class="btn focusable" data-act="restart" data-key="restart">' + tr('Depuis le début') + '</button>' : '') +
+      (resumable ? '<button class="btn square focusable" data-act="restart" data-key="restart" data-tip="' + esc(tr('Depuis le début')) + '" aria-label="' + esc(tr('Depuis le début')) + '">' + ICON.restart + '</button>' : '') +
       (m.downloadable ? '<button class="btn focusable" data-act="keep" data-key="keep">' + ICON.download + tr('Regarder et garder') + '</button>' : '') +
       (m.local_trailer || m.trailer ? '<button class="btn focusable" data-act="trailer" data-key="trailer">' + ICON.film + tr('Bande-annonce') + '</button>' : '') +
       versionButtonHTML(m) + othersButtonHTML(m) + extrasButtonHTML(m) +
-      (m.downloadable ? '<button class="btn square focusable" data-act="download" data-key="download" aria-label="' + tr('Télécharger sur le serveur') + '">' + ICON.download + '</button>' : '') +
+      (m.downloadable ? '<button class="btn focusable" data-act="download" data-key="download" aria-label="' + tr('Télécharger sur le serveur') + '">' + ICON.download + tr('Télécharger') + '</button>' : '') +
       libButtonHTML(m.library) +
       '<button class="btn square focusable' + (m.watchlist ? ' on' : '') + '" data-act="later" data-key="later" aria-label="' + tr('À regarder plus tard') + '">' +
       (m.watchlist ? ICON.bookmarkFill : ICON.bookmark) + '</button>' +
       '<button class="btn square focusable' + (m.fav ? ' on' : '') + '" data-act="fav" data-key="fav" aria-label="' + tr('Favori') + '">' +
-      (m.fav ? ICON.starFill : ICON.star) + '</button></div>';
+      (m.fav ? ICON.starFill : ICON.star) + '</button></div></div>';
     var old = $('.cast', s.el); if (old) old.remove();
     if (people.length) box.parentNode.appendChild(el(castRowHTML(people, 'act')));
   }
@@ -2546,17 +2546,17 @@ function SeriesScreen(id) {
       (d.plot ? '<p class="plot" style="-webkit-line-clamp:2">' + esc(d.plot) + '</p>' : '') +
       (d.director || (d.cast && !(d.people || []).length) ? '<div class="meta" style="font-size:19px">' +
         esc([d.director ? tr('Création : {n}', { n: d.director }) : '', d.cast && !(d.people || []).length ? tr('Avec : {n}', { n: d.cast }) : ''].filter(Boolean).join(' · ').slice(0, 200)) + '</div>' : '') +
-      '<div class="actions" data-group="act" data-nav-down="seasons">' +
+      '<div class="acts scroll-x" data-padx="40"><div class="actions" data-group="act" data-nav-down="seasons">' +
       (flat.length ? '<button class="btn focusable" data-default data-act="play" data-key="play">' + ICON.play + esc(label) + '</button>' : '') +
-      (r ? '<button class="btn focusable" data-act="restart" data-key="restart">' + tr('Depuis le début') + '</button>' : '') +
+      (r ? '<button class="btn square focusable" data-act="restart" data-key="restart" data-tip="' + esc(tr('Depuis le début')) + '" aria-label="' + esc(tr('Depuis le début')) + '">' + ICON.restart + '</button>' : '') +
       (d.local_trailer || d.trailer ? '<button class="btn focusable" data-act="trailer" data-key="trailer">' + ICON.film + tr('Bande-annonce') + '</button>' : '') +
       othersButtonHTML(d) + castButtonHTML(d) + extrasButtonHTML(d) +
-      (d.downloadable ? '<button class="btn square focusable" data-act="download" data-key="download" aria-label="' + tr('Télécharger sur le serveur') + '">' + ICON.download + '</button>' : '') +
+      (d.downloadable ? '<button class="btn focusable" data-act="download" data-key="download" aria-label="' + tr('Télécharger sur le serveur') + '">' + ICON.download + tr('Télécharger') + '</button>' : '') +
       libButtonHTML(d.library) +
       '<button class="btn square focusable' + (d.watchlist ? ' on' : '') + '" data-act="later" data-key="later" aria-label="' + tr('À regarder plus tard') + '">' +
       (d.watchlist ? ICON.bookmarkFill : ICON.bookmark) + '</button>' +
       '<button class="btn square focusable' + (d.fav ? ' on' : '') + '" data-act="fav" data-key="fav" aria-label="' + tr('Favori') + '">' +
-      (d.fav ? ICON.starFill : ICON.star) + '</button></div>';
+      (d.fav ? ICON.starFill : ICON.star) + '</button></div></div>';
     $('.seasons .row', s.el).innerHTML = d.seasons.map(function (x) {
       return '<div class="chip focusable' + (x.season === season ? ' active' : '') + '" data-season="' + x.season + '" data-key="season:' + x.season + '">' + tr('Saison {n}', { n: x.season }) + '</div>';
     }).join('');
@@ -2790,7 +2790,7 @@ function castRowHTML(people, navUp) {
 /* remix : le même titre ailleurs (autre fournisseur, médiathèque) — pour passer à une meilleure copie */
 function othersButtonHTML(m) {
   if (!m.others || !m.others.length) return '';
-  return '<button class="btn focusable" data-act="others" data-key="others">' + tr('Autres sources') + '<span class="ver-n">' + m.others.length + '</span></button>';
+  return '<button class="btn focusable" data-act="others" data-key="others">' + tr('Sources') + '<span class="ver-n">' + m.others.length + '</span></button>';
 }
 function othersPanel(m) {
   // chaque copie : d'où elle vient, puis le nom de son bouquet (la qualité y est souvent écrite) et le titre
