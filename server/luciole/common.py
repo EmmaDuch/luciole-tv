@@ -227,7 +227,9 @@ def migrate(db):
                              ("download", "tries", "INT DEFAULT 0"),
                              # enregistrements : début réel, position de lecture, vu
                              ("recording", "began", "INT"), ("recording", "pos", "INT DEFAULT 0"),
-                             ("recording", "seen", "INT DEFAULT 0")):
+                             ("recording", "seen", "INT DEFAULT 0"),
+                             # début d'une émission déjà commencée, récupéré depuis le replay (tâche de téléchargement)
+                             ("recording", "head", "INT")):
         cols = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
         if col not in cols:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")

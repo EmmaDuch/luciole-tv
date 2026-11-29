@@ -365,14 +365,19 @@ enregistrement), puis **reprend** où il en était. Le fournisseur met parfois u
 connexion : Luciole patiente et réessaie tout seul.
 
 **Regarder et garder** (fiche d'un film ou d'un épisode) : le serveur télécharge le film pendant que vous le regardez
-depuis le serveur (une seule connexion ; un saut en avant fait chercher ce passage en premier). À la fin : **Garder**
-(rangé dans Films gardés / Séries gardées), **Supprimer**, ou **Plus tard** : il attend dans « À trier »
-(Téléchargements) et s'efface au bout de 30 jours.
+depuis le serveur (une seule connexion ; un saut en avant fait chercher ce passage en premier). Pour une série, les
+épisodes suivants s'enchaînent de la même façon, et le menu propose l'épisode qui suit le dernier vu ou gardé. À la
+fin, une seule question : **Garder** (rangé dans Films gardés / Séries gardées, puis il quitte Téléchargements),
+**Supprimer**, ou **Plus tard** : il attend dans « À trier » et s'efface au bout de 30 jours. Un titre déjà gardé se
+relit sans être téléchargé une deuxième fois. Garder demande d'avoir choisi Films gardés / Séries gardées.
 
 **Enregistrer** (guide de la TV, fiche d'un programme, TV en direct › Enregistrer sur la page web) :
 - **Enregistrer** : en direct sur le serveur, de 2 minutes avant à 5 minutes après. L'abonnement est occupé, mais la
   chaîne se regarde **depuis l'enregistrement en cours**, avec quelques secondes de retard (et depuis le début de
-  l'émission, dans Enregistrements) ;
+  l'émission, dans Enregistrés). Sur la TV, en regardant une chaîne : touche **rouge** pour l'enregistrer tout de
+  suite (la TV passe aussitôt par l'enregistrement) ; un point rouge clignotant **REC** s'affiche, et la touche rouge
+  **arrête** l'enregistrement. Sur une chaîne avec replay, le début d'une émission déjà commencée est récupéré depuis
+  le replay et collé devant ;
 - **Récupérer après la diffusion** (chaînes avec replay) : rien n'est bloqué pendant l'émission ; elle est récupérée
   depuis le replay une dizaine de minutes après la fin, comme un téléchargement. Interrompue, elle reprend à la minute
   près ;
@@ -382,7 +387,7 @@ depuis le serveur (une seule connexion ; un saut en avant fait chercher ce passa
 À la fin, l'enregistrement est rangé en MKV, coupé juste avant la première image complète : VLC et les autres lecteurs
 l'ouvrent proprement et on peut y avancer. Les émissions ont leur propre écran, **Enregistrés** sur la TV (sous TV) et
 **Enregistrements** sur la page web (sous Replay) : par chaîne et par date, avec reprise de la lecture, « vu » et
-**Supprimer** (efface le fichier). Le suivi de ce qui est programmé reste dans **Téléchargements**.
+**Supprimer** (efface le fichier). Ce qui est programmé y figure aussi ; **Téléchargés** ne montre que les films et les séries.
 
 ### Médiathèque
 

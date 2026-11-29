@@ -217,6 +217,13 @@
   .sh-close { position:absolute; right:14px; top:14px; z-index:2; width:38px; height:38px; border-radius:50%; border:0; background:rgba(0,0,0,.45);
     color:#fff; font-size:20px; cursor:pointer; }
   .sh-body { padding:6px 40px 34px; }
+  /* la chaîne s'enregistre : point rouge clignotant */
+  .recdot { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; letter-spacing:.06em; color:#FF6B6F;
+    border:1px solid rgba(229,72,77,.7); border-radius:6px; padding:2px 8px; vertical-align:middle; }
+  .recdot::before { content:''; width:9px; height:9px; border-radius:50%; background:#FF3B40; box-shadow:0 0 8px #FF3B40;
+    animation:recblink 1s steps(2, start) infinite; }
+  @keyframes recblink { to { visibility:hidden; } }
+  .btn.recstop { border-color:rgba(229,72,77,.6); color:#FF8A7A; }
   /* enregistrements */
   .rec-chips { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 4px; }
   .rec-day { font-size:15px; text-transform:capitalize; color:var(--muted); margin:22px 0 10px; font-weight:600; }
@@ -434,7 +441,6 @@
   <div class="vmain" id="v-dl" hidden>
     <div class="vtop"><h1>Téléchargements</h1><span class="muted" style="margin-left:10px">Sur le serveur</span></div>
     <div class="dl-warn" id="dlwarn" hidden></div>
-    <h2 class="dl-h">Enregistrements programmés</h2><div class="dl-list" id="reclist"></div>
     <div id="sortbox" hidden><h2 class="dl-h">À trier <span class="muted dl-sub">Regardés avec « Regarder et garder » : gardez-les ou supprimez-les (effacés au bout de 30 jours)</span></h2>
     <div class="dl-list" id="sortlist"></div></div>
     <h2 class="dl-h">Téléchargements <span class="muted dl-sub" id="dlwin"></span><button class="btn" id="dlclear" style="margin-left:12px;font-size:12px;padding:4px 10px">Retirer les terminés</button></h2>
@@ -442,6 +448,7 @@
   </div>
   <div class="vmain" id="v-rec" hidden>
     <div class="vtop"><h1>Enregistrements</h1><span class="muted" style="margin-left:10px">Sur le serveur</span></div>
+    <div id="recsched" hidden><h2 class="dl-h">Programmés</h2><div class="dl-list" id="reclist"></div></div>
     <div class="rec-chips" id="recchips"></div>
     <div class="rec-grid" id="recgrid"></div>
   </div>
@@ -753,7 +760,8 @@
     if (!ch) { box.hidden = true; return; }
     var p = ch.now;
     box.hidden = false;
-    box.innerHTML = logo(ch) + '<div class="mid"><h3>' + esc(ch.name) + '</h3>' +
+    var rid = recLive[ch.id];
+    box.innerHTML = logo(ch) + '<div class="mid"><h3>' + esc(ch.name) + (rid ? ' <span class="recdot">' + tr('REC') + '</span>' : '') + '</h3>' +
       (p ? '<div class="now">' + esc(p.title) + '<small>' + hm(p.start) + ' – ' + hm(p.stop) + '</small></div>' +
         (p.desc ? '<p>' + esc(p.desc) + '</p>' : '') : '<div class="now muted">' + tr('Aucune information sur le programme') + '</div>') +
       (ch.next ? '<div class="nx"><b>' + tr('Ensuite') + ' ' + hm(ch.next.start) + '</b> · ' + esc(ch.next.title) + '</div>' : '') + '</div>' +
@@ -761,8 +769,15 @@
         ? '<button class="btn" id="pstop">' + tr('Arrêter') + '</button>'
         : '<button class="btn main" id="pgo">' + tr('Regarder') + '</button>') +
       (ch.archive ? '<button class="btn" id="prep">' + tr('Replay') + '</button>' : '') +
-      '<button class="btn" id="precb">● ' + trRec() + '</button>' +
+      (rid ? '<button class="btn recstop" id="precs">■ ' + tr('Arrêter l’enregistrement') + '</button>' : '<button class="btn" id="precb">● ' + trRec() + '</button>') +
       '<button class="btn" id="pfav">' + tr(ch.fav ? 'Retirer des favoris' : 'Ajouter aux favoris') + '</button></div>';
+    if ($('precs')) $('precs').onclick = function () {
+      if (!confirm(tr('Arrêter l’enregistrement ? Ce qui est déjà enregistré est gardé.'))) return;
+      api('POST', '/api/recordings/action', { id: rid, action: 'cancel' }).then(function () {
+        delete recLive[ch.id]; info(ch);
+        if (playing === ch) { wp.stop(); setTimeout(function () { if (playing === ch) play(ch); }, 1500); }
+      }).catch(function (e) { alert(e.message); });
+    };
     if ($('prep')) $('prep').onclick = function () { openReplay(ch); };
     if ($('precb')) $('precb').onclick = function () { openRecord(ch); };
     if ($('pstop')) $('pstop').onclick = stop;
@@ -772,6 +787,16 @@
     };
   }
   function msg(t) { $('plmsg').hidden = !t; $('plmsg').textContent = t || ''; }
+  /* chaînes qui s'enregistrent en direct (point rouge, « Arrêter l'enregistrement ») */
+  var recLive = {};
+  function loadRecLive() {
+    return api('GET', '/api/recordings/live').then(function (d) {
+      var was = JSON.stringify(recLive); recLive = d.chans || {};
+      if (JSON.stringify(recLive) !== was && sel && !$('v-live').hidden) info(sel);
+    }).catch(function () {});
+  }
+  setInterval(function () { if (!$('v-live').hidden) loadRecLive(); }, 20000);
+  loadRecLive();
 
   /* ----- téléchargements et enregistrements (sur le serveur) ----- */
   var dlTimer = null;
@@ -780,7 +805,7 @@
     return b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', loc.indexOf('fr') === 0 ? ',' : '.') + ' ' + tr('Go') : Math.max(1, Math.round(b / 1e6)) + ' ' + tr('Mo');
   }
   var DLST = { attente: 'En attente', encours: 'En cours', pause: 'En pause', fini: 'Terminé', erreur: 'Erreur', annule: 'Annulé',
-    prevu: 'Programmé', recupere: 'Récupération du replay', manque: 'Manqué', range: 'Rangement…' };
+    prevu: 'Programmé', recupere: 'Récupération du replay', manque: 'Manqué', range: 'Rangement…', tete: 'Récupération du début' };
   function dlMenu(kind, m) {
     var box = $('shdlm');
     if (!box.hidden) { box.hidden = true; return; }
@@ -848,29 +873,27 @@
       (j.state === 'fini' && !j.watch ? ' · ' + esc(j.dest) : '') + '</small>' +
       (j.state === 'encours' || (j.state === 'attente' && j.done) ? '<div class="pbar"><i style="width:' + pct + '%"></i></div>' : '') + '</div>' + acts + '</div>';
   }
+  function schedRow(x, now) {
+    var pr = recProg(x, now);
+    var bits = [tr(DLST[x.state] || x.state), x.mode === 'replay' ? tr('depuis le replay') : tr('en direct')];
+    if (pr && x.state === 'encours') bits.push(tr('fin à {h}', { h: hm(x.end) }), tr('encore {d}', { d: mins(pr.left) }));
+    if (pr && x.state === 'recupere') bits.push(Math.round(pr.pct) + ' %');
+    bits.push(size(x.size), x.error);
+    var acts = (x.state === 'encours' ? '<button class="btn" data-rw="' + x.id + '">▶ ' + tr('Regarder') + '</button>' : '') +
+      (['prevu', 'attente', 'encours', 'recupere', 'tete'].indexOf(x.state) >= 0 ? '<button class="btn" data-rc="' + x.id + '">' + tr(x.state === 'encours' ? 'Arrêter' : 'Annuler') + '</button>' :
+        x.state === 'range' ? '' : '<button class="btn" data-rr="' + x.id + '">' + tr('Retirer') + '</button>');
+    return '<div class="dlr st-' + x.state + '"><div class="dlt"><b>● ' + esc(x.title) + '</b><small>' + esc(x.chan_name + ' · ' +
+      new Date(x.start * 1000).toLocaleString(loc, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' – ' + hm(x.stop)) +
+      ' · ' + esc(bits.filter(Boolean).join(' · ')) + '</small>' + (pr ? recBar(pr) : '') + '</div>' + acts + '</div>';
+  }
   var dlData = { jobs: [] };
   function loadDl() {
-    Promise.all([api('GET', '/api/downloads'), api('GET', '/api/recordings')]).then(function (r) {
-      var d = r[0], rec = r[1], now = rec.now || Date.now() / 1000;
+    api('GET', '/api/downloads').then(function (d) {
       dlData = d;
       $('dlwarn').hidden = !d.problem;
       $('dlwarn').innerHTML = d.problem ? esc(tr('Dossier des téléchargements : {e}', { e: d.problem })) + ' — <a class="tok" href="' + esc(S.link('reglages#stock')) + '">' +
         tr('Configuration › Stockage') + '</a>' : '';
       $('dlwin').textContent = d.window ? tr('plage horaire {w}', { w: d.window }) + (d.in_window ? '' : ' · ' + tr('en dehors de la plage')) : '';
-      var recs = rec.recordings.filter(function (x) { return x.state !== 'fini'; });
-      $('reclist').innerHTML = recs.length ? recs.map(function (x) {
-        var pr = recProg(x, now);
-        var bits = [tr(DLST[x.state] || x.state), x.mode === 'replay' ? tr('depuis le replay') : tr('en direct')];
-        if (pr && x.state === 'encours') bits.push(tr('fin à {h}', { h: hm(x.end) }), tr('encore {d}', { d: mins(pr.left) }));
-        if (pr && x.state === 'recupere') bits.push(Math.round(pr.pct) + ' %');
-        bits.push(size(x.size), x.error);
-        var acts = (x.state === 'encours' ? '<button class="btn" data-rw="' + x.id + '">▶ ' + tr('Regarder') + '</button>' : '') +
-          (['prevu', 'attente', 'encours', 'recupere'].indexOf(x.state) >= 0 ? '<button class="btn" data-rc="' + x.id + '">' + tr(x.state === 'encours' ? 'Arrêter' : 'Annuler') + '</button>' :
-            x.state === 'range' ? '' : '<button class="btn" data-rr="' + x.id + '">' + tr('Retirer') + '</button>');
-        return '<div class="dlr st-' + x.state + '"><div class="dlt"><b>● ' + esc(x.title) + '</b><small>' + esc(x.chan_name + ' · ' +
-          new Date(x.start * 1000).toLocaleString(loc, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' – ' + hm(x.stop)) +
-          ' · ' + esc(bits.filter(Boolean).join(' · ')) + '</small>' + (pr ? recBar(pr) : '') + '</div>' + acts + '</div>';
-      }).join('') : '<p class="muted">' + tr('Rien de programmé. Dans TV en direct, choisissez une chaîne puis « Enregistrer » ; ce qui est enregistré est dans Enregistrements.') + '</p>';
       var sort = d.jobs.filter(function (j) { return j.watch && (j.keep === '' || j.keep === 'trier') && j.state !== 'annule'; });
       $('sortbox').hidden = !sort.length;
       $('sortlist').innerHTML = sort.map(jobRow).join('');
@@ -896,9 +919,22 @@
   /* ----- Enregistrements : ce qui est enregistré sur le serveur, par chaîne et par date ----- */
   var R = { items: [], chan: 0 };
   function loadRec() {
-    api('GET', '/api/recordings/library').then(function (d) { R.items = d.recordings; drawRec(); })
-      .catch(function (e) { $('recgrid').innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; });
+    Promise.all([api('GET', '/api/recordings/library'), api('GET', '/api/recordings')]).then(function (r) {
+      R.items = r[0].recordings;
+      var now = r[1].now || Date.now() / 1000;
+      var plan = r[1].recordings.filter(function (x) { return ['prevu', 'attente', 'recupere', 'tete', 'range', 'erreur', 'manque'].indexOf(x.state) >= 0; });
+      $('recsched').hidden = !plan.length;
+      $('reclist').innerHTML = plan.map(function (x) { return schedRow(x, now); }).join('');
+      drawRec();
+      clearTimeout(R.t);
+      if (plan.length || R.items.some(function (x) { return x.state === 'encours'; })) R.t = setTimeout(function () { if (!$('v-rec').hidden) loadRec(); }, 5000);
+    }).catch(function (e) { $('recgrid').innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; });
   }
+  $('recsched').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-rc')) return api('POST', '/api/recordings/action', { id: Number(b.getAttribute('data-rc')), action: 'cancel' }).then(loadRec);
+    if (b.hasAttribute('data-rr')) return api('POST', '/api/recordings/action', { id: Number(b.getAttribute('data-rr')), action: 'remove' }).then(loadRec);
+  };
   function drawRec() {
     var seen = {}, chans = [[0, tr('Toutes')]];
     R.items.forEach(function (r) { if (!seen[r.chan]) { seen[r.chan] = 1; chans.push([r.chan, r.chan_name]); } });
@@ -969,8 +1005,14 @@
         var b = e.target.closest('[data-rec]'); if (!b) return;
         var p = progs[Number(b.getAttribute('data-rec'))], st = b.parentNode;
         b.disabled = true;
-        api('POST', '/api/recordings/add', { chan: ch.id, start: p.start, stop: p.stop, title: p.title, mode: b.getAttribute('data-mode') }).then(function (d) {
-          st.innerHTML = '<span class="lv">' + tr(d.mode === 'replay' ? 'Programmé · après la diffusion' : 'Programmé · en direct') + '</span>';
+        var airing = p.start <= Date.now() / 1000 && b.getAttribute('data-mode') === 'direct';
+        if (airing && playing === ch) { wp.stop(); msg(tr('Démarrage de l’enregistrement…')); }
+        api('POST', '/api/recordings/add', { chan: ch.id, start: p.start, stop: p.stop, title: p.title, mode: b.getAttribute('data-mode'), now: airing ? 1 : 0 }).then(function (d) {
+          st.innerHTML = '<span class="lv">' + tr(d.live ? 'Enregistrement en cours' : d.mode === 'replay' ? 'Programmé · après la diffusion' : 'Programmé · en direct') + '</span>';
+          if (d.live) {
+            recLive[ch.id] = d.live; info(ch);
+            if (playing === ch) play(ch);           // on regarde depuis l'enregistrement (une seule connexion)
+          }
         }).catch(function (er) { b.disabled = false; alert(er.message); });
       };
     }).catch(function (e) { $('rpsub').textContent = e.message; });
@@ -1264,7 +1306,7 @@
   function keepPlay(body, title, duration) {
     closeSheet();
     api('POST', '/api/keep', body).then(function (k) {
-      playVod({ kind: 'keep', id: k.job, title: title || k.title, duration: duration, start: k.start, keepJob: k.job });
+      playVod({ kind: 'keep', id: k.job, title: title || k.title, duration: duration, start: k.start, keepJob: k.kept ? 0 : k.job });
     }).catch(function (e) { alert(e.message); });
   }
   function keepAsk(job, title) {
@@ -1277,7 +1319,7 @@
     var done = false;
     function pick(v) {
       if (done) return; done = true;
-      api('POST', '/api/downloads/action', { id: job, action: v }).catch(function () {});
+      api('POST', '/api/downloads/action', { id: job, action: v }).catch(function (e) { alert(e.message); });
       closeSheet();
       box.onclick = function (e) { if (e.target === this) closeSheet(); };
     }

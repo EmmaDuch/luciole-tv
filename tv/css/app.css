@@ -993,3 +993,10 @@ body.theme-menthe { --grid: #233D37; --grid2: #20322D; }
 .recrow.focused .rr-m, .recrow.focused .rr-d { color:var(--on-sel-soft); }
 .recrow.focused .dlbar > i { background:var(--on-sel); }
 .popmenu.keepask .here { margin:-4px 0 6px; }
+/* remix 34 : la chaîne s'enregistre (point rouge clignotant) */
+.bdg.recdot { border:1px solid rgba(229,72,77,.8); background:rgba(0,0,0,.35); color:#FF6B6F; letter-spacing:.06em; display:inline-flex; align-items:center; gap:9px; }
+.bdg.recdot::before { content:''; width:14px; height:14px; border-radius:50%; background:#FF3B40; box-shadow:0 0 10px #FF3B40;
+  animation:recblink 1s steps(2, start) infinite; }
+@keyframes recblink { to { visibility:hidden; } }
+.rec-hint { font-size:18px; color:var(--soft); display:inline-flex; align-items:center; gap:6px; }
+.rec-hint .key.red { width:18px; height:18px; border-radius:50%; background:#E5484D; display:inline-block; padding:0; min-width:0; }

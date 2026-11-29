@@ -327,7 +327,22 @@ var EN = {
   'Gardé : il sera rangé dans votre bibliothèque': 'Kept: it will be filed in your library',
   'Supprimé': 'Deleted',
   'Dans « À trier » (Téléchargés)': 'In “To sort” (Downloads)',
-  'connexion pas encore libérée': 'connection not released yet'
+  'connexion pas encore libérée': 'connection not released yet',
+  /* remix 34 */
+  'REC': 'REC',
+  'arrêter': 'stop',
+  'Démarrage de l’enregistrement…': 'Starting the recording…',
+  'Arrêter l’enregistrement ?': 'Stop the recording?',
+  'Ce qui est déjà enregistré est gardé (Enregistrés).': 'What has already been recorded is kept (Recordings).',
+  'Enregistrement arrêté': 'Recording stopped',
+  'Arrêter l’enregistrement': 'Stop recording',
+  'Programmés': 'Scheduled',
+  'Récupération du début': 'Fetching the start',
+  'Enregistrement en cours : vous regardez depuis l’enregistrement': 'Recording: you are watching from the recording',
+  'Les garder dans ma bibliothèque': 'Keep them in my library',
+  'Les supprimer': 'Delete them',
+  'Les garder sur le serveur ?': 'Keep them on the server?',
+  'Gardé : rangé dans votre bibliothèque': 'Kept: filed in your library'
 };
 
 var DAYS = { fr: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };

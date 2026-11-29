@@ -1095,6 +1095,8 @@ function qualityLabel(h) { return h === 1080 ? tr('1080p au plus') : h === 720 ?
 
 function PlayerScreen(o) {
   var live = o.mode === 'live', replay = o.mode === 'replay', base = 0;
+  o.keepJobs = o.keep && !o.keep.kept ? [o.keep.job] : [];
+  var recChans = {}, recTimer = null;          // chaînes qui s'enregistrent en direct : {id: enregistrement}
   var s = baseScreen('player',
     '<div class="player-ui' + (live ? ' compact' : '') + '"><div class="scrim"></div>' +
     '<div class="p-panel">' +
@@ -1305,6 +1307,7 @@ function PlayerScreen(o) {
         (ch.num ? '<span class="p-num">' + esc(String(ch.num)) + '</span>' : '') +
         '<span id="p-chname" style="font-size:25px;font-weight:600"' + (ch.logo ? ' hidden' : '') + '>' + esc(ch.name) + '</span>' +
         '<span class="bdg live">' + tr('EN DIRECT') + '</span>' +
+        (recChans[ch.id] ? '<span class="bdg recdot">' + tr('REC') + '</span><span class="rec-hint"><span class="key red"></span>' + tr('arrêter') + '</span>' : '') +
         srcBadge(ch.src) + badgesHTML(ch, vInfo);
     } else if (replay) {
       top.innerHTML = logoHTML(o.channel, 'p-logo') +
@@ -1473,7 +1476,7 @@ function PlayerScreen(o) {
     readyOnce = false;
     // zapping : l'adresse de la chaîne voisine est souvent déjà connue (préparée pendant la lecture précédente) ;
     // on lance alors le flux tout de suite, et la demande au serveur ne sert plus qu'à « Chaînes récentes »
-    var known = live && !retries && LiveUrls.get(cur.id);
+    var known = live && !retries && !recChans[cur.id] && LiveUrls.get(cur.id);
     var ask = q ? (known ? Promise.resolve(known) : null) : null;
     if (o.mode === 'rec') {               // enregistrement : le fichier du serveur (celui qui s'écrit, si en cours)
       ask = Promise.resolve({ url: o.item.url + (o.item.state === 'encours' ? '?from=start' : ''), local: true,
@@ -1494,7 +1497,10 @@ function PlayerScreen(o) {
     ask.then(function (d) {
       if (!alive || myIdx !== idx) return;
       if (live && !d.local) LiveUrls.put(cur.id, d);
-      if (live && d.recording) Toast.show(tr('Lecture depuis l’enregistrement en cours'));
+      if (live && d.recording) {
+        if (!recChans[cur.id]) Toast.show(tr('Lecture depuis l’enregistrement en cours'));
+        recChans[cur.id] = d.recording; refreshBadges();
+      }
       curVer = d.version || null; verLeft = d.left || 0; verLabel = d.version_label || '';
       if (d.local && d.playable === false) setStatus('<div class="warn">' + esc(d.note || tr('Format non lu par le téléviseur')) + '</div>');
       Player.play(d.local ? API.media(d.url) : d.url, Object.assign(callbacks(), {
@@ -1575,6 +1581,51 @@ function PlayerScreen(o) {
       (live ? '<button class="btn focusable" data-act="next">' + tr('Chaîne suivante') + '</button>' : '') + '</div>');
     showUI(true); Focus.first(status);
   }
+  /* enregistrer la chaîne qu'on regarde : la TV lâche sa connexion, le serveur enregistre, puis la TV regarde
+     depuis l'enregistrement (une seule connexion chez le fournisseur) */
+  function loadRecLive() {
+    return API.get('/api/recordings/live').then(function (d) {
+      var was = JSON.stringify(recChans);
+      recChans = d.chans || {};
+      if (live && alive && JSON.stringify(recChans) !== was) refreshBadges();
+    }).catch(function () {});
+  }
+  function recHere(p) {
+    var ch = o.channels[idx], t = nowSec();
+    p = p || ch.now || { start: t, stop: t + 3600, title: ch.name };
+    Player.stop();
+    setStatus(loadingHTML(tr('Démarrage de l’enregistrement…')));
+    API.post('/api/recordings/add', { chan: ch.id, start: p.start, stop: p.stop, title: p.title, mode: 'direct', now: 1 }).then(function (d) {
+      if (d.live) recChans[ch.id] = d.live;
+      LiveUrls.drop(ch.id);
+      Toast.show(tr(d.live ? 'Enregistrement en cours : vous regardez depuis l’enregistrement' : 'Programmé : enregistré en direct sur le serveur'));
+      if (alive) { retries = 0; start(); }
+    }).catch(function (e) { Toast.show(e.message, 6000); if (alive) start(); });
+  }
+  function stopRecHere() {
+    var ch = o.channels[idx], rid = recChans[ch.id];
+    confirmDialog(tr('Arrêter l’enregistrement ?'), tr('Ce qui est déjà enregistré est gardé (Enregistrés).'), tr('Arrêter'), function () {
+      API.post('/api/recordings/action', { id: rid, action: 'cancel' }).then(function () {
+        delete recChans[ch.id]; LiveUrls.drop(ch.id);
+        Player.stop(); setStatus(loadingHTML()); refreshBadges();
+        Toast.show(tr('Enregistrement arrêté'));
+        retryTimer = setTimeout(function () { if (alive) { retries = 0; start(); } }, 1200);
+      }).catch(function (e) { Toast.show(e.message); });
+    });
+  }
+
+  /* épisode suivant ; en « Regarder et garder », le suivant l'est aussi (une seule question à la fin) */
+  function advance() {
+    var nxt = o.episodes[idx + 1];
+    if (!nxt) return;
+    if (!o.keep) { idx++; return start(); }
+    setStatus(loadingHTML(tr('Préparation…')));
+    API.post('/api/keep', { kind: 'episode', id: nxt.id, series: o.series.id, ext: nxt.ext }).then(function (k) {
+      o.keep = { job: k.job, url: k.url, start: k.start, ref: nxt.id, title: k.title, kept: k.kept };
+      if (!k.kept && o.keepJobs.indexOf(k.job) < 0) o.keepJobs.push(k.job);
+      idx++; if (alive) start();
+    }).catch(function () { o.keep = null; idx++; if (alive) start(); });
+  }
   function ended() {
     save(true);
     if (o.mode === 'episode' && o.episodes[idx + 1]) {
@@ -1586,7 +1637,7 @@ function PlayerScreen(o) {
       s.el.appendChild(nextUp); showUI(true); Focus.first(nextUp);
       var t = function () {
         left--; var n = $('#nu-s', s.el); if (n) n.textContent = left;
-        if (left <= 0) { idx++; start(); } else endTimer = setTimeout(t, 1000);
+        if (left <= 0) advance(); else endTimer = setTimeout(t, 1000);
       };
       endTimer = setTimeout(t, 1000);
     } else if (!live) Router.back();
@@ -1877,7 +1928,11 @@ function PlayerScreen(o) {
       actions = '<div class="btn primary focusable" data-act="pd-replay" data-key="pd-replay" data-default>' +
         ICON.restart + tr(cur ? 'Depuis le début' : 'Voir en replay') + '</div>';
     }
-    actions += recActionsHTML(ch, p, !actions, true);
+    var tt = nowSec();
+    if (live && recChans[ch.id] && ch.id === o.channels[idx].id && p.start <= tt && p.stop > tt) {
+      actions += '<div class="btn focusable" data-act="pd-recstop" data-key="pd-recstop"' + (actions ? '' : ' data-default') + '>' +
+        ICON.rec + tr('Arrêter l’enregistrement') + '</div>';
+    } else actions += recActionsHTML(ch, p, !actions, true);
     if (actions) actions = '<div class="pd-actions">' + actions + '</div>';
     var ov = { el: el('<div class="panel pd float">' +
       (p.image ? '<div class="pd-art"><img src="' + esc(API.img(p.image)) + '" alt="" onerror="this.parentNode.remove()"></div>' : '') +
@@ -1892,7 +1947,13 @@ function PlayerScreen(o) {
         App.playReplay(ch, p);
         return;
       }
-      if (n && n.getAttribute('data-act') === 'pd-rec') { Router.closeOverlay(); return recordProgram(ch, p, null, n.getAttribute('data-mode')); }
+      if (n && n.getAttribute('data-act') === 'pd-rec') {
+        Router.closeOverlay();
+        var t = nowSec(), mode = n.getAttribute('data-mode');
+        if (live && mode === 'direct' && ch.id === o.channels[idx].id && p.start <= t && p.stop > t) return recHere(p);
+        return recordProgram(ch, p, null, mode);
+      }
+      if (n && n.getAttribute('data-act') === 'pd-recstop') { Router.closeOverlay(); return stopRecHere(); }
       Router.closeOverlay();
     };
     Router.overlay(ov);
@@ -2105,7 +2166,7 @@ function PlayerScreen(o) {
     else if (act === 'fav') App.toggleFavChannel(o.channels[idx], liveInfo);
     else if (act === 'startover') { var so = o.channels[idx]; if (so.now) App.playReplay(so, so.now); }
     else if (act === 'replay') Router.push(ReplayScreen(o.channels[idx]));
-    else if (act === 'nextep') { save(); if (o.episodes[idx + 1]) { idx++; Player.stop(); start(); } }
+    else if (act === 'nextep') { save(); if (o.episodes[idx + 1]) { Player.stop(); advance(); } }
     else if (act === 'quit') Router.back();
     else if (n.id === 'p-seek') { Player.toggle(); userPaused = !Player.isPlaying(); lastTick = Date.now(); setToggleIcon(); }
   };
@@ -2126,6 +2187,7 @@ function PlayerScreen(o) {
       if (!Router.overlays.length && (k === KEY.CH_DOWN || (k === KEY.DOWN && wasHidden))) { setStatus(''); zap(-1); return true; }
       if (k === KEY.GUIDE) { guidePanel(); return true; }
       if (k === KEY.YELLOW) { App.toggleFavChannel(o.channels[idx], liveInfo); return true; }
+      if (k === KEY.RED) { if (recChans[o.channels[idx].id]) stopRecHere(); else recHere(); return true; }
       if (k === KEY.GREEN && o.channels[idx].archive) { Router.push(ReplayScreen(o.channels[idx])); return true; }
       if (k >= 48 && k <= 57) {
         numBuf += String(k - 48); zapBox.textContent = numBuf; zapBox.classList.remove('hidden');
@@ -2185,9 +2247,11 @@ function PlayerScreen(o) {
     if (returning) { start(); return; }
     var prev = Router.stack[Router.stack.length - 2];
     s.prevPlayingId = prev && prev.name === 'live' ? prev.playingId : null;
-    start();
+    // en direct : d'abord savoir quelles chaînes s'enregistrent (elles se regardent depuis l'enregistrement)
+    if (live) loadRecLive().then(function () { if (alive) start(); }); else start();
     completeList();
     epgTimer = setInterval(function () { if (live) refreshEpg(); }, 30000);
+    if (live) recTimer = setInterval(loadRecLive, 20000);
     watchdog = setInterval(function () {
       if (!alive || userPaused || Player.state === 'idle' || seekTarget !== null) return;
       if (Date.now() - lastTick > (live ? 10000 + Store.get('liveBuffer', 3) * 1000 : 30000)) failed(tr('le flux s’est figé'));
@@ -2201,7 +2265,8 @@ function PlayerScreen(o) {
     document.body.classList.remove('overlay-up');
     Player.stop();
     if (!live) Now.clear();
-    if (o.keep) setTimeout(function () { keepDecision(o.keep); }, 60);    // garder, supprimer ou plus tard
+    clearInterval(recTimer);
+    if (o.keepJobs.length) setTimeout(function () { keepDecision({ jobs: o.keepJobs, title: o.keep && o.keep.title }); }, 60);
   };
   s.suspend = function () { save(); Player.suspend(); };
   s.resume = function () { Player.restore(); lastTick = Date.now(); showUI(); };
@@ -2535,16 +2600,20 @@ function SeriesScreen(id) {
     if (act === 'cast') return castPanel(d);
     if (act === 'others') return othersPanel(d);
     if (act === 'download') {
-      // « Regarder et garder » : l'épisode à reprendre (ou le premier pas encore vu)
-      var ep = (d.resume && flat.filter(function (e) { return e.id === d.resume.episode_id; })[0]) ||
-        flat.filter(function (e) { return !(e.progress && e.progress.done); })[0] || flat[0];
-      return downloadMenu('series', d, (d.seasons || []).map(function (x) { return x.season; }), ep && {
-        label: tr('Regarder et garder : S{s} · É{e}', { s: ep.season, e: ep.episode }),
-        go: function () {
-          watchAndKeep({ kind: 'episode', id: ep.id, series: d.id, ext: ep.ext }, function (k) {
-            Router.push(PlayerScreen({ mode: 'episode', series: series(), episodes: [ep], index: 0, keep: k }));
-          });
-        }
+      // « Regarder et garder » : l'épisode qui suit le dernier vu ou déjà gardé (sinon celui à reprendre)
+      return API.get('/api/keep/series?id=' + d.id).catch(function () { return { refs: {} }; }).then(function (kr) {
+        var last = -1;
+        flat.forEach(function (e, i) { if ((e.progress && e.progress.done) || kr.refs[e.id]) last = i; });
+        var ep = (d.resume && last < 0 && flat.filter(function (e) { return e.id === d.resume.episode_id; })[0]) ||
+          flat[last + 1] || flat[last] || flat[0];
+        downloadMenu('series', d, (d.seasons || []).map(function (x) { return x.season; }), ep && {
+          label: tr('Regarder et garder : S{s} · É{e}', { s: ep.season, e: ep.episode }),
+          go: function () {
+            watchAndKeep({ kind: 'episode', id: ep.id, series: d.id, ext: ep.ext }, function (k) {
+              Router.push(PlayerScreen({ mode: 'episode', series: series(), episodes: flat, index: flat.indexOf(ep), keep: k }));
+            });
+          }
+        });
       });
     }
     if (act === 'later') return App.toggleWatchlist(d, function () { keepFocus(s.el, render); });
@@ -3060,7 +3129,7 @@ function SearchScreen() {
    TÉLÉCHARGEMENTS ET ENREGISTREMENTS (tout se passe sur le serveur)
    ===================================================================== */
 var DL_STATE = { attente: 'En attente', encours: 'En cours', pause: 'En pause', fini: 'Terminé', erreur: 'Erreur', annule: 'Annulé',
-  prevu: 'Programmé', recupere: 'Récupération du replay', manque: 'Manqué', range: 'Rangement…' };
+  prevu: 'Programmé', recupere: 'Récupération du replay', manque: 'Manqué', range: 'Rangement…', tete: 'Récupération du début' };
 /* avancement d'un enregistrement : en direct d'après l'heure (marges comprises), depuis le replay d'après la durée reçue */
 function recProgress(r, now) {
   var total = Math.max(1, r.end - r.begin), from = 0, pct = 0, left = 0;
@@ -3077,6 +3146,19 @@ function recBarHTML(pr) {
   return '<div class="bar dlbar recbar"><b style="width:' + pr.from.toFixed(1) + '%"></b><i style="left:' + pr.from.toFixed(1) + '%;width:' +
     Math.max(0, pr.pct - pr.from).toFixed(1) + '%"></i></div>';
 }
+function recRowHTML(r) {
+  var when = dayLabel(r.start) + ' ' + hhmm(r.start) + ' – ' + hhmm(r.stop);
+  var bits = [tr(DL_STATE[r.state] || r.state), r.mode === 'replay' ? tr('depuis le replay') : tr('en direct')];
+  var pr = recProgress(r, nowSec());
+  if (pr && r.state === 'encours') bits.push(tr('fin à {h}', { h: hhmm(r.end) }), tr('encore {d}', { d: dur(pr.left) }));
+  if (pr && r.state === 'recupere') bits.push(Math.round(pr.pct) + ' %');
+  if (r.size && r.state !== 'prevu') bits.push(fmtSize(r.size));
+  if (r.error) bits.push(r.error);
+  return '<div class="set-row focusable dlrow st-' + r.state + '" data-rec="' + r.id + '" data-key="r:' + r.id + '"><div>' +
+    ICON.rec + ' ' + esc(r.title) + '<small>' + esc(r.chan_name + ' · ' + when + ' · ' + bits.filter(Boolean).join(' · ')) + '</small>' +
+    (pr ? recBarHTML(pr) : '') + '</div></div>';
+}
+
 function DownloadsScreen() {
   var s = baseScreen('downloads', headerHTML('downloads') +
     pageHead(tr('Téléchargements'), tr('Sur le serveur, jamais sur le téléviseur')) +
@@ -3102,26 +3184,10 @@ function DownloadsScreen() {
       '<small>' + esc(bits.filter(Boolean).join(' · ')) + '</small>' +
       (j.state === 'encours' || j.state === 'attente' && j.done ? bar(j.done, j.size) : '') + '</div></div>';
   }
-  function recRow(r) {
-    var when = dayLabel(r.start) + ' ' + hhmm(r.start) + ' – ' + hhmm(r.stop);
-    var bits = [tr(DL_STATE[r.state] || r.state), r.mode === 'replay' ? tr('depuis le replay') : tr('en direct')];
-    var pr = recProgress(r, nowSec());
-    if (pr && r.state === 'encours') bits.push(tr('fin à {h}', { h: hhmm(r.end) }), tr('encore {d}', { d: dur(pr.left) }));
-    if (pr && r.state === 'recupere') bits.push(Math.round(pr.pct) + ' %');
-    if (r.size && r.state !== 'prevu') bits.push(fmtSize(r.size));
-    if (r.error) bits.push(r.error);
-    return '<div class="set-row focusable dlrow st-' + r.state + '" data-rec="' + r.id + '" data-key="r:' + r.id + '"><div>' +
-      ICON.rec + ' ' + esc(r.title) + '<small>' + esc(r.chan_name + ' · ' + when + ' · ' + bits.filter(Boolean).join(' · ')) + '</small>' +
-      (pr ? recBarHTML(pr) : '') + '</div></div>';
-  }
   function render() {
     var h = '';
     if (data.problem) h += '<div class="dl-warn">' + esc(tr('Dossier des téléchargements : {e}', { e: data.problem })) + '<br>' +
       esc(tr('À régler dans la page web : Configuration › Stockage.')) + '</div>';
-    var recs = data.recordings.filter(function (r) { return r.state !== 'fini'; });
-    h += '<div class="set-title">' + tr('Enregistrements programmés') + '</div>' +
-      (recs.length ? recs.map(recRow).join('') :
-        '<div class="dl-empty">' + tr('Rien de programmé. Dans le guide, choisissez un programme puis « Enregistrer » ; ce qui est enregistré est dans Enregistrements.') + '</div>');
     var sort = data.jobs.filter(function (j) { return j.watch && (j.keep === '' || j.keep === 'trier') && j.state !== 'annule'; });
     if (sort.length) h += '<div class="set-title">' + tr('À trier') + (data.window ? '' : '') + '</div>' + sort.map(jobRow).join('');
     var jobs = data.jobs.filter(function (j) { return sort.indexOf(j) < 0; });
@@ -3132,8 +3198,8 @@ function DownloadsScreen() {
     var f = box.querySelector('.focusable'); if (f) f.setAttribute('data-default', '');
   }
   function load(first) {
-    Promise.all([API.get('/api/downloads'), API.get('/api/recordings')]).then(function (r) {
-      data = { jobs: r[0].jobs, problem: r[0].problem, window: r[0].window, recordings: r[1].recordings };
+    API.get('/api/downloads').then(function (d) {
+      data = { jobs: d.jobs, problem: d.problem, window: d.window, recordings: [] };
       if (Router.screen() === s && !Router.overlays.length) keepFocus(s.el, render); else if (first) render();
     }).catch(function (e) { box.innerHTML = errorHTML(e.message); });
   }
@@ -3201,7 +3267,7 @@ function RecordingsScreen() {
     '<div class="reclist scroll-y" data-group="recs" data-nav-up="chips" data-pad="80"></div>' +
     '<div class="hints right"><span class="hint"><span class="key">OK</span>' + tr('Choix') + '</span>' +
     '<span class="hint"><span class="key red">' + tr('Rouge') + '</span>' + tr('Supprimer') + '</span></div>');
-  var list = $('.reclist', s.el), chips = $('.chips .row', s.el), items = [], chan = 0;
+  var list = $('.reclist', s.el), chips = $('.chips .row', s.el), items = [], chan = 0, sched = [];
   function chipsHTML() {
     var seen = {}, out = [[0, tr('Toutes')]];
     items.forEach(function (r) { if (!seen[r.chan]) { seen[r.chan] = 1; out.push([r.chan, r.chan_name]); } });
@@ -3229,6 +3295,8 @@ function RecordingsScreen() {
     chips.innerHTML = chipsHTML();
     var shown = items.filter(function (r) { return !chan || r.chan === chan; });
     var h = '', last = null;
+    var plan = sched.filter(function (r) { return (!chan || r.chan === chan) && ['prevu', 'attente', 'recupere', 'tete', 'range', 'erreur', 'manque'].indexOf(r.state) >= 0; });
+    if (plan.length) h += '<div class="set-title">' + tr('Programmés') + '</div>' + plan.map(recRowHTML).join('');
     shown.forEach(function (r) {
       var d = dayLabel(r.start);
       if (d !== last) { h += '<div class="set-title">' + esc(d) + '</div>'; last = d; }
@@ -3238,11 +3306,15 @@ function RecordingsScreen() {
     var f = list.querySelector('.focusable'); if (f) f.setAttribute('data-default', '');
   }
   function load() {
-    API.get('/api/recordings/library').then(function (d) {
-      items = d.recordings;
-      keepFocus(s.el, render);
+    Promise.all([API.get('/api/recordings/library'), API.get('/api/recordings')]).then(function (r) {
+      items = r[0].recordings; sched = r[1].recordings;
+      if (!Router.overlays.length) keepFocus(s.el, render);
     }).catch(function (e) { list.innerHTML = errorHTML(e.message); });
   }
+  var timer = setInterval(function () {
+    if (!document.body.contains(s.el)) return clearInterval(timer);
+    if (Router.screen() === s && sched.some(function (r) { return r.state !== 'fini'; })) load();
+  }, 5000);
   function find(n) { var id = Number(n.getAttribute('data-rec')); return items.filter(function (r) { return r.id === id; })[0]; }
   function del(r) {
     confirmDialog(tr('Supprimer « {t} » ?', { t: r.title }), tr('Le fichier est effacé du serveur (NAS).'), tr('Supprimer'), function () {
@@ -3251,6 +3323,22 @@ function RecordingsScreen() {
   }
   s.onEnter = function (n) {
     if (n.hasAttribute('data-chan')) { chan = Number(n.getAttribute('data-chan')); return keepFocus(s.el, render); }
+    if (n.classList.contains('dlrow')) {                // programmé, récupération, rangement…
+      var x = sched.filter(function (y) { return String(y.id) === n.getAttribute('data-rec'); })[0]; if (!x) return;
+      var xo = [];
+      if (x.state === 'prevu' || x.state === 'attente' || x.state === 'recupere' || x.state === 'tete') xo.push(['cancel', 'Annuler l’enregistrement']);
+      if (['erreur', 'annule', 'manque'].indexOf(x.state) >= 0) xo.push(['remove', 'Retirer de la liste']);
+      if (!xo.length) return;
+      var xv = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + esc(x.title) + '</div>' +
+        xo.map(function (z, i) { return '<div class="opt focusable" data-v="' + z[0] + '"' + (i ? '' : ' data-default') + '><span>' + esc(tr(z[1])) + '</span></div>'; }).join('') +
+        '</div></div>') };
+      placePopMenu($('.popmenu', xv.el), '__none__');
+      xv.onEnter = function (m) {
+        var v = m.getAttribute('data-v'); Router.closeOverlay();
+        if (v) API.post('/api/recordings/action', { id: x.id, action: v }).then(load).catch(function (e) { Toast.show(e.message); });
+      };
+      return Router.overlay(xv);
+    }
     var r = find(n); if (!r) return;
     var o = [];
     if (r.state === 'encours') o.push(['start', 'Regarder depuis le début']);
@@ -3356,21 +3444,25 @@ function recordProgram(ch, p, done, mode) {
 function watchAndKeep(body, go) {
   Toast.show(tr('Préparation…'), 1500);
   API.post('/api/keep', body).then(function (k) {
-    go({ job: k.job, url: k.url, start: k.start, ref: body.id, title: k.title });
+    go({ job: k.job, url: k.url, start: k.start, ref: body.id, title: k.title, kept: k.kept });
   }).catch(function (e) { Toast.show(e.message); });
 }
 /* après la lecture : garder (rangé dans la bibliothèque), supprimer, ou plus tard (« À trier », 30 jours) */
 function keepDecision(k) {
-  var opts = [['keep', 'Garder dans ma bibliothèque'], ['discard', 'Supprimer'], ['later', 'Plus tard (À trier, effacé dans 30 jours)']];
-  var ov = { el: el('<div class="pop-back"><div class="popmenu keepask"><div class="lbl">' + esc(k.title || tr('Ce film')) + '</div>' +
-    '<div class="here">' + esc(tr('Le garder sur le serveur ?')) + '</div>' +
+  var jobs = k.jobs || [k.job];
+  if (!jobs.length) return;
+  var many = jobs.length > 1;
+  var opts = [['keep', many ? 'Les garder dans ma bibliothèque' : 'Garder dans ma bibliothèque'], ['discard', many ? 'Les supprimer' : 'Supprimer'],
+    ['later', 'Plus tard (À trier, effacé dans 30 jours)']];
+  var ov = { el: el('<div class="pop-back"><div class="popmenu keepask"><div class="lbl">' + esc(many ? tr('{n} épisodes', { n: jobs.length }) : k.title || tr('Ce film')) + '</div>' +
+    '<div class="here">' + esc(tr(many ? 'Les garder sur le serveur ?' : 'Le garder sur le serveur ?')) + '</div>' +
     opts.map(function (o, i) { return '<div class="opt focusable" data-v="' + o[0] + '"' + (i ? '' : ' data-default') + '><span>' + esc(tr(o[1])) + '</span></div>'; }).join('') +
     '</div></div>') };
   placePopMenu($('.popmenu', ov.el), '__none__');
   var decide = function (v) {
-    API.post('/api/downloads/action', { id: k.job, action: v }).then(function () {
-      Toast.show(tr(v === 'keep' ? 'Gardé : il sera rangé dans votre bibliothèque' : v === 'discard' ? 'Supprimé' : 'Dans « À trier » (Téléchargés)'));
-    }).catch(function (e) { Toast.show(e.message); });
+    Promise.all(jobs.map(function (j) { return API.post('/api/downloads/action', { id: j, action: v }); })).then(function () {
+      Toast.show(tr(v === 'keep' ? 'Gardé : rangé dans votre bibliothèque' : v === 'discard' ? 'Supprimé' : 'Dans « À trier » (Téléchargés)'));
+    }).catch(function (e) { Toast.show(e.message, 6000); });
   };
   var picked = false;
   ov.onEnter = function (n) { var v = n.getAttribute('data-v'); if (!v) return; picked = true; Router.closeOverlay(); decide(v); };

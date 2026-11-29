@@ -1,5 +1,20 @@
 # Changements
 
+## Remix 34 (branche remix) — regarder pendant l'enregistrement, REC, séries en « Regarder et garder »
+
+- Enregistrer la chaîne qu'on regarde (touche rouge, ou fiche du programme) : la TV lâche sa connexion, le serveur
+  enregistre tout de suite et la TV regarde **depuis l'enregistrement** (plus de coupure ni de tentatives de reconnexion).
+  Une chaîne qui s'enregistre ne passe plus jamais par l'adresse du fournisseur gardée en mémoire.
+- **Point rouge clignotant REC** dans la barre du lecteur ; la touche rouge **arrête** l'enregistrement (aussi dans la
+  fiche du programme). Page web : point REC et « Arrêter l'enregistrement » dans TV en direct.
+- Émission déjà commencée, chaîne avec replay : le **début** est récupéré depuis le replay et collé devant.
+- **Téléchargés** ne montre plus que les films et les séries ; ce qui est programmé est dans **Enregistrés**
+  (web : Enregistrements).
+- Regarder et garder : **Garder** range dans Films gardés / Séries gardées et retire le titre de Téléchargés (le
+  dossier doit être choisi) ; un titre déjà là se relit **sans nouveau téléchargement** ni doublon ; pour une série,
+  le menu propose l'**épisode suivant** et les épisodes **s'enchaînent** en Regarder et garder, avec une seule question.
+- Journal : début et fin des enregistrements, téléchargements, lecture depuis l'enregistrement.
+
 ## Remix 33 (branche remix) — enregistrements, « Regarder et garder », plage horaire, corrections du test
 
 - **Écran Enregistrements** : « Enregistrés » dans le menu de la TV (sous TV), « Enregistrements » sur la page web

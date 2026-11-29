@@ -682,5 +682,13 @@ var EN = {
   'Plage horaire des téléchargements': 'Download time window',
   'Format des fichiers': 'File format',
   'MKV (conseillé : se lit partout, on peut y avancer)': 'MKV (recommended: plays everywhere, seekable)',
-  'TS (le flux tel quel)': 'TS (the stream as is)'
+  'TS (le flux tel quel)': 'TS (the stream as is)',
+  /* remix 34 */
+  'REC': 'REC',
+  'Arrêter l’enregistrement': 'Stop recording',
+  'Arrêter l’enregistrement ? Ce qui est déjà enregistré est gardé.': 'Stop the recording? What has already been recorded is kept.',
+  'Démarrage de l’enregistrement…': 'Starting the recording…',
+  'Programmés': 'Scheduled',
+  'Enregistrement en cours': 'Recording',
+  'Récupération du début': 'Fetching the start'
 };

@@ -1888,7 +1888,11 @@ class Luciole:
             rid, part = self.dl.live_rec(to_int(q.get("id")))
             if rid:
                 self._play(dict(q, _probe="1"))          # « Chaînes récentes », verrous
+                log.info("chaîne %s regardée depuis l'enregistrement %s", q.get("id"), rid)
                 return {"url": "/rec/live/%d.ts" % rid, "local": True, "playable": True, "recording": rid, "start": 0}
+            src = self._relay_src("live", to_int(q.get("id")))
+            if self.dl.busy.just_freed(src):
+                self.wait_slot(src, 15)                  # un enregistrement vient de s'arrêter : le fournisseur ferme encore
         d = self._play(q)
         if not q.get("_dl") and not d.get("local") and kind in ("live", "movie", "episode", "replay"):
             # une lecture réclame l'abonnement : un téléchargement sur le même abonnement s'efface
@@ -2095,6 +2099,7 @@ class Luciole:
         """La file des téléchargements. Les récupérations de replay (tâches internes des enregistrements) n'y
         figurent pas : elles s'affichent sur la ligne de leur enregistrement."""
         rows = self.db.execute("SELECT * FROM download WHERE kind != 'replay' "
+                               "AND NOT (watch=1 AND keep IN ('garde', 'supprime')) "     # gardé : il est dans la bibliothèque
                                "ORDER BY (state IN ('fini','annule')), id DESC LIMIT 300").fetchall()
         provs = {r["src"]: r["name"] for r in self.db.execute("SELECT src, name FROM provider")}
         jobs = []
@@ -2119,7 +2124,15 @@ class Luciole:
                 "window": downloads.window_label(win), "in_window": downloads.in_window(win)}
 
     def download_action(self, q, body):
-        ok = self.dl.action(self.db, to_int(body.get("id")), body.get("action") or "")
+        act = body.get("action") or ""
+        if act == "keep":
+            row = self.db.execute("SELECT kind FROM download WHERE id=?", (to_int(body.get("id")),)).fetchone()
+            key = downloads.KEEP_SERIES if row and row["kind"] == "episode" else downloads.KEEP_MOVIES
+            if not downloads.get_dir(self.db, key, raw=True):
+                raise ApiError(400, "choisissez d'abord où ranger les %s gardés : page web, Configuration › Stockage "
+                                    "(« %s »). Il reste dans « À trier » en attendant."
+                               % (("épisodes", "Séries gardées") if key == downloads.KEEP_SERIES else ("films", "Films gardés")))
+        ok = self.dl.action(self.db, to_int(body.get("id")), act)
         return {"ok": ok}
 
     def keep_start(self, q, body):
@@ -2149,12 +2162,17 @@ class Luciole:
         job["watch"] = True
         # une lecture en cours sur cet abonnement (TV) s'arrête : c'est le serveur qui va lire le film
         self.dl.busy.release(job["src"])
-        old = self.db.execute("SELECT id FROM download WHERE watch=1 AND kind=? AND ref=? AND "
-                              "(state NOT IN ('fini','annule') OR (state='fini' AND keep IN ('', 'trier'))) ORDER BY id DESC",
-                              (job["kind"], job["ref"])).fetchone()
-        if old:                                          # déjà là (« À trier ») ou en cours : on le reprend
+        old = None
+        for r in self.db.execute("SELECT * FROM download WHERE watch=1 AND kind=? AND ref=? AND state != 'annule' "
+                                 "AND keep != 'supprime' ORDER BY id DESC", (job["kind"], job["ref"])).fetchall():
+            if r["state"] != "fini" or os.path.exists(self.dl.watch_path(self.db, r)):
+                old = r
+                break
+        if old:                                          # déjà téléchargé (gardé, à trier) ou en cours : on le relit
             jid = old["id"]
-            self.dl.action(self.db, jid, "now")
+            if old["state"] != "fini":
+                self.dl.action(self.db, jid, "now")
+            log.info("regarder et garder %s : déjà là, relu sans nouveau téléchargement", job["title"])
         else:
             jid = self.dl.add(self.db, job)
         row = self.db.execute("SELECT * FROM download WHERE id=?", (jid,)).fetchone()
@@ -2163,7 +2181,17 @@ class Luciole:
                 self.db.execute("UPDATE download SET size=? WHERE id=?", (job["size"], jid))
         p = self._prog(self._progress_map(job["kind"], [job["ref"]]).get(job["ref"]))
         return {"ok": True, "job": jid, "url": "/keep/%d.%s" % (jid, job["ext"]), "ext": job["ext"],
-                "start": p["position"] if p and not p["done"] else 0, "title": job["title"]}
+                "start": p["position"] if p and not p["done"] else 0, "title": job["title"],
+                "kept": bool(old and old["keep"] == "garde")}
+
+    def keep_series(self, q):
+        """Les épisodes d'une série déjà pris avec « Regarder et garder » : {refs: {id_épisode: état}}
+        (gardé, à trier, en cours) — la TV propose ensuite l'épisode qui suit."""
+        out = {}
+        for r in self.db.execute("SELECT ref, keep, state FROM download WHERE watch=1 AND kind='episode' AND series=? "
+                                 "AND state != 'annule' AND keep != 'supprime'", (to_int(q.get("id")),)):
+            out[str(r["ref"])] = "garde" if r["keep"] == "garde" else "trier" if r["state"] == "fini" else "encours"
+        return {"refs": out}
 
     def _rec_row(self, r):
         st, err = r["state"], r["error"] or ""
@@ -2244,16 +2272,27 @@ class Luciole:
             raise ApiError(400, "dossier des enregistrements : " + err)
         before = max(0, min(1800, to_int(body.get("before"), 120)))
         after = max(0, min(3600, to_int(body.get("after"), 300)))
-        dup = self.db.execute("SELECT id, mode FROM recording WHERE chan=? AND start=? AND state IN ('prevu','encours','attente','range')",
+        dup = self.db.execute("SELECT id, mode FROM recording WHERE chan=? AND start=? AND state IN ('prevu','encours','attente','range','tete')",
                               (chan, start)).fetchone()
         if dup:
-            return {"ok": True, "id": dup["id"], "mode": dup["mode"], "already": True}
+            live = self.dl.start_now(self.db, dup["id"]) if body.get("now") else False
+            return {"ok": True, "id": dup["id"], "mode": dup["mode"], "already": True, "live": dup["id"] if live else 0}
         with self.db:
             cur = self.db.execute("INSERT INTO recording(chan, chan_name, title, start, stop, before, after, mode, state, created) "
                                   "VALUES (?,?,?,?,?,?,?,?, 'prevu', ?)",
                                   (chan, downloads.strip_prefix(ch["custom"] or ch["name"]), body.get("title") or "Programme",
                                    start, stop, before, after, mode, now()))
-        return {"ok": True, "id": cur.lastrowid, "mode": mode, "past": past}
+        rid = cur.lastrowid
+        live = False
+        if body.get("now") and mode == "direct":
+            # lancé depuis le lecteur : la TV vient de lâcher sa connexion ; on enregistre tout de suite, puis la TV
+            # regarde depuis l'enregistrement (une seule connexion chez le fournisseur)
+            live = self.dl.start_now(self.db, rid)
+        return {"ok": True, "id": rid, "mode": mode, "past": past, "live": rid if live else 0}
+
+    def recording_live(self, q):
+        """Les chaînes qui s'enregistrent en direct en ce moment : {chans: {id_chaîne: id_enregistrement}}."""
+        return {"chans": {str(k): v for k, v in self.dl.live_list().items() if k}}
 
     def recording_action(self, q, body):
         """cancel (arrêter en gardant ce qui est enregistré, ou déprogrammer), remove (de la liste), delete (effacer le
@@ -2828,7 +2867,9 @@ ROUTES = {
     ("GET", "/api/webplay"): "webplay",
     ("POST", "/api/progress"): "save_progress",
     ("POST", "/api/keep"): "keep_start",
+    ("GET", "/api/keep/series"): "keep_series",
     ("GET", "/api/recordings/library"): "recording_library",
+    ("GET", "/api/recordings/live"): "recording_live",
     ("GET", "/api/history"): "history",
     ("DELETE", "/api/history"): "delete_history",
     ("GET", "/api/watchlist"): "watchlist",

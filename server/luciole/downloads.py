@@ -476,6 +476,11 @@ class Manager:
             return
         os.makedirs(os.path.dirname(final), exist_ok=True)
         if os.path.exists(final):
+            if os.path.getsize(final) == os.path.getsize(src):
+                os.remove(src)                        # déjà rangé, identique : pas de doublon
+                with db:
+                    db.execute("UPDATE download SET dest=?, keep=? WHERE id=?", (final, state, row["id"]))
+                return
             stem, ext = os.path.splitext(final)
             final = "%s (%d)%s" % (stem, row["id"], ext)
         try:
@@ -485,6 +490,7 @@ class Manager:
             return
         with db:
             db.execute("UPDATE download SET dest=?, keep=? WHERE id=?", (final, state, row["id"]))
+        log.info("regarder et garder %s : %s", row["id"], "gardé dans " + os.path.dirname(final) if state == "garde" else "à trier")
         if state == "garde":
             self.app.after_download(final)
 
@@ -552,6 +558,7 @@ class Manager:
             self.app.wait_slot(row["src"], 20)         # une lecture vient de s'arrêter : le fournisseur la ferme encore
         with db:
             db.execute("UPDATE download SET state='encours', reason='', error='' WHERE id=?", (row["id"],))
+        log.info("téléchargement %s : %s%s", row["id"], row["title"], " (regarder et garder)" if row["watch"] else "")
         self.current, self.current_src, self.current_watch = row["id"], row["src"], bool(row["watch"])
         self.stop_flags.pop(row["id"], None)
         part = self._part(base, row)
@@ -580,6 +587,8 @@ class Manager:
             self._done(db, row, base, part)
         elif ok is False:
             flag = self.stop_flags.pop(row["id"], "")
+            log.info("téléchargement %s interrompu (%s)", row["id"], {"occupe": "abonnement occupé", "cede": "lecture prioritaire",
+                                                                       "pause": "pause", "annule": "annulé"}.get(flag, flag or "arrêt"))
             if flag in ("occupe", "cede"):
                 with db:
                     db.execute("UPDATE download SET state='attente', reason=? WHERE id=?",
@@ -616,6 +625,12 @@ class Manager:
                 self._place(db, fresh)
             return
         if row["kind"] == "replay":
+            head = db.execute("SELECT id FROM recording WHERE head=? AND state='tete'", (row["id"],)).fetchone()
+            if head:                                     # c'était le début d'une émission enregistrée en direct
+                with db:
+                    db.execute("UPDATE download SET state='fini', finished=? WHERE id=?", (now(), row["id"]))
+                self._assemble(db, head["id"], part)
+                return
             final = os.path.join(base, row["dest"])
             rid = (db.execute("SELECT id FROM recording WHERE job=?", (row["id"],)).fetchone() or {"id": 0})["id"]
             with db:
@@ -959,9 +974,11 @@ class Manager:
             if proc.poll() is None:
                 continue
             del self.rec_procs[rid]
+            self._rec_chan.pop(rid, None)
             self.busy.rec(src, -1)
             self.wake.set()
             ok = os.path.exists(part) and os.path.getsize(part) > 100 * 1024
+            log.info("enregistrement %s terminé : %s", rid, "%d Mo" % (os.path.getsize(part) // 1000000) if ok else "rien reçu")
             with db:
                 if ok:
                     db.execute("UPDATE recording SET state='range', size=? WHERE id=?", (os.path.getsize(part), rid))
@@ -969,9 +986,68 @@ class Manager:
                     err = last_line(part + ".log")
                     db.execute("UPDATE recording SET state='erreur', error=? WHERE id=?",
                                ("le flux n'a rien donné" + (" : " + err if err else ""), rid))
+            if ok and self._want_head(db, rid):
+                continue                                  # le début arrive depuis le replay, puis on range le tout
             if ok:
                 fmt = get_meta(db, REC_FMT_KEY, "mkv")
                 threading.Thread(target=self._finish_rec_bg, args=(rid, part, final, fmt), daemon=True).start()
+        # début récupéré (ou impossible) : on assemble
+        for r in db.execute("SELECT r.*, d.state AS hstate FROM recording r JOIN download d ON d.id = r.head "
+                            "WHERE r.state='tete'").fetchall():
+            if r["hstate"] in ("erreur", "annule"):
+                log.info("enregistrement %s : début introuvable dans le replay, rangé sans lui", r["id"])
+                with db:
+                    db.execute("UPDATE recording SET state='range' WHERE id=?", (r["id"],))
+
+    def _want_head(self, db, rid):
+        """Émission déjà commencée quand l'enregistrement a démarré, sur une chaîne avec replay : on va chercher le début
+        (du début prévu jusqu'au démarrage) pour le coller devant. True si la récupération est lancée."""
+        r = db.execute("SELECT r.*, l.archive, l.archive_days FROM recording r LEFT JOIN live l ON l.id = r.chan "
+                       "WHERE r.id=?", (rid,)).fetchone()
+        if not r or r["mode"] != "direct" or not r["archive"] or not r["began"]:
+            return False
+        begin = r["start"] - (r["before"] or 0)
+        if r["began"] - begin < 60:
+            return False
+        if r["archive_days"] and begin < now() - r["archive_days"] * 86400:
+            return False
+        jid = self.add(db, {"kind": "replay", "ref": r["chan"], "chan": r["chan"], "title": r["title"] + " (début)",
+                            "dest": self.rec_name(r) + ".debut", "src": self.app.src_of("live", r["chan"]),
+                            "start": begin, "stop": r["began"] + 5})
+        with db:
+            db.execute("UPDATE recording SET state='tete', head=? WHERE id=?", (jid, rid))
+        log.info("enregistrement %s : récupération du début (%d min) depuis le replay", rid, (r["began"] - begin) // 60)
+        return True
+
+    def _assemble(self, db, rid, head_part):
+        """Colle le début (replay) devant la suite (direct), puis range le tout."""
+        base = get_dir(db, REC_KEY)
+        r = db.execute("SELECT * FROM recording WHERE id=?", (rid,)).fetchone()
+        body = os.path.join(base, TMP, "rec-%d.ts" % rid)
+        whole = os.path.join(base, TMP, "rec-%d-tout.ts" % rid)
+        lst = os.path.join(base, TMP, "rec-%d.txt" % rid)
+        with open(lst, "w") as f:
+            for p in (head_part, body):
+                f.write("file '%s'\n" % p.replace("'", "'\\''"))
+        ok = False
+        try:
+            res = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0",
+                                  "-i", lst, "-map", "0", "-c", "copy", "-f", "mpegts", whole], capture_output=True, timeout=3600)
+            ok = res.returncode == 0 and os.path.exists(whole) and os.path.getsize(whole) > os.path.getsize(body)
+        except (OSError, subprocess.SubprocessError):
+            ok = False
+        for p in (lst, head_part):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        if ok:
+            os.replace(whole, body)
+        log.info("enregistrement %s : début %s", rid, "collé devant" if ok else "non collé (fichiers incompatibles)")
+        with db:
+            db.execute("UPDATE recording SET state='range' WHERE id=?", (rid,))
+        threading.Thread(target=self._finish_rec_bg, args=(rid, body, os.path.join(base, self.rec_name(r)),
+                                                          get_meta(db, REC_FMT_KEY, "mkv")), daemon=True).start()
 
     def _finish_rec_bg(self, rid, part, final, fmt):
         """Rangement d'un enregistrement (MKV propre) sans bloquer les autres fils."""
@@ -1046,8 +1122,20 @@ class Manager:
             proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=errlog)
         self.rec_procs[r["id"]] = (proc, part, os.path.join(base, self.rec_name(r)), src)
         self._rec_chan[r["id"]] = r["chan"]
+        log.info("enregistrement %s démarré : %s, %s (%d min)", r["id"], r["chan_name"], r["title"], seconds // 60)
         with db:
             db.execute("UPDATE recording SET state='encours', error='', began=COALESCE(began, ?) WHERE id=?", (now(), r["id"]))
+
+    def start_now(self, db, rid):
+        """Enregistrement lancé depuis le lecteur : il démarre tout de suite (sans attendre le prochain tour)."""
+        r = db.execute("SELECT * FROM recording WHERE id=?", (rid,)).fetchone()
+        if r and r["state"] == "prevu" and r["mode"] == "direct" and rid not in self.rec_procs:
+            self._start_rec(db, r, r["stop"] + (r["after"] or 0) - now())
+        return rid in self.rec_procs
+
+    def live_list(self):
+        """Les enregistrements en direct en cours : {chaîne: id}."""
+        return {self._rec_chan.get(rid): rid for rid, p in list(self.rec_procs.items()) if p[0].poll() is None}
 
     def _replay_job(self, db, r):
         jid = self.add(db, {"kind": "replay", "ref": r["chan"], "chan": r["chan"], "title": r["title"],
@@ -1062,9 +1150,17 @@ class Manager:
             return
         p = self.rec_procs.get(rid)
         if p:
+            log.info("enregistrement %s arrêté à la demande", rid)
             p[0].terminate()            # ce qui est déjà enregistré est gardé
+            try:
+                p[0].wait(5)
+            except subprocess.TimeoutExpired:
+                p[0].kill()
+            self.busy.freed[p[3]] = time.time()   # la lecture qui suit laisse au fournisseur le temps de fermer
         if r["job"]:
             self.action(db, r["job"], "cancel")
+        if r["state"] == "tete" and r["head"]:
+            self.action(db, r["head"], "cancel")   # sans le début : la suite est rangée seule
         if r["state"] in ("prevu", "attente"):
             with db:
                 db.execute("UPDATE recording SET state='annule' WHERE id=?", (rid,))
