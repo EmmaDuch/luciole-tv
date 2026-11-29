@@ -1,5 +1,16 @@
 # Changements
 
+## Remix 38 (branche remix) — nouveautés du jour, carrousel web, économiseur d'écran TV
+
+- Le carrousel (accueil TV, accueil web, économiseur) montre **les ajouts du fournisseur le jour de sa dernière mise
+  à jour**, et seulement eux : 8 ce jour-là, 8 titres ; 3, 3 titres (au plus 20 films et 20 séries). Bouquet
+  « Nouveautés » du fournisseur s'il existe ; un même titre chez deux fournisseurs n'apparaît qu'une fois.
+- Page web : **carrousel des nouveautés** en haut de l'accueil (fond TMDB, titre, année, note, résumé ; Regarder,
+  Voir la fiche ; points et flèches ; défilement toutes les 9 s, en pause quand un film ou une fiche est ouvert).
+- TV : **économiseur d'écran** en plein écran, sans le menu, après 5 minutes sans télécommande (Réglages :
+  désactivé, 2, 5, 10 ou 15 min). Jamais pendant une lecture ou un aperçu. OK ouvre la fiche du titre affiché,
+  toute autre touche ramène où l'on était.
+
 ## Remix 37 (branche remix, appli TV seule) — bouton Enregistrer dans le lecteur, catégorie à l'ouverture
 
 - Barre du lecteur en direct : bouton **Enregistrer** après Replay (comme la touche rouge) ; pendant l'enregistrement,

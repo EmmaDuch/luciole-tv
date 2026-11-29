@@ -3545,6 +3545,9 @@ function SettingsScreen() {
       '<div class="set-row focusable" data-act="preview" data-key="preview"><div>' + tr('Aperçu vidéo dans le guide') +
       '<small>' + tr('Lance la chaîne en fond quand vous vous arrêtez dessus') + '</small></div>' +
       '<span class="toggle' + (prev ? ' on' : '') + '"></span></div>' +
+      '<div class="set-row focusable" data-act="saver" data-key="saver"><div>' + tr('Économiseur d’écran') +
+      '<small>' + tr('Les nouveautés films et séries en plein écran quand la télécommande ne sert plus') + '</small></div>' +
+      '<span class="val">' + esc(saverLabel()) + '</span></div>' +
       '<div class="set-row focusable" data-act="livestart" data-key="livestart"><div>' + tr('Catégorie à l’ouverture') +
       '<small>' + tr('Ce que TV ouvre directement ; Retour pour changer de catégorie') + '</small></div>' +
       '<span class="val">' + esc(liveStartLabel()) + '</span></div>' +
@@ -3556,6 +3559,11 @@ function SettingsScreen() {
       '<small>' + tr('Depuis le navigateur d’un ordinateur : {u}', { u: esc(API.base) }) + '</small></div></div>' +
       '<div class="set-row focusable" data-key="info-version"><div>Luciole ' + VERSION + '<small>' +
       tr('OK valider · Retour revenir · jaune favori · vert replay · bleu modifier · Info la chaîne · 0-9 numéro') + '</small></div></div>';
+  }
+  var SAVER_OPTS = [['0', 'Désactivé'], ['2', 'Après 2 min'], ['5', 'Après 5 min'], ['10', 'Après 10 min'], ['15', 'Après 15 min']];
+  function saverLabel() {
+    var v = String(Store.get('saver', 5)), o = SAVER_OPTS.filter(function (x) { return x[0] === v; })[0];
+    return tr(o ? o[1] : 'Après 5 min');
   }
   function liveStartOpts() {
     return [['cats', 'Choisir la catégorie'], ['last', 'La dernière utilisée'], ['fav', 'Favoris'], ['all', 'Toutes les chaînes'],
@@ -3598,6 +3606,10 @@ function SettingsScreen() {
     }
     if (act === 'sub') API.post('/api/sync').then(function () { Toast.show(tr('Mise à jour lancée')); status(); }).catch(function (e) { Toast.show(e.message); });
     if (act === 'preview') { Store.set('preview', !Store.get('preview', true)); keepFocus(s.el, render); }
+    if (act === 'saver') {
+      return sortMenu(String(Store.get('saver', 5)), function (v) { Store.set('saver', +v); keepFocus(s.el, render); },
+        SAVER_OPTS, 'Économiseur d’écran', 'saver');
+    }
     if (act === 'livestart') {
       var opts = liveStartOpts();
       return sortMenu(Store.get('liveStart', 'cats'), function (v) {
@@ -3919,3 +3931,82 @@ function renameCategory(kind, c, after) {
     return API.post('/api/categories/rename', { kind: kind, id: c.id, name: null }).then(function () { if (after) after(); });
   });
 }
+
+/* remix 38 : économiseur d'écran — après quelques minutes sans toucher la télécommande (Réglages, 5 min par défaut),
+   les nouveautés du jour de la dernière mise à jour du fournisseur en plein écran, sans le menu.
+   Jamais pendant une lecture ni un aperçu. OK : la fiche du titre affiché ; une autre touche : retour où l'on était. */
+var Saver = (function () {
+  var last = Date.now(), on = null, list = [], idx = 0, rot = null, clock = null, fetched = 0;
+  function delay() { return +Store.get('saver', 5) || 0; }
+  function allowed() {
+    var top = Router.top();
+    return delay() && !document.hidden && top && top.name !== 'player' && !Router.overlays.length && !Player.url;
+  }
+  function load(done) {
+    if (Date.now() - fetched < 10 * 60000) return done();
+    API.get('/api/home').then(function (d) { list = (d && d.hero) || []; fetched = Date.now(); done(); }).catch(function () { done(); });
+  }
+  function cleanName(h) { return h.year ? String(h.name).replace(/\s*[(\[-]\s*(19|20)\d\d\s*[)\]]?\s*$/, '') : h.name; }
+  function show(i) {
+    if (!on || !list.length) return;
+    idx = (i + list.length) % list.length;
+    var h = list[idx], url = API.img(h.poster_only ? h.poster_big : (h.backdrop || h.poster_big || h.poster));
+    var pic = new Image();
+    pic.onload = pic.onerror = function () {
+      if (!on || list[idx] !== h) return;
+      var layer = el('<div class="sv-bg' + (h.poster_only ? ' poster' : '') + '"></div>');
+      layer.style.backgroundImage = 'url("' + url + '")';
+      $('.sv-bgs', on).appendChild(layer);
+      setTimeout(function () { layer.classList.add('on'); }, 30);
+      var olds = $('.sv-bgs', on).children;
+      setTimeout(function () { while (on && olds.length > 1) olds[0].parentNode.removeChild(olds[0]); }, 1800);
+      var movie = h.kind === 'movie', meta = [h.year, h.genre, h.rating ? '★ ' + String(h.rating).replace('.', LANG === 'en' ? '.' : ',') : ''].filter(Boolean);
+      var d = h.added ? new Date(h.added * 1000) : null;
+      $('.sv-txt', on).innerHTML = '<div class="sv-kick">' + tr(movie ? 'Nouveau film' : 'Nouvelle série') +
+        (d ? ' · ' + (LANG === 'en' ? MONTHS.en[d.getMonth()] + ' ' + d.getDate() : d.getDate() + ' ' + MONTHS.fr[d.getMonth()]) : '') + '</div>' +
+        '<h1>' + esc(cleanName(h)) + '</h1>' +
+        (meta.length ? '<div class="sv-meta">' + meta.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
+        (h.plot ? '<p>' + esc(h.plot) + '</p>' : '');
+      $('.sv-txt', on).classList.remove('in'); void $('.sv-txt', on).offsetWidth; $('.sv-txt', on).classList.add('in');
+      $('.sv-dots', on).innerHTML = list.length > 1 ? list.map(function (_, k) { return '<i' + (k === idx ? ' class="on"' : '') + '></i>'; }).join('') : '';
+    };
+    pic.src = url;
+    clearTimeout(rot);
+    if (list.length > 1) rot = setTimeout(function () { show(idx + 1); }, 12000);
+  }
+  function tick() { if (on) $('.sv-clock', on).textContent = hhmm(Date.now() / 1000); }
+  function start() {
+    load(function () {
+      if (on || !list.length || !allowed()) return;
+      on = el('<div class="saver"><div class="sv-bgs"></div><div class="sv-shade"></div><div class="sv-clock"></div>' +
+        '<div class="sv-txt"></div><div class="sv-dots"></div>' +
+        '<div class="sv-hint">' + tr('OK : voir la fiche · autre touche : revenir') + '</div></div>');
+      $('#app').appendChild(on);
+      tick(); clock = setInterval(tick, 10000);
+      setTimeout(function () { if (on) on.classList.add('in'); }, 30);
+      show(0);
+    });
+  }
+  function stop() {
+    if (!on) return;
+    var n = on; on = null; clearTimeout(rot); clearInterval(clock);
+    n.classList.remove('in');
+    setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 400);
+  }
+  setInterval(function () {
+    if (!on && delay() && Date.now() - last > delay() * 60000 && allowed()) start();
+  }, 15000);
+  return {
+    /* chaque touche passe d'abord ici : true = la touche a seulement réveillé l'écran */
+    key: function (k) {
+      last = Date.now();
+      if (!on) return false;
+      var h = list[idx];
+      stop();
+      if (k === KEY.ENTER && h) Router.push(h.kind === 'series' ? SeriesScreen(h.id) : MovieScreen(h.id));
+      return true;
+    },
+    active: function () { return !!on; },
+    start: start
+  };
+})();

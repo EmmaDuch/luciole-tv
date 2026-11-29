@@ -415,22 +415,41 @@ class Luciole:
                 pass
         return ""
 
-    def _hero(self, n=3):
-        """Le carrousel de l'accueil : les nouveautés des abonnements (pas la médiathèque, qu'on connaît déjà).
-        n films et n séries, pris dans le bouquet « Nouveautés » du fournisseur s'il en a un,
-        sinon les derniers ajoutés ; films et séries alternés."""
+    HERO_MAX = 20
+
+    def _hero(self, n=None):
+        """Le carrousel (accueil TV et web, économiseur) : les nouveautés du jour de la dernière mise à jour
+        du fournisseur, et seulement elles — 8 ajouts ce jour-là, 8 titres ; 3, 3 titres (au plus HERO_MAX par sorte,
+        pour la première synchronisation ou un très gros arrivage). Pris dans le bouquet « Nouveautés » s'il existe ;
+        films et séries ont chacun leur dernier jour. Films et séries alternés."""
+        n = n or self.HERO_MAX
+
         def pick(kind, table, col):
             cats = [r["id"] for r in self.db.execute(
                 "SELECT id, name FROM categories WHERE kind=? AND src>0 AND hidden=0", (kind,)) if self._NEW_CAT.search(r["name"] or "")]
-            where = f"{visible(table)} AND id < ?"
-            args = [medias.BASE]
-            rows = []
-            if cats:
-                rows = list(self.db.execute(f"SELECT * FROM {table} WHERE {where} AND cat IN ({','.join('?' * len(cats))}) "
-                                            f"ORDER BY {col} DESC LIMIT ?", args + cats + [n]))
-            if not rows:
-                rows = list(self.db.execute(f"SELECT * FROM {table} WHERE {where} ORDER BY {col} DESC LIMIT ?", args + [n]))
-            return rows
+            base = f"{visible(table)} AND id < ? AND {col} > 0"
+            for where, args in (((base + f" AND cat IN ({','.join('?' * len(cats))})"), [medias.BASE] + cats) if cats else (None, None),
+                                (base, [medias.BASE])):
+                if not where:
+                    continue
+                top = self.db.execute(f"SELECT MAX({col}) m FROM {table} WHERE {where}", args).fetchone()["m"]
+                if not top:
+                    continue
+                # le jour (heure locale) du dernier ajout : tout ce qui est arrivé ce jour-là
+                day = time.localtime(top)
+                start = int(time.mktime((day.tm_year, day.tm_mon, day.tm_mday, 0, 0, 0, 0, 0, -1)))
+                rows, seen = [], set()
+                for r in self.db.execute(f"SELECT * FROM {table} WHERE {where} AND {col} >= ? ORDER BY {col} DESC",
+                                         args + [start]):
+                    k = title_key(r["name"])          # le même titre chez deux fournisseurs : une seule fois
+                    if k in seen:
+                        continue
+                    seen.add(k); rows.append(r)
+                    if len(rows) >= n:
+                        break
+                if rows:
+                    return rows
+            return []
         movies, shows = pick("vod", "vod", "added"), pick("series", "series", "updated")
         out = []
         for i in range(max(len(movies), len(shows))):
@@ -444,6 +463,8 @@ class Luciole:
                                 "poster_only": back == self.img(r["poster"], 780),
                                 "poster_big": self.img(r["poster"], 780),
                                 "plot": self._hero_plot("vod" if kind == "movie" else "series", r),
+                                "rating": r["rating"] or 0, "year": year_of(r["name"]) or None,
+                                "genre": (r["genre"] if kind == "series" else "") or "",
                                 "added": r[col] or 0, "local": False})
         return out
 

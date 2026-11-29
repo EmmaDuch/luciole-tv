@@ -23,6 +23,7 @@
 
   document.addEventListener('keydown', function (e) {
     var k = normalizeKey(e), top = Router.top();
+    if (Saver.key(k)) { e.preventDefault(); return; }       // l'économiseur s'en va, la touche ne fait rien d'autre
     var input = document.activeElement && document.activeElement.tagName === 'INPUT' ? document.activeElement : null;
 
     // saisie au clavier de la TV : on laisse taper, on reprend la main à la fin
@@ -56,6 +57,7 @@
   /* souris (tests sur PC, ou télécommande à pointeur) */
   var app = $('#app');
   app.addEventListener('mousemove', function (e) {
+    Saver.key(null);
     document.body.classList.add('mouse');
     var n = e.target.closest && e.target.closest('.focusable');
     if (n && n !== Focus.current && (!Focus.scope || Focus.scope.contains(n))) Focus.set(n, true);

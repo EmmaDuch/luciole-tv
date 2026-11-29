@@ -28,6 +28,30 @@
   .btn:hover { background:#363C46; }
   .btn.main { background:var(--accent); color:var(--on-accent); font-weight:600; }
 
+
+  /* ---------- carrousel des nouveautés (comme sur le téléviseur) ---------- */
+  .nhero { position:relative; height:min(62vh, 620px); min-height:440px; overflow:hidden; background:#0b0f0e; }
+  .nh-bg { position:absolute; inset:0; background-size:cover; background-position:center 25%; opacity:0; transition:opacity 1s ease; }
+  .nh-bg.on { opacity:1; -webkit-animation:nhzoom 12s ease-out forwards; animation:nhzoom 12s ease-out forwards; }
+  .nh-bg.poster { background-size:contain; background-repeat:no-repeat; background-position:78% center; filter:none; }
+  @keyframes nhzoom { from { transform:scale(1.06); } to { transform:scale(1); } }
+  .nhero::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(90deg, rgba(11,15,14,.95) 0%, rgba(11,15,14,.7) 38%, transparent 70%),
+               linear-gradient(0deg, var(--bg, #0b0f0e) 0%, transparent 35%); }
+  .nh-txt { position:absolute; z-index:2; left:160px; bottom:70px; max-width:640px; display:flex; flex-direction:column; gap:12px; }
+  .nh-kick { font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
+  .nh-txt h1 { margin:0; font-size:48px; line-height:1.05; font-weight:800; text-shadow:0 2px 24px rgba(0,0,0,.5); }
+  .nh-txt .chips span { color:#fff; }
+  .nh-plot { margin:0; color:#d7dcd9; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .nh-acts { display:flex; gap:10px; margin-top:6px; }
+  .nh-dots { position:absolute; z-index:2; left:160px; bottom:34px; display:flex; gap:8px; }
+  .nh-dots button { width:10px; height:10px; padding:0; border:0; border-radius:6px; background:rgba(255,255,255,.35); cursor:pointer; transition:width .3s; }
+  .nh-dots button.on { width:28px; background:var(--accent); }
+  .nh-nav { position:absolute; z-index:2; top:50%; width:44px; height:44px; margin-top:-22px; border:0; border-radius:50%;
+    background:rgba(0,0,0,.4); color:#fff; font-size:22px; cursor:pointer; opacity:0; transition:opacity .2s; }
+  .nhero:hover .nh-nav { opacity:1; }
+  .nh-nav.prev { left:96px; } .nh-nav.next { right:24px; }
+  @media (max-width: 900px) { .nh-txt, .nh-dots { left:24px; } .nh-txt h1 { font-size:34px; } }
   /* ---------- tableau de bord ---------- */
   .dash { padding:0 0 70px; }
   .dhero { position:relative; min-height:430px; padding:72px 64px 48px 160px; overflow:hidden; display:flex; align-items:center; }
@@ -386,6 +410,7 @@
 <div class="page">
   <!-- ================= TABLEAU DE BORD ================= -->
   <div class="dash" id="v-dash">
+    <section class="nhero" id="nhero" hidden></section>
     <section class="dhero" id="hero"><div class="dh-txt"><div class="dh-empty">Chargement…</div></div></section>
 
     <section class="sec">
@@ -608,6 +633,60 @@
         : ch.logo ? '<div class="dh-logo"><img src="' + esc(img(ch.logo.replace(/([?&])w=\d+/, '$1w=480'))) + '" alt=""></div>' : '');
     $('hplay').onclick = function () { openLive({ play: ch }); };
   }
+
+  /* carrousel des nouveautés : les ajouts du fournisseur le jour de sa dernière mise à jour (le même qu'à la TV) */
+  var nh = { list: [], i: 0, t: null };
+  function newsHero(list) {
+    var box = $('nhero'); clearTimeout(nh.t);
+    nh.list = list || []; nh.i = 0;
+    box.hidden = !nh.list.length; if (!nh.list.length) return;
+    box.innerHTML = '<div class="nh-bg"></div><div class="nh-bg"></div><div class="nh-txt"></div>' +
+      (nh.list.length > 1 ? '<button class="nh-nav prev" aria-label="' + esc(tr('Précédent')) + '">‹</button><button class="nh-nav next" aria-label="' + esc(tr('Suivant')) + '">›</button>' +
+        '<div class="nh-dots">' + nh.list.map(function (_, i) { return '<button data-i="' + i + '"></button>'; }).join('') + '</div>' : '');
+    box.onclick = function (e) {
+      var d = e.target.closest('[data-i]'), n = e.target.closest('.nh-nav');
+      if (d) return newsShow(+d.getAttribute('data-i'));
+      if (n) return newsShow(nh.i + (n.classList.contains('prev') ? -1 : 1));
+    };
+    newsShow(0);
+  }
+  function newsShow(i) {
+    var box = $('nhero'), L = nh.list; if (!L.length) return;
+    nh.i = (i + L.length) % L.length;
+    var h = L[nh.i], bgs = box.querySelectorAll('.nh-bg'), cur = box.querySelector('.nh-bg.on'), nxt = cur === bgs[0] ? bgs[1] : bgs[0];
+    var url = h.poster_only ? h.poster_big : (h.backdrop || h.poster_big || h.poster);
+    var pic = new Image();
+    pic.onload = pic.onerror = function () {
+      if (L !== nh.list || L[nh.i] !== h) return;
+      nxt.style.backgroundImage = 'url("' + img(url) + '")'; nxt.classList.toggle('poster', !!h.poster_only);
+      nxt.classList.remove('on'); void nxt.offsetWidth; nxt.classList.add('on'); if (cur) cur.classList.remove('on');
+    };
+    pic.src = img(url);
+    var movie = h.kind === 'movie', meta = [h.year, h.genre, h.rating ? '★ ' + String(h.rating).replace('.', LANG === 'en' ? '.' : ',') : '']
+      .filter(Boolean);
+    box.querySelector('.nh-txt').innerHTML = '<div class="nh-kick">' + tr(movie ? 'Nouveau film' : 'Nouvelle série') +
+      (h.added ? ' · ' + esc(new Date(h.added * 1000).toLocaleDateString(loc, { day: 'numeric', month: 'long' })) : '') + '</div>' +
+      '<h1>' + esc(h.year ? String(h.name).replace(/\s*[(\[-]\s*(19|20)\d\d\s*[)\]]?\s*$/, '') : h.name) + '</h1>' + (meta.length ? '<div class="chips">' + meta.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
+      (h.plot ? '<p class="nh-plot">' + esc(h.plot) + '</p>' : '') +
+      '<div class="nh-acts">' + (movie ? '<button class="pbtn" data-a="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>' + tr('Regarder') + '</button>' : '') +
+      '<button class="btn" data-a="open">' + tr(movie ? 'Voir la fiche' : 'Voir la série') + '</button></div>';
+    box.querySelector('.nh-txt').onclick = function (e) {
+      var a = e.target.closest('[data-a]'); if (!a) return;
+      if (a.getAttribute('data-a') === 'play') playVod({ kind: 'movie', id: h.id, title: h.name });
+      else openSheet(movie ? 'movie' : 'series', h.id);
+    };
+    [].forEach.call(box.querySelectorAll('.nh-dots button'), function (b, k) { b.classList.toggle('on', k === nh.i); });
+    clearTimeout(nh.t);
+    if (L.length > 1) newsTick();
+  }
+  function newsTick() {
+    clearTimeout(nh.t);
+    nh.t = setTimeout(function () {
+      // pas de défilement quand la page est cachée, ou quand un film ou une fiche est ouvert : on attend
+      if (document.hidden || !$('pmodal').hidden || !$('sheet').hidden || $('v-dash').hidden) return newsTick();
+      newsShow(nh.i + 1);
+    }, 9000);
+  }
   function cards(box, list, empty) {
     box.innerHTML = '';
     if (!list.length) { box.append(mk('div', 'empty', empty)); return; }
@@ -676,7 +755,7 @@
   function loadDash() {
     api('GET', '/api/home').then(function (d) {
       if (typeof d.now === 'number') skew = d.now - Math.floor(Date.now() / 1000);
-      hero(d);
+      hero(d); newsHero(d.hero);
       var rc = d.recent_channels || [];
       $('n-recent').textContent = rc.length; $('n-fav').textContent = d.channels.length;
       cards($('recent'), rc.slice(0, 8), tr('Aucune chaîne regardée pour l’instant.'));
