@@ -98,6 +98,7 @@ class Luciole:
         self.images = ImageCache(cfg, lambda: self.db)
         self._sync_thread = None
         self._prefetching = set()
+        self._back_fetching = set()
         self.media_job = None
         self.converter = convert.Converter(cfg)
         self.dl = downloads.Manager(self)       # téléchargements et enregistrements, sur le serveur
@@ -300,9 +301,17 @@ class Luciole:
                         "now": progs[0] if progs else None, "next": progs[1] if len(progs) > 1 else None})
         return out
 
-    def _hero_backdrop(self, kind, row):
-        """Le fond de l'accueil : un vrai fond si on le connaît déjà (fiche corrigée, médiathèque ou fiche
-        du fournisseur en cache), sinon la jaquette en grand. Jamais d'appel au fournisseur ici : l'accueil reste rapide."""
+    def _hero_backdrop(self, kind, row, tmdb=False):
+        """Le fond de l'accueil : un fond corrigé à la main, sinon (tmdb=True, carrousel) le fond TMDB en
+        haute définition, sinon un fond déjà connu (fiche du fournisseur en cache), sinon la jaquette en grand.
+        Jamais d'attente ici : TMDB et le fournisseur sont interrogés en arrière-plan, l'accueil reste rapide."""
+        o = self.db.execute("SELECT backdrop FROM item_override WHERE kind=? AND id=?", (kind, row["id"])).fetchone()
+        if o and o["backdrop"]:
+            return self.img(o["backdrop"], 1920)
+        if tmdb:
+            b = self._tmdb_back(kind, row)
+            if b:
+                return self.img(b, 1920)
         if row["backdrop"]:
             return self.img(row["backdrop"], 1920)
         c = self.db.execute("SELECT json FROM info_cache WHERE kind=? AND id=?", (kind, row["id"])).fetchone()
@@ -319,13 +328,73 @@ class Luciole:
             self._prefetch_info(kind, [row["id"]])
         return self.img(row["poster"], 780)
 
+    def _tmdb_back(self, kind, row):
+        """Fond TMDB déjà trouvé pour ce titre ; sinon None et la recherche part en arrière-plan.
+        Un titre sans fond sur TMDB est redemandé au bout de 30 jours, une erreur au bout d'un jour."""
+        r = self.db.execute("SELECT url, ts FROM tmdb_back WHERE kind=? AND id=?", (kind, row["id"])).fetchone()
+        if r and (r["url"] or now() - r["ts"] < 30 * 86400):
+            return r["url"] or None
+        self._fetch_backs([(kind, row["id"], row["name"])])
+        return None
+
+    def _fetch_backs(self, todo):
+        todo = [t for t in todo if (t[0], t[1]) not in self._back_fetching]
+        if not todo or not medias.Tmdb(self.cfg).ready():
+            return
+        self._back_fetching.update((t[0], t[1]) for t in todo)
+
+        def tmdb_id(db, kind, item_id):
+            c = db.execute("SELECT json FROM info_cache WHERE kind=? AND id=?", (kind, item_id)).fetchone()
+            try:
+                info = json.loads(c["json"]).get("info") or {} if c else {}
+            except (ValueError, AttributeError):
+                info = {}
+            return to_int(info.get("tmdb_id") or info.get("tmdb"))
+
+        def run():
+            db = connect(self.cfg)
+            tm = medias.Tmdb(self.cfg)
+            lang = (tm.lang or "fr")[:2]
+            try:
+                for kind, item_id, name in todo:
+                    k = "movie" if kind == "vod" else "tv"
+                    url, tid, ts = "", 0, now()
+                    try:
+                        tid = tmdb_id(db, kind, item_id)
+                        found = None
+                        if not tid:
+                            title, year = library.clean_title(name)
+                            res = (tm.search_movie(title, year) if k == "movie" else tm.search_tv(title, year)) if title else []
+                            found = res[0] if res else None
+                            tid = to_int(found.get("id")) if found else 0
+                        if tid:
+                            # un fond sans texte d'abord, puis la langue de l'interface, puis l'anglais ;
+                            # à égalité, les grandes images (au moins 1920 px) et les mieux notées
+                            order = {None: 0, lang: 1, "en": 2}
+                            imgs = sorted((tm.images(k, tid).get("backdrops") or []),
+                                          key=lambda i: (order.get(i.get("iso_639_1"), 3), (i.get("width") or 0) < 1920,
+                                                         -(i.get("vote_average") or 0)))
+                            path = imgs[0].get("file_path") if imgs else (found or {}).get("backdrop_path")
+                            url = tm.poster(path)
+                    except Exception as e:                  # TMDB injoignable : on réessaiera demain
+                        log.info("fond TMDB %s %s : %s", kind, item_id, e)
+                        url, ts = "", now() - 29 * 86400
+                    with db:
+                        db.execute("INSERT OR REPLACE INTO tmdb_back(kind, id, tmdb, url, ts) VALUES (?,?,?,?,?)",
+                                   (kind, item_id, tid, url, ts))
+            finally:
+                db.close()
+                self._back_fetching.difference_update((t[0], t[1]) for t in todo)
+
+        threading.Thread(target=run, name="fonds-tmdb", daemon=True).start()
+
     def _recent_movies(self):
         # les abonnements seulement : la médiathèque a sa propre entrée (Bibliothèque)
         rows = list(self.db.execute(f"SELECT * FROM vod WHERE {visible('vod')} AND id < ? ORDER BY added DESC LIMIT 20",
                                     (medias.BASE,)))
         items = self._vod_items(rows)
         for it, r in zip(items[:4], rows[:4]):          # les quatre premiers passent en grand à l'accueil
-            it["backdrop"] = self._hero_backdrop("vod", r)
+            it["backdrop"] = self._hero_backdrop("vod", r, tmdb=True)
         return items
 
     _NEW_CAT = re.compile(r"nouveaut|new release|recently added|derniers? ajouts?|latest", re.I)
@@ -368,11 +437,11 @@ class Luciole:
             for kind, rows, col in (("movie", movies, "added"), ("series", shows, "updated")):
                 if i < len(rows):
                     r = rows[i]
+                    back = self._hero_backdrop("vod" if kind == "movie" else "series", r, tmdb=True)
                     out.append({"kind": kind, "id": r["id"], "name": r["name"], "poster": self.img(r["poster"], 240),
-                                "backdrop": self._hero_backdrop("vod" if kind == "movie" else "series", r),
+                                "backdrop": back,
                                 # pas de vrai fond : la TV met la jaquette en avant au lieu de l'étirer
-                                "poster_only": self._hero_backdrop("vod" if kind == "movie" else "series", r)
-                                               == self.img(r["poster"], 780),
+                                "poster_only": back == self.img(r["poster"], 780),
                                 "poster_big": self.img(r["poster"], 780),
                                 "plot": self._hero_plot("vod" if kind == "movie" else "series", r),
                                 "added": r[col] or 0, "local": False})
@@ -455,6 +524,10 @@ class Luciole:
             sync.run(self.cfg, only)
         finally:
             self.reg.refresh(connect(self.cfg))
+            try:                     # les nouveautés du carrousel : leurs fonds TMDB sont cherchés tout de suite
+                self._hero(); self._recent_movies()
+            except Exception as e:
+                log.info("fonds de l'accueil : %s", e)
 
     def categories(self, q):
         kind = q.get("kind", "live")

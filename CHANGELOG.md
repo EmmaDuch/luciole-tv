@@ -1,5 +1,14 @@
 # Changements
 
+## Remix 36 (branche remix, serveur seul) — fonds TMDB pour le carrousel de l'accueil
+
+- Le carrousel de l'accueil (nouveautés films et séries) prend le **fond TMDB en haute définition** au lieu de la
+  jaquette ou du fond du fournisseur : un fond sans texte d'abord, au moins 1920 px si possible.
+  Un fond corrigé à la main reste prioritaire.
+- Recherche en arrière-plan (l'accueil n'attend jamais), lancée aussi juste après chaque synchronisation ; gardée en
+  base, redemandée au bout de 30 jours si TMDB n'a rien. Il faut la clé TMDB dans la configuration.
+- Les grandes images (1280 px et plus) sont enregistrées en meilleure qualité JPEG.
+
 ## Remix 35 (branche remix) — avancer dans la vidéo sur la page web, boutons de la fiche
 
 - Page web, films, épisodes, enregistrements et « Regarder et garder » : **barre de lecture sur toute la durée**.

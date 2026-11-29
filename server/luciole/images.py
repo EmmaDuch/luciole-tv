@@ -128,6 +128,6 @@ class ImageCache:
         else:
             path, mime = os.path.join(self.dir, key[:2], f"{key}-{width}.jpg"), "image/jpeg"
             tmp = f"{path}.{threading.get_ident()}.tmp"
-            img.convert("RGB").save(tmp, "JPEG", quality=82, optimize=True)
+            img.convert("RGB").save(tmp, "JPEG", quality=90 if width >= 1280 else 82, optimize=True)   # les grands fonds restent nets
         os.replace(tmp, path)
         return path, mime

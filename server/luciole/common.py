@@ -91,6 +91,8 @@ CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS locked(kind TEXT, ref TEXT, PRIMARY KEY(kind, ref));
 -- logo du titre trouvé sur TMDB ('' : aucun), redemandé de temps en temps
 CREATE TABLE IF NOT EXISTS tmdb_logo(kind TEXT, tmdb INT, url TEXT, ts INT, PRIMARY KEY(kind, tmdb));
+-- fond en grand du carrousel de l'accueil, pris sur TMDB (kind : vod ou series, id : celui de l'abonnement)
+CREATE TABLE IF NOT EXISTS tmdb_back(kind TEXT, id INT, tmdb INT, url TEXT, ts INT, PRIMARY KEY(kind, id));
 -- réalisation et distribution prises sur TMDB quand le fournisseur n'en donne pas
 CREATE TABLE IF NOT EXISTS tmdb_people(kind TEXT, tmdb INT, director TEXT, cast_ TEXT, ts INT, PRIMARY KEY(kind, tmdb));
 CREATE TABLE IF NOT EXISTS tmdb_cast(kind TEXT, tmdb INT, json TEXT, ts INT, PRIMARY KEY(kind, tmdb));
