@@ -1009,3 +1009,8 @@ body.theme-menthe { --grid: #233D37; --grid2: #20322D; }
 .btn[data-tip].focused::after { content: attr(data-tip); position: absolute; top: 78px; left: 50%; -webkit-transform: translateX(-50%); transform: translateX(-50%);
   padding: 6px 14px; border-radius: 8px; background: rgba(0,0,0,.82); color: #fff; font-size: 18px; font-weight: 600; white-space: nowrap; pointer-events: none; }
 .detail .acts .btn:not(.square) { padding: 0 28px; }
+
+/* lecteur : bouton Enregistrer / Arrêter l'enregistrement */
+.p-ctl .recbtn svg circle:last-child { color: #FF4D57; }
+.p-ctl .recbtn.focused svg circle:last-child { color: var(--on-sel); }
+.p-ctl .recbtn .recdot-i { width: 16px; height: 16px; border-radius: 50%; background: #FF4D57; -webkit-animation: recblink 1.2s infinite; animation: recblink 1.2s infinite; }

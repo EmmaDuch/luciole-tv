@@ -468,7 +468,7 @@ function LiveScreen() {
   var state = $('.state', s.el), acts = $('.lv-acts', s.el);
   var mode = 'cats', cats = [], cat = Store.get('liveCat', 'all'), catName = '', chans = [], total = 0, loading = false, req = 0;
   var sel = null, prevTimer = null, prevId = null, alive = true, handing = false, tick = null, numBuf = '', numTimer = null;
-  var firstFocus = true;
+  var firstFocus = true, autoOpened = false;
 
   /* ----- aperçu : la chaîne choisie se lance dans le cadre ; OK une seconde fois passe en plein écran ----- */
   function frameRect() {
@@ -521,6 +521,13 @@ function LiveScreen() {
     API.get('/api/categories?kind=live').then(function (d) {
       cats = [{ id: 'fav', name: tr('Favoris'), fav: true }, { id: 'all', name: tr('Toutes les chaînes') },
         { id: 'replay', name: tr('Avec replay') }].concat(d);
+      // Réglages › Catégorie à l'ouverture : on entre directement dans la liste de ses chaînes (Retour : les catégories)
+      if (mode === 'cats' && !autoOpened) {
+        autoOpened = true;
+        var pref = Store.get('liveStart', 'cats'), want = pref === 'last' ? cat : pref;
+        var c = pref !== 'cats' && cats.filter(function (x) { return String(x.id) === String(want); })[0];
+        if (c && !(c.locked && !API.unlock)) { renderCats(false); return openCat(c.id); }
+      }
       if (mode === 'cats') renderCats(true);
     }).catch(function (e) { state.innerHTML = errorHTML(e.message); state.classList.remove('hidden'); Focus.first(state); });
     API.get('/api/guide?cat=all&limit=1&hours=1').then(function (d) {
@@ -1117,7 +1124,8 @@ function PlayerScreen(o) {
         '<div class="btn focusable" data-act="guide">' + ICON.guide + tr('Guide') + '</div>' +
         '<div class="btn focusable" data-act="mosaic">' + ICON.mosaic + tr('Mosaïque') + '</div>' +
         '<div class="btn focusable hidden" data-act="startover">' + ICON.restart + tr('Depuis le début') + '</div>' +
-        '<div class="btn focusable hidden" data-act="replay">' + ICON.history24 + tr('Replay') + '</div>'
+        '<div class="btn focusable hidden" data-act="replay">' + ICON.history24 + tr('Replay') + '</div>' +
+        '<div class="btn focusable recbtn" data-act="rec">' + ICON.rec + trRec() + '</div>'
       : '<div class="round focusable" data-act="rw" aria-label="' + tr('Reculer') + '">' + ICON.rw + '</div>' +
         '<div class="round big focusable" data-default data-act="toggle" aria-label="' + tr('Pause') + '">' + ICON.pause + '</div>' +
         '<div class="round focusable" data-act="ff" aria-label="' + tr('Avancer') + '">' + ICON.ff + '</div>' +
@@ -1309,6 +1317,13 @@ function PlayerScreen(o) {
         '<span class="bdg live">' + tr('EN DIRECT') + '</span>' +
         (recChans[ch.id] ? '<span class="bdg recdot">' + tr('REC') + '</span><span class="rec-hint"><span class="key red"></span>' + tr('arrêter') + '</span>' : '') +
         srcBadge(ch.src) + badgesHTML(ch, vInfo);
+      // le bouton de la barre suit l'état : Enregistrer, ou Arrêter l'enregistrement avec le point rouge
+      var rb = $('[data-act="rec"]', s.el);
+      if (rb) {
+        var on = !!recChans[ch.id];
+        rb.classList.toggle('on', on);
+        rb.innerHTML = on ? '<span class="recdot-i"></span>' + tr('Arrêter l’enregistrement') : ICON.rec + trRec();
+      }
     } else if (replay) {
       top.innerHTML = logoHTML(o.channel, 'p-logo') +
         '<span class="bdg fill">' + tr('REPLAY') + '</span>' +
@@ -2166,6 +2181,7 @@ function PlayerScreen(o) {
     else if (act === 'fav') App.toggleFavChannel(o.channels[idx], liveInfo);
     else if (act === 'startover') { var so = o.channels[idx]; if (so.now) App.playReplay(so, so.now); }
     else if (act === 'replay') Router.push(ReplayScreen(o.channels[idx]));
+    else if (act === 'rec') { if (recChans[o.channels[idx].id]) stopRecHere(); else recHere(); }
     else if (act === 'nextep') { save(); if (o.episodes[idx + 1]) { Player.stop(); advance(); } }
     else if (act === 'quit') Router.back();
     else if (n.id === 'p-seek') { Player.toggle(); userPaused = !Player.isPlaying(); lastTick = Date.now(); setToggleIcon(); }
@@ -2855,10 +2871,10 @@ var CAT_SORTS = [['recent', 'Ajout récent'], ['server', 'Ordre du serveur'], ['
                  ['year', 'Année (récent d’abord)'], ['year_asc', 'Année (ancien d’abord)'], ['rating', 'Mieux notés']];
 function sortMenu(cur, onPick, list, title, act, dot) {
   var ov = { el: el('<div class="pop-back"><div class="popmenu"><div class="lbl">' + tr(title || 'Trier') + '</div>' +
-    (list || CAT_SORTS).map(function (x) {
-      return '<div class="opt focusable' + (x[0] === cur ? ' on' : '') + '" data-v="' + x[0] + '"' + (x[0] === cur ? ' data-default' : '') + '>' +
+    '<div class="scroll-y" data-pad="40">' + (list || CAT_SORTS).map(function (x) {
+      return '<div class="opt focusable' + (x[0] === cur ? ' on' : '') + '" data-v="' + esc(x[0]) + '"' + (x[0] === cur ? ' data-default' : '') + '>' +
         '<span>' + (dot ? dot(x[0]) : '') + esc(tr(x[1])) + '</span>' + (x[0] === cur ? ICON.check : '') + '</div>';
-    }).join('') + '</div></div>') };
+    }).join('') + '</div></div></div>') };
   placePopMenu($('.popmenu', ov.el), act || 'sort');
   ov.onEnter = function (n) {
     var v = n.getAttribute('data-v'); if (!v) return;
@@ -3473,7 +3489,7 @@ function keepDecision(k) {
 function SettingsScreen() {
   var s = baseScreen('settings', headerHTML('settings') +
     pageHead(tr('Réglages'), 'Luciole ' + VERSION) + '<div class="settings scroll-y" data-group="set" data-pad="80"></div>');
-  var box = $('.settings', s.el), st = null, subs = [], lockOn = false;
+  var box = $('.settings', s.el), st = null, subs = [], lockOn = false, liveCats = [];
   /* une ligne par abonnement : état, échéance, connexions */
   function subsHTML() {
     return subs.map(function (p) {
@@ -3529,6 +3545,9 @@ function SettingsScreen() {
       '<div class="set-row focusable" data-act="preview" data-key="preview"><div>' + tr('Aperçu vidéo dans le guide') +
       '<small>' + tr('Lance la chaîne en fond quand vous vous arrêtez dessus') + '</small></div>' +
       '<span class="toggle' + (prev ? ' on' : '') + '"></span></div>' +
+      '<div class="set-row focusable" data-act="livestart" data-key="livestart"><div>' + tr('Catégorie à l’ouverture') +
+      '<small>' + tr('Ce que TV ouvre directement ; Retour pour changer de catégorie') + '</small></div>' +
+      '<span class="val">' + esc(liveStartLabel()) + '</span></div>' +
       '<div class="set-row focusable" data-act="sync" data-key="sync"><div>' + tr('Mettre à jour le catalogue maintenant') + '<small>' +
       (st ? (st.syncing ? tr('Mise à jour en cours…') : tr('Dernière mise à jour : {w}', { w: esc(when) })) : tr('État inconnu')) + '</small></div>' +
       '<span class="val">' + (st ? tr('{l} chaînes · {v} films · {s} séries', { l: st.counts.live, v: st.counts.vod, s: st.counts.series }) : '') + '</span></div>' +
@@ -3538,7 +3557,16 @@ function SettingsScreen() {
       '<div class="set-row focusable" data-key="info-version"><div>Luciole ' + VERSION + '<small>' +
       tr('OK valider · Retour revenir · jaune favori · vert replay · bleu modifier · Info la chaîne · 0-9 numéro') + '</small></div></div>';
   }
+  function liveStartOpts() {
+    return [['cats', 'Choisir la catégorie'], ['last', 'La dernière utilisée'], ['fav', 'Favoris'], ['all', 'Toutes les chaînes'],
+      ['replay', 'Avec replay']].concat(liveCats.map(function (c) { return [String(c.id), c.name]; }));
+  }
+  function liveStartLabel() {
+    var v = Store.get('liveStart', 'cats'), o = liveStartOpts().filter(function (x) { return x[0] === v; })[0];
+    return tr(o ? o[1] : Store.get('liveStartName', 'Choisir la catégorie'));
+  }
   function status() {
+    API.get('/api/categories?kind=live').then(function (d) { liveCats = d || []; keepFocus(s.el, render); }).catch(function () {});
     API.get('/api/providers').then(function (d) { subs = d.providers || []; keepFocus(s.el, render); }).catch(function () {});
     API.get('/api/lock').then(function (d) { lockOn = !!d.pin; keepFocus(s.el, render); }).catch(function () {});
     API.get('/api/tv').then(function (d) { if (st) { st.tv = d; keepFocus(s.el, render); } }).catch(function () {});
@@ -3570,6 +3598,13 @@ function SettingsScreen() {
     }
     if (act === 'sub') API.post('/api/sync').then(function () { Toast.show(tr('Mise à jour lancée')); status(); }).catch(function (e) { Toast.show(e.message); });
     if (act === 'preview') { Store.set('preview', !Store.get('preview', true)); keepFocus(s.el, render); }
+    if (act === 'livestart') {
+      var opts = liveStartOpts();
+      return sortMenu(Store.get('liveStart', 'cats'), function (v) {
+        var o = opts.filter(function (x) { return x[0] === v; })[0];
+        Store.set('liveStart', v); Store.set('liveStartName', o ? o[1] : ''); keepFocus(s.el, render);
+      }, opts, 'Catégorie à l’ouverture', 'livestart');
+    }
     if (act === 'quality') {
       var qn = { 0: 1080, 1080: 720, 720: 0 }[maxQuality()];
       Store.set('maxQuality', qn); keepFocus(s.el, render);

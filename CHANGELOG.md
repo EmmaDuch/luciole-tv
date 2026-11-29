@@ -1,5 +1,14 @@
 # Changements
 
+## Remix 37 (branche remix, appli TV seule) — bouton Enregistrer dans le lecteur, catégorie à l'ouverture
+
+- Barre du lecteur en direct : bouton **Enregistrer** après Replay (comme la touche rouge) ; pendant l'enregistrement,
+  il devient **Arrêter l'enregistrement** avec le point rouge qui clignote.
+- Réglages › **Catégorie à l'ouverture** : Choisir la catégorie (comme avant), La dernière utilisée, Favoris, Toutes les
+  chaînes, Avec replay ou une de vos catégories. TV ouvre directement la liste de ses chaînes ; Retour revient aux
+  catégories. Une catégorie verrouillée n'est pas ouverte d'office.
+- Les petits menus de choix défilent quand ils sont longs.
+
 ## Remix 36 (branche remix, serveur seul) — fonds TMDB pour le carrousel de l'accueil
 
 - Le carrousel de l'accueil (nouveautés films et séries) prend le **fond TMDB en haute définition** au lieu de la
