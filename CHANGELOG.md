@@ -1,5 +1,9 @@
 # Changements
 
+## Remix 43 (branche remix, appli TV seule) — bas des lettres des grands titres
+
+- Accueil, carrousel et fiches : les grands titres limités à deux lignes coupaient le bas des lettres (g, j, p, q, y).
+
 ## Remix 42 (branche remix, serveur seul) — fondu du carrousel web, suite
 
 - L'image du carrousel s'efface elle-même vers le bas, et la lueur du bloc direct n'est plus coupée net par son bord
