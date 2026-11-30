@@ -1,5 +1,10 @@
 # Changements
 
+## Remix 42 (branche remix, serveur seul) — fondu du carrousel web, suite
+
+- L'image du carrousel s'efface elle-même vers le bas, et la lueur du bloc direct n'est plus coupée net par son bord
+  du haut : plus aucune ligne entre les nouveautés et le direct, même sur les images claires à droite.
+
 ## Remix 41 (branche remix) — corrections visuelles
 
 - Page web : le carrousel des nouveautés se fond dans la page (dégradé plus long vers le fond, sans ligne avec le
