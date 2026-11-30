@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import UA, __version__, relay, artwork, downloads, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
+from . import UA, __version__, relay, artwork, backups, downloads, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
 from .common import CONFIG_PATH, connect, load_config, merge_hosts, norm, now, simp, title_key, to_float, to_int, year_of
 from .filters import visible
 from .images import ImageCache
@@ -288,6 +288,7 @@ class Luciole:
         rows = list(rows)
         epg = self._now_next([(r["epg_key"] or r["epg_id"]) for r in rows])
         favs = {r["id"] for r in self.db.execute("SELECT id FROM fav_channels")}
+        bk = {r["chan"]: r["n"] for r in self.db.execute("SELECT chan, COUNT(*) n FROM chan_backup GROUP BY chan")}
         out = []
         for r in rows:
             progs = epg.get(r["epg_key"] or r["epg_id"], [])
@@ -297,7 +298,7 @@ class Luciole:
                         "logo": self.logo(r["logo"] or r["alt_logo"]),
                         "cat": r["cat"], "fav": r["id"] in favs, "archive": bool(r["archive"]),
                         "archive_days": r["archive_days"] or 0, "orig_name": r["orig_name"], "orig_num": r["orig_num"],
-                        "quality": _quality(r["orig_name"]),
+                        "quality": _quality(r["orig_name"]), "backups": bk.get(r["id"], 0),
                         "now": progs[0] if progs else None, "next": progs[1] if len(progs) > 1 else None})
         return out
 
@@ -1984,16 +1985,60 @@ class Luciole:
                 self._play(dict(q, _probe="1"))          # « Chaînes récentes », verrous
                 log.info("chaîne %s regardée depuis l'enregistrement %s", q.get("id"), rid)
                 return {"url": "/rec/live/%d.ts" % rid, "local": True, "playable": True, "recording": rid, "start": 0}
+            # sources de secours : la première fiable, sans celles que la TV a déjà essayées (skip)
+            main = to_int(q.get("id"))
+            skip = {to_int(x) for x in (q.get("skip") or "").split(",") if x}
+            alts = backups.alternates(self.db, main)
+            info = None
+            if alts or skip:
+                todo = backups.order(self.db, main, skip)
+                if not todo:
+                    raise ApiError(503, "toutes les sources de cette chaîne ont échoué")
+                pick = todo[0]
+                allsrc = [main] + alts
+                info = dict(backups.describe(self.db, [pick])[0], index=allsrc.index(pick) if pick in allsrc else 0,
+                            total=len(allsrc), backup=pick != main, left=len(todo) - 1)
+                if pick != main:
+                    log.info("chaîne %s : lecture sur la source de secours %s (%s)", main, pick, info.get("provider"))
+                q = dict(q, id=str(pick), _main=main)
             src = self._relay_src("live", to_int(q.get("id")))
             if self.dl.busy.just_freed(src):
                 self.wait_slot(src, 15)                  # un enregistrement vient de s'arrêter : le fournisseur ferme encore
-        d = self._play(q)
+            d = self._play(q)
+            if info:
+                d["source"] = info
+                d["sources"] = len(alts) + 1
+        else:
+            d = self._play(q)
         if not q.get("_dl") and not d.get("local") and kind in ("live", "movie", "episode", "replay"):
             # une lecture réclame l'abonnement : un téléchargement sur le même abonnement s'efface
             src = self._relay_src(kind, to_int(q.get("id")))
             self.dl.claim(src)
             d["beat"] = str(src)
         return d
+
+    # ---------- sources de secours d'une chaîne ----------
+    def live_sources(self, q):
+        cid = to_int(q.get("id"))
+        if not self.db.execute("SELECT 1 FROM live WHERE id=?", (cid,)).fetchone():
+            raise ApiError(404, "chaîne inconnue")
+        return {"main": backups.describe(self.db, [cid])[0], "sources": backups.describe(self.db, backups.alternates(self.db, cid)),
+                "suggest": backups.suggest(self.db, cid), "fails_day": backups.FAILS_DAY}
+
+    def live_sources_set(self, q, body):
+        cid = to_int(body.get("id"))
+        if not self.db.execute("SELECT 1 FROM live WHERE id=?", (cid,)).fetchone():
+            raise ApiError(404, "chaîne inconnue")
+        alts = backups.set_alternates(self.db, cid, body.get("alts") or [])
+        return {"ok": True, "sources": backups.describe(self.db, alts)}
+
+    def live_fail(self, q, body):
+        """La TV a quitté une source (coupure, image figée) : notée pour l'ordre des prochains démarrages."""
+        cid, main = to_int(body.get("id")), to_int(body.get("main"))
+        if cid:
+            backups.note_fail(self.db, cid)
+            log.info("chaîne %s : coupure sur la source %s (%s)", main or cid, cid, body.get("why") or "?")
+        return {"ok": True}
 
     def wait_slot(self, src, timeout=20):
         """Attend que le fournisseur ait fermé la connexion précédente (compteur de connexions de l'abonnement).
@@ -2050,7 +2095,7 @@ class Luciole:
                 raise ApiError(404, "chaîne inconnue")
             if not q.get("preview"):           # un aperçu dans le guide ne compte pas comme « regardée »
                 with self.db:
-                    self.db.execute("INSERT OR REPLACE INTO recent_live VALUES (?,?)", (item_id, now()))
+                    self.db.execute("INSERT OR REPLACE INTO recent_live VALUES (?,?)", (to_int(q.get("_main")) or item_id, now()))
                     self.db.execute("DELETE FROM recent_live WHERE id NOT IN "
                                     "(SELECT id FROM recent_live ORDER BY ts DESC LIMIT 30)")
             if manual.is_manual(item_id):
@@ -2958,6 +3003,9 @@ ROUTES = {
     ("GET", "/api/series/detail"): "series",
     ("GET", "/api/search"): "search",
     ("GET", "/api/play"): "play",
+    ("GET", "/api/live/sources"): "live_sources",
+    ("POST", "/api/live/sources"): "live_sources_set",
+    ("POST", "/api/live/fail"): "live_fail",
     ("GET", "/api/webplay"): "webplay",
     ("POST", "/api/progress"): "save_progress",
     ("POST", "/api/keep"): "keep_start",

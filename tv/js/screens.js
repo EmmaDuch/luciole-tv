@@ -1194,6 +1194,9 @@ function PlayerScreen(o) {
   // film en plusieurs versions : celles qui n'ont pas démarré, la version en cours, et s'il en reste
   var tried = [], curVer = null, verLeft = 0, verLabel = '', readyOnce = false;
   var lastTick = Date.now(), lastPos = -1, watchdog = null, resumeAt = null, userPaused = false;
+  // sources de secours (remix 39) : la source en cours, celles déjà quittées pour cette chaîne, le chargement trop long
+  var srcInfo = null, srcSkip = [], srcFor = null, bufTimer = null, rewinds = [];
+  function hasBackup() { return live && srcInfo && srcInfo.left > 0; }
 
   function showUI(persist, full) {
     if (live) ui.classList.toggle('compact', !full);
@@ -1316,6 +1319,8 @@ function PlayerScreen(o) {
         '<span id="p-chname" style="font-size:25px;font-weight:600"' + (ch.logo ? ' hidden' : '') + '>' + esc(ch.name) + '</span>' +
         '<span class="bdg live">' + tr('EN DIRECT') + '</span>' +
         (recChans[ch.id] ? '<span class="bdg recdot">' + tr('REC') + '</span><span class="rec-hint"><span class="key red"></span>' + tr('arrêter') + '</span>' : '') +
+        (srcInfo && srcInfo.backup && srcFor === ch.id ? '<span class="bdg backup">' + tr('Secours') +
+          (srcInfo.provider || srcInfo.quality ? ' · ' + esc([srcInfo.provider, srcInfo.quality].filter(Boolean).join(' ')) : '') + '</span>' : '') +
         srcBadge(ch.src) + badgesHTML(ch, vInfo);
       // le bouton de la barre suit l'état : Enregistrer, ou Arrêter l'enregistrement avec le point rouge
       var rb = $('[data-act="rec"]', s.el);
@@ -1464,8 +1469,10 @@ function PlayerScreen(o) {
     if (live) {
       cur = o.channels[idx];
       ensureNow(cur, function () { if (alive) { liveInfo(); popular(); } });
+      if (srcFor !== cur.id) { srcFor = cur.id; srcSkip = []; srcInfo = null; }
+      rewinds = [];     // nouvelle chaîne : on repart de la meilleure source
       liveInfo(); pushRecent(cur); popular();
-      q = '/api/play?kind=live&id=' + cur.id;
+      q = '/api/play?kind=live&id=' + cur.id + (srcSkip.length ? '&skip=' + srcSkip.join(',') : '');
     }
     else if (replay) {
       cur = { id: o.channel.id, duration: o.prog.stop - o.prog.start };
@@ -1491,7 +1498,7 @@ function PlayerScreen(o) {
     readyOnce = false;
     // zapping : l'adresse de la chaîne voisine est souvent déjà connue (préparée pendant la lecture précédente) ;
     // on lance alors le flux tout de suite, et la demande au serveur ne sert plus qu'à « Chaînes récentes »
-    var known = live && !retries && !recChans[cur.id] && LiveUrls.get(cur.id);
+    var known = live && !retries && !srcSkip.length && !recChans[cur.id] && LiveUrls.get(cur.id);
     var ask = q ? (known ? Promise.resolve(known) : null) : null;
     if (o.mode === 'rec') {               // enregistrement : le fichier du serveur (celui qui s'écrit, si en cours)
       ask = Promise.resolve({ url: o.item.url + (o.item.state === 'encours' ? '?from=start' : ''), local: true,
@@ -1511,7 +1518,8 @@ function PlayerScreen(o) {
     }).catch(function () {});
     ask.then(function (d) {
       if (!alive || myIdx !== idx) return;
-      if (live && !d.local) LiveUrls.put(cur.id, d);
+      if (live && !d.local && !srcSkip.length) LiveUrls.put(cur.id, d);
+      if (live) { srcInfo = d.source || null; liveInfo(); }
       if (live && d.recording) {
         if (!recChans[cur.id]) Toast.show(tr('Lecture depuis l’enregistrement en cours'));
         recChans[cur.id] = d.recording; refreshBadges();
@@ -1554,12 +1562,27 @@ function PlayerScreen(o) {
         if (!readyOnce) setTimeout(function () { if (alive) Player.applyLang(langPref()); }, 400);
         readyOnce = true;
         if (live) prefetchNeighbours();
-        setStatus(''); setToggleIcon(); showUI(); grabInfo();
+        setStatus(''); setToggleIcon(); showUI(); grabInfo(); clearTimeout(bufTimer);
         lastTick = Date.now();
         clearTimeout(healthyTimer); healthyTimer = setTimeout(function () { retries = 0; quickRetried = false; }, 60000);
       },
-      onBuffering: function (b) { if (!alive) return; setStatus(b ? loadingHTML() : ''); },
-      onTime: function (pos) { if (!alive) return; if (pos !== lastPos) { lastPos = pos; lastTick = Date.now(); } updateTime(pos); },
+      onBuffering: function (b) {
+        if (!alive) return;
+        setStatus(b ? loadingHTML() : '');
+        // une source de secours existe : un chargement qui tourne plus de 8 s fait basculer
+        clearTimeout(bufTimer);
+        if (b && hasBackup()) bufTimer = setTimeout(function () { if (alive && hasBackup()) failed(tr('chargement trop long')); }, 8000);
+      },
+      onTime: function (pos) {
+        if (!alive) return;
+        // l'image qui relit la même chose : la position du direct revient en arrière (deux fois en une minute)
+        if (live && hasBackup() && lastPos > 0 && pos < lastPos - 2) {
+          rewinds = rewinds.filter(function (t) { return Date.now() - t < 60000; }).concat(Date.now());
+          if (rewinds.length >= 2) { rewinds = []; return failed(tr('l’image se répète')); }
+        }
+        if (pos !== lastPos) { lastPos = pos; lastTick = Date.now(); }
+        updateTime(pos);
+      },
       onEnd: function () { if (alive) ended(); },
       onError: function (msg) { if (alive) failed(msg); }
     };
@@ -1567,7 +1590,17 @@ function PlayerScreen(o) {
   function failed(msg) {
     var pos = Player.position();
     Player.stop();
-    clearTimeout(healthyTimer);
+    clearTimeout(healthyTimer); clearTimeout(bufTimer);
+    // en direct avec une source de secours : on y passe tout de suite (la coupure est notée pour les prochains démarrages)
+    if (hasBackup()) {
+      API.post('/api/live/fail', { id: srcInfo.id, main: cur.id, why: msg || '' }).catch(function () {});
+      srcSkip.push(srcInfo.id); LiveUrls.drop(cur.id);
+      Toast.show(tr('{c} : coupure, passage sur une autre source', { c: cur.name }), 4000);
+      retries = 0; quickRetried = true;
+      setStatus(loadingHTML(tr('Passage sur une autre source…')));
+      retryTimer = setTimeout(function () { if (alive) start(); }, 300);
+      return;
+    }
     // une version qui ne démarre pas : on passe à la suivante (la meilleure lisible parmi les autres)
     if (o.mode === 'movie' && curVer && verLeft > 0 && !readyOnce) {
       tried.push(curVer);
@@ -2173,7 +2206,7 @@ function PlayerScreen(o) {
     else if (act === 'next') { setStatus(''); zap(1); }
     else if (act === 'rw') seekBy(replay ? -300 : -10);
     else if (act === 'ff') seekBy(replay ? 300 : 30);
-    else if (act === 'retry') { retries = 0; quickRetried = false; setStatus(''); start(); }
+    else if (act === 'retry') { retries = 0; quickRetried = false; srcSkip = []; setStatus(''); start(); }
     else if (act === 'guide') guidePanel();
     else if (act === 'mosaic') mosaic();
     else if (act === 'tracks') tracksPanel();
@@ -2270,13 +2303,13 @@ function PlayerScreen(o) {
     if (live) recTimer = setInterval(loadRecLive, 20000);
     watchdog = setInterval(function () {
       if (!alive || userPaused || Player.state === 'idle' || seekTarget !== null) return;
-      if (Date.now() - lastTick > (live ? 10000 + Store.get('liveBuffer', 3) * 1000 : 30000)) failed(tr('le flux s’est figé'));
+      if (Date.now() - lastTick > (hasBackup() ? 8000 : live ? 10000 + Store.get('liveBuffer', 3) * 1000 : 30000)) failed(tr('le flux s’est figé'));
     }, 5000);
   };
   s.hide = function () { clearTimeout(retryTimer); clearTimeout(zapTimer); clearTimeout(seekTimer); Player.cb = {}; };
   s.destroy = function () {
     alive = false; save();
-    [hideTimer, zapTimer, endTimer, seekTimer, retryTimer, healthyTimer, infoTimer].forEach(clearTimeout);
+    [hideTimer, zapTimer, endTimer, seekTimer, retryTimer, healthyTimer, infoTimer, bufTimer].forEach(clearTimeout);
     clearInterval(epgTimer); clearInterval(watchdog);
     document.body.classList.remove('overlay-up');
     Player.stop();

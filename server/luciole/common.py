@@ -115,6 +115,10 @@ CREATE TABLE IF NOT EXISTS chan_override(id INT PRIMARY KEY, name TEXT, num INT,
 CREATE TABLE IF NOT EXISTS bouquets(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, pos INT, created INT,
                                     kind TEXT DEFAULT 'live');
 CREATE TABLE IF NOT EXISTS bouquet_items(bouquet INT, chan INT, pos INT, PRIMARY KEY(bouquet, chan));
+-- Sources de secours d'une chaîne (même chaîne chez un autre fournisseur ou dans une autre qualité), et coupures notées
+CREATE TABLE IF NOT EXISTS chan_backup(chan INT, alt INT, pos INT, PRIMARY KEY(chan, alt));
+CREATE TABLE IF NOT EXISTS chan_fail(chan INT, ts INT);
+CREATE INDEX IF NOT EXISTS chan_fail_i ON chan_fail(chan, ts);
 CREATE INDEX IF NOT EXISTS bq_pos ON bouquet_items(bouquet, pos);
 -- Règles de nettoyage des noms de chaînes
 CREATE TABLE IF NOT EXISTS name_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, pattern TEXT, repl TEXT, pos INT,

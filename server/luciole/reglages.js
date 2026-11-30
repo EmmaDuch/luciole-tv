@@ -45,6 +45,7 @@
     var b = mk('span', 'srcb', p.letter); b.style.background = p.color; b.title = p.name;
     return b;
   }
+  function provName(src) { return (provBy[src] && provBy[src].name) || ''; }
   function srcPrefix(c) {
     var p = provs.length > 1 && c.src && provBy[c.src];
     return p ? '[' + p.letter + '] ' : '';
@@ -455,6 +456,13 @@
       if (c.orig_name && c.orig_name !== c.name) n.append(mk('small', '', tr('Fournisseur : {n}', { n: c.orig_name })));
       li.append(n);
       if (bqKind === 'live') tags(c).forEach(function (t) { li.append(t); });
+      if (bqKind === 'live') {
+        // sources de secours : la même chaîne chez l'autre fournisseur ou dans une autre qualité
+        var sb = mk('button', 'link bk-btn' + (c.backups ? ' on' : ''), c.backups ? tr('Secours ({n})', { n: c.backups }) : tr('+ Secours'));
+        sb.title = tr('Sources de secours : la TV y passe toute seule si la chaîne coupe');
+        sb.onclick = function (e) { e.stopPropagation(); editBackups(c); };
+        li.append(sb);
+      }
       var rm = mk('button', 'link', tr('Retirer')); rm.style.color = '#FF9DA1';
       rm.onclick = function () {
         api('POST', '/api/bouquets/remove', { id: curBq, channels: [c.id] }).then(function () { loadBouquets(true); });
@@ -463,6 +471,69 @@
       ul.append(li);
     });
 
+  }
+  /* ---------- sources de secours d'une chaîne ---------- */
+  function editBackups(c) {
+    var st = { list: [], sugg: [], main: null };
+    function srcLine(x) {
+      return x.name + (x.provider ? ' · ' + x.provider : '') + (x.quality ? ' · ' + x.quality : '');
+    }
+    dialog(tr('Sources de {n}', { n: c.name }), function (box) {
+      box.classList.add('bk-dlg');
+      box.append(mk('p', 'help', tr('La TV démarre sur la première source. Si l’image se coupe, se fige ou se répète, elle passe toute seule à la suivante. Une source qui a coupé {n} fois dans la journée passe en dernier.', { n: 3 })));
+      var cur = mk('ol', 'bk-list'), sug = mk('ul', 'bk-list sugg');
+      box.append(mk('label', 'lbl', tr('Ordre des sources')), cur, mk('label', 'lbl', tr('Même chaîne trouvée ailleurs')), sug);
+      var srch = mk('input', 'edit w100'); srch.placeholder = tr('Chercher une autre chaîne…');
+      var res = mk('ul', 'bk-list sugg');
+      box.append(srch, res);
+      function draw() {
+        cur.textContent = ''; sug.textContent = '';
+        var main = mk('li', 'main'); main.append(mk('span', 'nm', srcLine(st.main)), mk('span', 'tag', tr('principale')));
+        if (st.main.fails) main.append(mk('span', 'fails', tr('{n} coupure(s) aujourd’hui', { n: st.main.fails })));
+        cur.append(main);
+        st.list.forEach(function (x, i) {
+          var li = mk('li'); li.append(mk('span', 'nm', srcLine(x)));
+          if (x.fails) li.append(mk('span', 'fails', tr('{n} coupure(s) aujourd’hui', { n: x.fails })));
+          var up = mk('button', 'link', '↑'), dn = mk('button', 'link', '↓'), rm = mk('button', 'link', '✕');
+          up.disabled = !i; dn.disabled = i === st.list.length - 1; rm.style.color = '#FF9DA1';
+          up.onclick = function () { st.list.splice(i - 1, 0, st.list.splice(i, 1)[0]); draw(); };
+          dn.onclick = function () { st.list.splice(i + 1, 0, st.list.splice(i, 1)[0]); draw(); };
+          rm.onclick = function () { st.sugg.unshift(st.list.splice(i, 1)[0]); draw(); };
+          li.append(up, dn, rm); cur.append(li);
+        });
+        if (!st.list.length) cur.append(mk('li', 'empty', tr('Pas encore de source de secours.')));
+        st.sugg.forEach(function (x, i) {
+          var li = mk('li'), add = mk('button', 'btn small', tr('Ajouter'));
+          add.onclick = function () { st.list.push(st.sugg.splice(i, 1)[0]); draw(); };
+          li.append(mk('span', 'nm', srcLine(x)), add); sug.append(li);
+        });
+        if (!st.sugg.length) sug.append(mk('li', 'empty', tr('Aucune autre chaîne du même nom.')));
+      }
+      var t = null;
+      srch.oninput = function () {
+        clearTimeout(t);
+        t = setTimeout(function () {
+          var v = srch.value.trim(); res.textContent = '';
+          if (v.length < 2) return;
+          api('GET', '/api/channels/admin?q=' + encodeURIComponent(v)).then(function (d) {
+            var taken = [c.id].concat(st.list.map(function (x) { return x.id; }));
+            (d.channels || d || []).filter(function (x) { return taken.indexOf(x.id) < 0; }).slice(0, 12).forEach(function (x) {
+              var li = mk('li'), add = mk('button', 'btn small', tr('Ajouter'));
+              var item = { id: x.id, name: x.name, provider: provName(x.src), quality: x.quality || '', fails: 0 };
+              add.onclick = function () { st.list.push(item); li.remove(); draw(); };
+              li.append(mk('span', 'nm', srcLine(item)), add); res.append(li);
+            });
+          });
+        }, 300);
+      };
+      cur.append(mk('li', 'empty', tr('Chargement…')));
+      api('GET', '/api/live/sources?id=' + c.id).then(function (d) {
+        st.main = d.main; st.list = d.sources || []; st.sugg = d.suggest || []; draw();
+      }).catch(function (e) { cur.textContent = e.message; });
+      return null;
+    }, function () {
+      return api('POST', '/api/live/sources', { id: c.id, alts: st.list.map(function (x) { return x.id; }) }).then(loadBqChannels);
+    }, tr('Enregistrer'));
   }
   makeSortable($('bqchans'), function () {
     var ids = Array.prototype.map.call($('bqchans').children, function (li, i) { return bqChans[i] && bqChans[i].id; });

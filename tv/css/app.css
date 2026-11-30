@@ -1036,3 +1036,6 @@ body.theme-menthe { --grid: #233D37; --grid2: #20322D; }
 .sv-dots i { display: inline-block; width: 12px; height: 12px; margin-right: 10px; border-radius: 6px; background: rgba(255,255,255,.35); }
 .sv-dots i.on { width: 36px; background: var(--accent); }
 .sv-hint { position: absolute; right: 80px; bottom: 84px; font-size: 20px; color: rgba(255,255,255,.55); }
+
+/* lecteur : la chaîne est lue sur une source de secours */
+.bdg.backup { background: rgba(255,170,40,.18); color: #FFB547; border-color: rgba(255,170,40,.5); }

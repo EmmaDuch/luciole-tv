@@ -1,5 +1,17 @@
 # Changements
 
+## Remix 39 (branche remix) — sources de secours des chaînes
+
+- Page web › Éditeur IPTV › bouquet : bouton **+ Secours** sur chaque chaîne. On y range, dans l'ordre, d'autres
+  sources de la même chaîne (autre fournisseur, autre qualité FHD/HD/SD). Luciole propose celles qui portent le même
+  nom une fois le pays et la qualité retirés ; une recherche permet d'en ajouter d'autres.
+- TV, direct : démarrage sur la première source fiable ; si l'image **se coupe, se fige plus de 8 s, charge plus
+  de 8 s ou se répète**, passage automatique à la source suivante (message, badge orange « Secours · fournisseur »).
+  On y reste jusqu'au prochain zapping.
+- Chaque coupure est notée : une source qui a coupé 3 fois en 24 h passe en dernier au démarrage suivant.
+  Le journal du serveur indique les coupures et les lectures sur une source de secours.
+- Les enregistrements ne basculent pas encore.
+
 ## Remix 38 (branche remix) — nouveautés du jour, carrousel web, économiseur d'écran TV
 
 - Le carrousel (accueil TV, accueil web, économiseur) montre **les ajouts du fournisseur le jour de sa dernière mise

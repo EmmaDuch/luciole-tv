@@ -239,6 +239,20 @@
   .pick .lib.none { background:rgba(255,255,255,.06); color:var(--muted); }
   .pl-opt { flex:1; min-width:220px; padding:12px 14px; border-radius:12px; background:var(--card); border:1px solid var(--line); cursor:pointer; }
   .pl-opt:has(input:checked) { border-color:rgba(var(--accent-rgb),.6); background:rgba(var(--accent-rgb),.08); }
+  /* sources de secours d'une chaîne */
+  .bk-btn { white-space:nowrap; }
+  .bk-btn.on { color:#FFB547; }
+  .bk-dlg { min-width:min(640px, 90vw); }
+  .bk-list { list-style:none; margin:6px 0 14px; padding:0; display:flex; flex-direction:column; gap:6px; max-height:240px; overflow:auto; }
+  ol.bk-list { counter-reset:bk; }
+  .bk-list li { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,.05); }
+  ol.bk-list li:not(.empty)::before { counter-increment:bk; content:counter(bk); min-width:20px; color:var(--muted, #9aa); font-weight:700; }
+  .bk-list li.main { background:rgba(var(--accent-rgb, 190,242,100), .12); }
+  .bk-list li.empty { background:none; color:var(--muted, #9aa); }
+  .bk-list .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bk-list .tag { font-size:12px; color:var(--accent); }
+  .bk-list .fails { font-size:12px; color:#FFB547; }
+  .bk-list button:disabled { opacity:.3; }
 </style>
 <link rel="stylesheet" href="remix.css">
 </head>
