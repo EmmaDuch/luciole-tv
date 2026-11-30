@@ -297,6 +297,7 @@ class Busy:
         self.until = {}            # src -> fin de la lecture TV (battements)
         self.recording = {}        # src -> nombre d'enregistrements en direct
         self.freed = {}            # src -> moment où une lecture ou un téléchargement a lâché la connexion
+        self.rec_freed = {}        # src -> fin d'un enregistrement : seule attente imposée à la lecture TV qui suit
 
     def mark(self, src, secs=BEAT):
         if src is None:
@@ -313,10 +314,14 @@ class Busy:
         with self.lock:
             self.recording[src] = max(0, self.recording.get(src, 0) + delta)
             if not self.recording[src]:
-                self.freed[src] = time.time()
+                self.freed[src] = self.rec_freed[src] = time.time()
 
     def just_freed(self, src):
         return time.time() - self.freed.get(src, 0) < GRACE
+
+    def rec_just_ended(self, src, secs=30):
+        """Un enregistrement vient de lâcher la connexion (pas la TV elle-même en zappant)."""
+        return time.time() - self.rec_freed.get(src, 0) < secs
 
     def why(self, src):
         """Pourquoi l'abonnement est occupé ('' s'il est libre)."""
@@ -1156,7 +1161,7 @@ class Manager:
                 p[0].wait(5)
             except subprocess.TimeoutExpired:
                 p[0].kill()
-            self.busy.freed[p[3]] = time.time()   # la lecture qui suit laisse au fournisseur le temps de fermer
+            self.busy.freed[p[3]] = self.busy.rec_freed[p[3]] = time.time()   # la lecture qui suit laisse au fournisseur le temps de fermer
         if r["job"]:
             self.action(db, r["job"], "cancel")
         if r["state"] == "tete" and r["head"]:

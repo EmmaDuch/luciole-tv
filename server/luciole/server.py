@@ -2002,8 +2002,10 @@ class Luciole:
                     log.info("chaîne %s : lecture sur la source de secours %s (%s)", main, pick, info.get("provider"))
                 q = dict(q, id=str(pick), _main=main)
             src = self._relay_src("live", to_int(q.get("id")))
-            if self.dl.busy.just_freed(src):
-                self.wait_slot(src, 15)                  # un enregistrement vient de s'arrêter : le fournisseur ferme encore
+            # seulement après la fin d'un enregistrement : le fournisseur ferme encore sa connexion.
+            # (remix 34 attendait aussi après chaque zapping de la TV, jusqu'à 15 s : chaînes lentes à s'ouvrir)
+            if self.dl.busy.rec_just_ended(src):
+                self.wait_slot(src, 15)
             d = self._play(q)
             if info:
                 d["source"] = info

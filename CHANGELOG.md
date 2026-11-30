@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 40 (branche remix, serveur seul) — chaînes de nouveau rapides à s'ouvrir
+
+- Depuis le remix 34, après chaque zapping de la TV, le serveur attendait jusqu'à 15 s que le fournisseur annonce
+  la connexion libérée avant de donner l'adresse de la chaîne suivante. Cette attente n'est plus faite qu'après la fin
+  d'un enregistrement (30 s au plus après), le seul cas où elle sert.
+
 ## Remix 39 (branche remix) — sources de secours des chaînes
 
 - Page web › Éditeur IPTV › bouquet : bouton **+ Secours** sur chaque chaîne. On y range, dans l'ordre, d'autres
