@@ -481,7 +481,7 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 .pd-day { font-size: 21px; color: var(--accent); font-weight: 600; margin-bottom: 6px; }
 .pd-meta { font-size: 22px; color: var(--soft); margin: 10px 0 18px; }
 .pd-plot { position: static; max-height: 300px; font-size: 23px; line-height: 1.5; color: var(--soft); }
-.pd-actions { display: flex; gap: 14px; margin-top: 24px; }
+.pd-actions { display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; gap: 14px; margin-top: 24px; }   /* trois boutons dans le petit panneau : à la ligne plutôt que coupés */
 
 /* panneau de zapping rapide, à gauche */
 .panel.left { left: 0; right: auto; width: 720px; }

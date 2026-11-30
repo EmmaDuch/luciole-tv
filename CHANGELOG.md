@@ -1,5 +1,12 @@
 # Changements
 
+## Remix 41 (branche remix) — corrections visuelles
+
+- Page web : le carrousel des nouveautés se fond dans la page (dégradé plus long vers le fond, sans ligne avec le
+  bloc du direct) ; le nom des titres perd le préfixe du fournisseur (|FR|, [FR], FR |).
+- TV, fiche d'un programme dans le lecteur : les boutons passent à la ligne au lieu d'être coupés
+  (« Récupérer après la diffusion » entier). Économiseur : même nettoyage des noms.
+
 ## Remix 40 (branche remix, serveur seul) — chaînes de nouveau rapides à s'ouvrir
 
 - Depuis le remix 34, après chaque zapping de la TV, le serveur attendait jusqu'à 15 s que le fournisseur annonce

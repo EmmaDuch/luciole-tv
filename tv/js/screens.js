@@ -3979,7 +3979,10 @@ var Saver = (function () {
     if (Date.now() - fetched < 10 * 60000) return done();
     API.get('/api/home').then(function (d) { list = (d && d.hero) || []; fetched = Date.now(); done(); }).catch(function () { done(); });
   }
-  function cleanName(h) { return h.year ? String(h.name).replace(/\s*[(\[-]\s*(19|20)\d\d\s*[)\]]?\s*$/, '') : h.name; }
+  function cleanName(h) {
+    return (h.year ? String(h.name).replace(/\s*[(\[-]\s*(19|20)\d\d\s*[)\]]?\s*$/, '') : String(h.name))
+      .replace(/^\s*(?:\|[^|]{1,6}\|\s*|\[[^\]]{1,6}\]\s*|[A-Z]{2,3}\s*[|:]\s*)+/, '');
+  }
   function show(i) {
     if (!on || !list.length) return;
     idx = (i + list.length) % list.length;

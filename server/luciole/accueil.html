@@ -30,21 +30,25 @@
 
 
   /* ---------- carrousel des nouveautés (comme sur le téléviseur) ---------- */
-  .nhero { position:relative; height:min(62vh, 620px); min-height:440px; overflow:hidden; background:#0b0f0e; }
+  .nhero { position:relative; height:min(66vh, 660px); min-height:460px; overflow:hidden; background:var(--bg); }
+  .nhero + .dhero { margin-top:-40px; }
   .nh-bg { position:absolute; inset:0; background-size:cover; background-position:center 25%; opacity:0; transition:opacity 1s ease; }
   .nh-bg.on { opacity:1; -webkit-animation:nhzoom 12s ease-out forwards; animation:nhzoom 12s ease-out forwards; }
   .nh-bg.poster { background-size:contain; background-repeat:no-repeat; background-position:78% center; filter:none; }
   @keyframes nhzoom { from { transform:scale(1.06); } to { transform:scale(1); } }
+  /* fondu vers la suite de la page : le bas de l'image se perd dans le fond, sans ligne de séparation avec le direct */
   .nhero::after { content:""; position:absolute; inset:0; pointer-events:none;
-    background:linear-gradient(90deg, rgba(11,15,14,.95) 0%, rgba(11,15,14,.7) 38%, transparent 70%),
-               linear-gradient(0deg, var(--bg, #0b0f0e) 0%, transparent 35%); }
-  .nh-txt { position:absolute; z-index:2; left:160px; bottom:70px; max-width:640px; display:flex; flex-direction:column; gap:12px; }
+    background:linear-gradient(0deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 85%, transparent) 14%,
+                                 color-mix(in srgb, var(--bg) 40%, transparent) 34%, transparent 58%),
+               linear-gradient(90deg, color-mix(in srgb, var(--bg) 92%, transparent) 0%,
+                                  color-mix(in srgb, var(--bg) 65%, transparent) 38%, transparent 70%); }
+  .nh-txt { position:absolute; z-index:2; left:160px; bottom:96px; max-width:640px; display:flex; flex-direction:column; gap:12px; }
   .nh-kick { font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
   .nh-txt h1 { margin:0; font-size:48px; line-height:1.05; font-weight:800; text-shadow:0 2px 24px rgba(0,0,0,.5); }
   .nh-txt .chips span { color:#fff; }
   .nh-plot { margin:0; color:#d7dcd9; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .nh-acts { display:flex; gap:10px; margin-top:6px; }
-  .nh-dots { position:absolute; z-index:2; left:160px; bottom:34px; display:flex; gap:8px; }
+  .nh-dots { position:absolute; z-index:2; left:160px; bottom:60px; display:flex; gap:8px; }
   .nh-dots button { width:10px; height:10px; padding:0; border:0; border-radius:6px; background:rgba(255,255,255,.35); cursor:pointer; transition:width .3s; }
   .nh-dots button.on { width:28px; background:var(--accent); }
   .nh-nav { position:absolute; z-index:2; top:50%; width:44px; height:44px; margin-top:-22px; border:0; border-radius:50%;
@@ -666,7 +670,7 @@
       .filter(Boolean);
     box.querySelector('.nh-txt').innerHTML = '<div class="nh-kick">' + tr(movie ? 'Nouveau film' : 'Nouvelle série') +
       (h.added ? ' · ' + esc(new Date(h.added * 1000).toLocaleDateString(loc, { day: 'numeric', month: 'long' })) : '') + '</div>' +
-      '<h1>' + esc(h.year ? String(h.name).replace(/\s*[(\[-]\s*(19|20)\d\d\s*[)\]]?\s*$/, '') : h.name) + '</h1>' + (meta.length ? '<div class="chips">' + meta.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
+      '<h1>' + esc((h.year ? String(h.name).replace(/\s*[(\[-]\s*(19|20)\d\d\s*[)\]]?\s*$/, '') : String(h.name)).replace(/^\s*(?:\|[^|]{1,6}\|\s*|\[[^\]]{1,6}\]\s*|[A-Z]{2,3}\s*[|:]\s*)+/, '')) + '</h1>' + (meta.length ? '<div class="chips">' + meta.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
       (h.plot ? '<p class="nh-plot">' + esc(h.plot) + '</p>' : '') +
       '<div class="nh-acts">' + (movie ? '<button class="pbtn" data-a="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>' + tr('Regarder') + '</button>' : '') +
       '<button class="btn" data-a="open">' + tr(movie ? 'Voir la fiche' : 'Voir la série') + '</button></div>';
