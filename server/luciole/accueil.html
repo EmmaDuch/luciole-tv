@@ -33,7 +33,7 @@
   .nhero { position:relative; height:min(66vh, 660px); min-height:460px; overflow:hidden; background:var(--bg); }
   .nhero + .dhero { margin-top:-40px; }
   /* la lueur du bloc direct était coupée net par son bord du haut (la ligne à droite) : elle apparaît en fondu */
-  .nhero + .dhero::before { -webkit-mask-image:linear-gradient(180deg, transparent 0%, #000 40%); mask-image:linear-gradient(180deg, transparent 0%, #000 40%); }
+  .nhero + .dhero { z-index:1; }
   .nh-bg { position:absolute; inset:0; background-size:cover; background-position:center 25%; opacity:0; transition:opacity 1s ease;
     /* l'image elle-même s'efface vers le bas : aucun bord visible, même sur les fonds clairs à droite */
     -webkit-mask-image:linear-gradient(180deg, #000 0%, #000 45%, rgba(0,0,0,.55) 70%, transparent 96%);
@@ -63,10 +63,12 @@
   @media (max-width: 900px) { .nh-txt, .nh-dots { left:24px; } .nh-txt h1 { font-size:34px; } }
   /* ---------- tableau de bord ---------- */
   .dash { padding:0 0 70px; }
-  .dhero { position:relative; min-height:430px; padding:72px 64px 48px 160px; overflow:hidden; display:flex; align-items:center; }
+  .dhero { position:relative; min-height:430px; padding:72px 64px 48px 160px; display:flex; align-items:center;
+    /* la lueur déborde en haut et en bas et s'éteint d'elle-même : plus de bord net (seuls les côtés sont coupés) */
+    overflow-x:clip; overflow-y:visible; }
   .dhero::before { content:""; position:absolute; right:-6%; top:-30%; width:70%; height:150%; pointer-events:none;
     background:radial-gradient(closest-side, rgba(var(--accent-rgb),.22), transparent 70%),
-               radial-gradient(closest-side at 70% 60%, rgba(var(--accent-rgb),.10), transparent 70%); filter:blur(10px); }
+               radial-gradient(closest-side at 70% 60%, rgba(var(--accent-rgb),.10), transparent 70%); filter:blur(24px); }
   .dh-txt { position:relative; z-index:1; max-width:640px; display:flex; flex-direction:column; gap:12px; }
   .dh-kick { font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--soft); }
   .dh-kick .lv { color:var(--accent); }

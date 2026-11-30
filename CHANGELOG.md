@@ -1,5 +1,10 @@
 # Changements
 
+## Remix 44 (branche remix, serveur seul) — lueur du bloc direct sans bords
+
+- Page web : la lueur derrière l'image de la chaîne n'est plus coupée en haut et en bas par son bloc ; elle déborde
+  et s'éteint d'elle-même (flou plus large). Plus de lignes horizontales.
+
 ## Remix 43 (branche remix, appli TV seule) — bas des lettres des grands titres
 
 - Accueil, carrousel et fiches : les grands titres limités à deux lignes coupaient le bas des lettres (g, j, p, q, y).
