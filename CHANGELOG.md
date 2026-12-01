@@ -1,5 +1,9 @@
 # Changements
 
+## Remix 51 (branche remix, serveur seul) — icône des fichiers texte
+
+- Gestionnaire de fichiers : les fichiers texte (.nfo, .txt, .srt…) ont de nouveau une icône (page de texte).
+
 ## Remix 50 (branche remix, serveur seul) — infos des vidéos et infos TMDB dans les dossiers
 
 - Gestionnaire de fichiers : bouton ⓘ sur les vidéos (et dans la fenêtre de lecture) : durée, taille, débit,
