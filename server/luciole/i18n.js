@@ -404,6 +404,7 @@ var EN = {
   'Rangé dans': 'Stored in', 'Était rangé dans': 'Was stored in', 'fichier déplacé ou supprimé depuis': 'file moved or deleted since',
   'Changer le logo': 'Change the logo', 'Changer le logo de {n}': 'Change the logo of {n}',
   'Guide TV': 'TV guide', 'Maintenant': 'Now', 'Demain': 'Tomorrow', 'Regarder en replay': 'Watch on replay', 'Aucune chaîne dans cette catégorie.': 'No channel in this category.',
+  'Cliquez sur le bon titre.': 'Click the right title.',
   'Langue et sous-titres': 'Language and subtitles', 'Sous-titres': 'Subtitles', 'Désactivés': 'Off', 'forcés': 'forced', 'image, non pris en charge': 'image, not supported', 'stéréo': 'stereo', 'Piste {n}': 'Track {n}', 'Français': 'French', 'Anglais': 'English', 'Néerlandais': 'Dutch', 'Allemand': 'German', 'Espagnol': 'Spanish', 'Italien': 'Italian', 'Portugais': 'Portuguese', 'Japonais': 'Japanese', 'Coréen': 'Korean', 'Chinois': 'Chinese', 'Arabe': 'Arabic', 'Russe': 'Russian', 'Turc': 'Turkish', 'Polonais': 'Polish',
   'Code parental': 'Parental code', 'Choisir un code parental': 'Choose a parental code', 'Nouveau code (4 à 8 chiffres)': 'New code (4 to 8 digits)',
   'Code actuel': 'Current code', 'Verrouillé': 'Locked', 'Verrouiller': 'Lock', 'Nouveau code': 'New code',

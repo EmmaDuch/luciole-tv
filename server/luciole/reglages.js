@@ -83,6 +83,7 @@
     $(p + '-title').textContent = title;
     $(p + '-body').textContent = '';
     $(p + '-ok').textContent = okLabel || tr('Valider');
+    $(p + '-ok').style.display = '';
     var ctx = buildBody($(p + '-body'));
     d.showModal();
     var first = $(p + '-body').querySelector('input, select, button');
@@ -987,6 +988,7 @@
           var chosen = null;
           setTimeout(function () {
             dialog(tr('Choisir la fiche'), function (box) {
+              box.append(mk('p', 'help', tr('Cliquez sur le bon titre.')));
               d.results.forEach(function (r) {
                 var b = mk('button', 'btn wide', (r.title || '') + (r.year ? ' (' + r.year + ')' : ''));
                 b.onclick = function () { chosen = r.id; $('dlg-ok').click(); };
@@ -999,7 +1001,9 @@
               var body = kind === 'tv' ? { kind: 'tv', show: it.show || 0, tmdb: chosen }
                                        : { kind: 'movie', id: it.id, tmdb: chosen };
               return api('POST', '/api/medias/match', body).then(loadMediaItems);
-            }, tr('Annuler'));
+            }, tr('Choisir'));
+            // un clic sur un titre le choisit : le bouton vert ne servait à rien (il s'appelait « Annuler » et fermait)
+            $('dlg-ok').style.display = 'none';
           }, 60);
         });
     });

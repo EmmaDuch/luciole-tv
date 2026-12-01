@@ -1,5 +1,10 @@
 # Changements
 
+## Remix 52 (branche remix, serveur seul) — « Choisir la fiche » sans faux bouton
+
+- Ma bibliothèque › Corriger la fiche › Choisir la fiche : le bouton vert s'appelait « Annuler » et fermait la
+  fenêtre. Il disparaît : un clic sur le bon titre le choisit (« Annuler » reste pour fermer).
+
 ## Remix 51 (branche remix, serveur seul) — icône des fichiers texte
 
 - Gestionnaire de fichiers : les fichiers texte (.nfo, .txt, .srt…) ont de nouveau une icône (page de texte).
