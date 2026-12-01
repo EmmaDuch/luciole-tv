@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 49 (branche remix, serveur seul) — lire les fichiers texte dans /fichiers
+
+- Gestionnaire de fichiers : un clic sur un .nfo, .txt, .srt, .log, README… l'affiche dans la page (police à chasse
+  fixe, retour à la ligne au choix, bouton Télécharger). Les .nfo en CP437 (cadres ASCII art) et les textes en
+  Windows-1252 s'affichent avec leurs bons caractères ; au-delà de 2 Mo, seul le début est montré.
+
 ## Remix 48 (branche remix, serveur seul) — guide TV en grille sur la page web, logo cliquable
 
 - Page web : **Guide TV en grille** (entrée dans la barre de gauche et bouton dans TV en direct) : chaînes en lignes,

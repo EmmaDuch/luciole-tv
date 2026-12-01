@@ -90,6 +90,11 @@
   .pick button:hover { background:var(--card); }
   .viewer { width:min(1200px, 96vw); max-height:92vh; padding:14px; }
   .viewer video, .viewer img { max-width:100%; max-height:76vh; border-radius:10px; background:#000; display:block; margin:0 auto; }
+  .textv { width:min(1000px, 96vw); }
+  pre.txt { margin:0; max-height:70vh; overflow:auto; padding:16px; border-radius:10px; background:#111513; border:1px solid var(--line);
+            font:13px/1.45 ui-monospace, "DejaVu Sans Mono", Consolas, monospace; white-space:pre; tab-size:4; color:#DDE3DF; }
+  pre.txt.wrap { white-space:pre-wrap; word-break:break-word; }
+  pre.txt.nfo { line-height:1.15; font-size:12.5px; }   /* les cadres ASCII art des .nfo se raccordent */
   @media (max-width: 760px) { #app.on { grid-template-columns:1fr; } aside { display:none; } td.dt { display:none; } }
 </style>
 </head>
@@ -160,6 +165,8 @@
     var e = (name.split('.').pop() || '').toLowerCase();
     if (/^(mkv|mp4|m4v|avi|ts|mov|webm|mpg|mpeg|m2ts|wmv)$/.test(e)) return 'video';
     if (/^(jpe?g|png|gif|webp|bmp)$/.test(e)) return 'image';
+    if (/^(nfo|txt|text|log|srt|ass|ssa|sub|vtt|md|ini|cfg|xml|json|csv|m3u8?|cue|sfv|md5|sha1|sh|py|js|css|html?|yml|yaml|diz|me|1st)$/.test(e) ||
+        /^(readme|lisezmoi|changelog|license)/i.test(name)) return 'text';
     return 'file';
   }
 
@@ -271,6 +278,7 @@
       if (it.dir) return open(st.root, rel);
       var k = kind(it.name);
       if (k === 'video' || k === 'image') return view(it, rel, k);
+      if (k === 'text') return viewText(it, rel);
       return window.open(fileUrl(rel), '_blank');
     }
     if (act === 'dl') { var l = document.createElement('a'); l.href = fileUrl(rel, true); l.download = it.name; document.body.appendChild(l); l.click(); l.remove(); }
@@ -340,6 +348,38 @@
     var close = function () { var v = b.querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } b.remove(); };
     b.querySelector('[data-x]').onclick = close;
     b.onclick = function (e) { if (e.target === b) close(); };
+  }
+
+  /* ---------- lecture des fichiers texte (.nfo, .txt, sous-titres…) ---------- */
+  // les .nfo des sorties sont souvent en CP437 (le jeu de caractères du DOS, avec les cadres en ASCII art)
+  var CP437 = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ';
+  function decodeText(buf, name) {
+    var bytes = new Uint8Array(buf);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^﻿/, ''); } catch (e) {}
+    if (/\.(nfo|diz)$/i.test(name)) {
+      var out = '';
+      for (var i = 0; i < bytes.length; i++) out += bytes[i] < 128 ? String.fromCharCode(bytes[i]) : CP437.charAt(bytes[i] - 128);
+      return out;
+    }
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+  function viewText(it, rel) {
+    var MAX = 2 * 1024 * 1024;
+    var b = dlg('<h2>' + esc(it.name) + '</h2><pre class="txt">' + esc('Chargement…') + '</pre>' +
+      '<div class="row"><button class="btn" data-w>Retour à la ligne</button><button class="btn" data-d>' + svg('dl') + 'Télécharger</button><button class="btn" data-x>Fermer</button></div>');
+    b.querySelector('.dlg').classList.add('viewer', 'textv');
+    var pre = b.querySelector('pre');
+    b.querySelector('[data-x]').onclick = function () { b.remove(); };
+    b.querySelector('[data-w]').onclick = function () { pre.classList.toggle('wrap'); };
+    b.querySelector('[data-d]').onclick = function () { var l = document.createElement('a'); l.href = fileUrl(rel, true); l.download = it.name; document.body.appendChild(l); l.click(); l.remove(); };
+    if (/\.nfo$/i.test(it.name)) pre.classList.add('nfo');
+    var h = { Range: 'bytes=0-' + (MAX - 1) };
+    fetch(fileUrl(rel), { headers: h }).then(function (r) {
+      if (!r.ok && r.status !== 206) throw new Error('erreur ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      pre.textContent = decodeText(buf, it.name) + (it.size > MAX ? '\n\n… (fichier tronqué : seuls les 2 premiers Mo sont affichés)' : '');
+    }).catch(function (e) { pre.textContent = e.message; });
   }
 
   /* ---------- envoi de fichiers ---------- */
