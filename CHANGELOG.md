@@ -1,5 +1,14 @@
 # Changements
 
+## Remix 53 (branche remix, serveur seul) — infos TMDB : noms comme la vidéo, choix des fichiers et des images
+
+- Film : les fichiers sont nommés d'après la vidéo : « Titre (2002) {tmdb-170}-poster.jpg », « -fanart.jpg »,
+  « -clearlogo.png », « Titre (2002) {tmdb-170}.nfo » (la plus grosse vidéo s'il y en a plusieurs).
+  Série : noms standard (tvshow.nfo, poster.jpg…), inchangés.
+- Après le choix du titre : choix de l'affiche, du fond et du logo parmi toutes les images TMDB (langue indiquée),
+  et cases pour écrire ou non chaque fichier (affiche, fond, logo, .nfo ; pour une série : affiches des saisons,
+  .nfo et vignettes des épisodes).
+
 ## Remix 52 (branche remix, serveur seul) — « Choisir la fiche » sans faux bouton
 
 - Ma bibliothèque › Corriger la fiche › Choisir la fiche : le bouton vert s'appelait « Annuler » et fermait la

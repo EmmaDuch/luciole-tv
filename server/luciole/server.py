@@ -2117,9 +2117,22 @@ class Luciole:
         kind = body.get("kind")
         if kind not in ("movie", "tv") or not to_int(body.get("id")):
             raise ApiError(400, "choisissez le titre sur TMDB")
-        job = self.scraper.start(full, kind, to_int(body.get("id")))
+        opts = {k: body[k] for k in ("poster", "fanart", "logo", "nfo", "seasons", "episodes") if k in body}
+        for k in ("poster", "fanart", "logo"):
+            if k in opts and opts[k] not in ("", None) and not re.fullmatch(r"/[A-Za-z0-9_.-]+\.(jpg|png|svg|webp)", str(opts[k])):
+                raise ApiError(400, "image TMDB invalide")
+        job = self.scraper.start(full, kind, to_int(body.get("id")), opts)
         log.info("fichiers : infos TMDB %s %s → %s/%s", kind, body.get("id"), body.get("root"), body.get("path"))
         return job
+
+    def files_scrape_images(self, q):
+        self.files.check(q.get("_ftok"))
+        if q.get("kind") not in ("movie", "tv") or not to_int(q.get("id")):
+            raise ApiError(400, "titre TMDB manquant")
+        try:
+            return self.scraper.images(q.get("kind"), to_int(q.get("id")))
+        except (RuntimeError, medias.TmdbError) as e:
+            raise ApiError(502, str(e))
 
     def files_scrape_status(self, q):
         self.files.check(q.get("_ftok"))
@@ -3161,6 +3174,7 @@ ROUTES = {
     ("GET", "/api/files/scrape/search"): "files_scrape_search",
     ("POST", "/api/files/scrape"): "files_scrape",
     ("GET", "/api/files/scrape/status"): "files_scrape_status",
+    ("GET", "/api/files/scrape/images"): "files_scrape_images",
     ("GET", "/api/live/sources"): "live_sources",
     ("POST", "/api/live/sources"): "live_sources_set",
     ("POST", "/api/live/fail"): "live_fail",

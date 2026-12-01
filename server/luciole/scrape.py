@@ -93,12 +93,26 @@ class Scraper:
                         "poster": (small + r["poster_path"]) if r.get("poster_path") else ""})
         return {"kind": kind, "query": title, "year": year, "results": out}
 
-    def start(self, folder, kind, tid):
+    def images(self, kind, tid):
+        """Les images TMDB proposées au choix : affiches, fonds, logos (la meilleure en premier)."""
+        tm = self._tm()
+        lang = (tm.lang or "fr")[:2]
+        imgs = tm.images("movie" if kind == "movie" else "tv", int(tid))
+        base = tm.img.rsplit("/", 1)[0]
+        out = {}
+        for key, textless, size in (("posters", False, "w185"), ("backdrops", True, "w300"), ("logos", False, "w185")):
+            order = ({None: 0, lang: 1, "en": 2} if textless else {lang: 0, "en": 1, None: 2})
+            lst = sorted(imgs.get(key) or [], key=lambda i: (order.get(i.get("iso_639_1"), 3), -(i.get("vote_average") or 0)))
+            out[key] = [{"path": i["file_path"], "thumb": base + "/" + size + i["file_path"], "lang": i.get("iso_639_1") or "",
+                         "w": i.get("width"), "h": i.get("height")} for i in lst[:40] if i.get("file_path")]
+        return out
+
+    def start(self, folder, kind, tid, opts=None):
         jid = uuid.uuid4().hex[:12]
         job = {"id": jid, "state": "encours", "done": 0, "total": 1, "msg": "", "written": 0, "removed": 0, "ts": time.time()}
         self.jobs = {k: v for k, v in self.jobs.items() if time.time() - v["ts"] < 3600}
         self.jobs[jid] = job
-        threading.Thread(target=self._run, args=(job, folder, kind, int(tid)), name="infos-tmdb", daemon=True).start()
+        threading.Thread(target=self._run, args=(job, folder, kind, int(tid), opts or {}), name="infos-tmdb", daemon=True).start()
         return job
 
     # ---------- écriture ----------
@@ -137,22 +151,28 @@ class Scraper:
         lst = sorted((imgs or {}).get(key) or [], key=lambda i: (order.get(i.get("iso_639_1"), 3), -(i.get("vote_average") or 0)))
         return lst[0].get("file_path") if lst else ""
 
-    def _run(self, job, folder, kind, tid):
+    def _run(self, job, folder, kind, tid, opts):
         try:
             tm = self._tm()
             lang = (tm.lang or "fr")[:2]
             orig = tm.img.rsplit("/", 1)[0] + "/original"
             mid = tm.img.rsplit("/", 1)[0] + "/w780"
             if kind == "movie":
-                self._movie(job, tm, folder, tid, lang, orig)
+                self._movie(job, tm, folder, tid, lang, orig, opts)
             else:
-                self._tv(job, tm, folder, tid, lang, orig, mid)
+                self._tv(job, tm, folder, tid, lang, orig, mid, opts)
             job["state"] = "fini"
         except Exception as e:                     # TMDB injoignable, disque plein, droits…
             job["state"] = "erreur"
             job["msg"] = str(e) or e.__class__.__name__
 
-    def _movie(self, job, tm, folder, tid, lang, orig):
+    @staticmethod
+    def _choice(opts, key, auto):
+        """Image choisie dans la page : son chemin TMDB ; '' = ne pas l'écrire ; absent = la meilleure."""
+        v = opts.get(key)
+        return auto if v is None else v
+
+    def _movie(self, job, tm, folder, tid, lang, orig, opts):
         job["total"] = 5
         d = tm.movie(tid); job["done"] = 1
         imgs = tm.images("movie", tid); job["done"] = 2
@@ -175,16 +195,26 @@ class Scraper:
         nfo += _x("uniqueid", tid, type="tmdb", default="true") + _x("uniqueid", d.get("imdb_id"), type="imdb")
         nfo += _x("tmdbid", tid) + _x("imdbid", d.get("imdb_id"))
         nfo += _actors(cr, orig) + "</movie>\n"
-        self._put(os.path.join(folder, "movie.nfo"), nfo, job); job["done"] = 3
-        self._get_img(tm.poster(self._best(imgs, "posters", lang, False) or d.get("poster_path")), os.path.join(folder, "poster.jpg"), job)
-        self._get_img(tm.poster(self._best(imgs, "backdrops", lang, True) or d.get("backdrop_path")), os.path.join(folder, "fanart.jpg"), job)
+        # noms d'après le fichier vidéo (le plus gros s'il y en a plusieurs) : « Titre (2002)-poster.jpg », « Titre (2002).nfo »
+        vids = sorted((e for e in os.scandir(folder) if e.is_file() and VIDEO.search(e.name)), key=lambda e: -e.stat().st_size)
+        base = os.path.join(folder, os.path.splitext(vids[0].name)[0]) if vids else None
+        name = (lambda suffix, std: base + suffix) if base else (lambda suffix, std: os.path.join(folder, std))
+        if opts.get("nfo", True):
+            self._put(name(".nfo", "movie.nfo"), nfo, job)
+        job["done"] = 3
+        p = self._choice(opts, "poster", self._best(imgs, "posters", lang, False) or d.get("poster_path"))
+        if p:
+            self._get_img(orig + p, name("-poster.jpg", "poster.jpg"), job)
+        f = self._choice(opts, "fanart", self._best(imgs, "backdrops", lang, True) or d.get("backdrop_path"))
+        if f:
+            self._get_img(orig + f, name("-fanart.jpg", "fanart.jpg"), job)
         job["done"] = 4
-        logo = medias.pick_logo(imgs, lang)
+        logo = self._choice(opts, "logo", medias.pick_logo(imgs, lang))
         if logo:
-            self._get_img(orig + logo, os.path.join(folder, "clearlogo.png"), job)
+            self._get_img(orig + logo, name("-clearlogo.png", "clearlogo.png"), job)
         job["done"] = 5
 
-    def _tv(self, job, tm, folder, tid, lang, orig, mid):
+    def _tv(self, job, tm, folder, tid, lang, orig, mid, opts):
         # où sont les épisodes : le dossier de la série et ses dossiers de saison
         dirs = [folder] + [e.path for e in os.scandir(folder) if e.is_dir() and SEASON_DIR.match(e.name)]
         eps = []
@@ -212,12 +242,18 @@ class Scraper:
         nfo += "".join(_x("studio", c.get("name")) for c in (d.get("networks") or [])[:2])
         nfo += _x("uniqueid", tid, type="tmdb", default="true") + _x("tmdbid", tid)
         nfo += _actors(cr, orig) + "</tvshow>\n"
-        self._put(os.path.join(folder, "tvshow.nfo"), nfo, job)
-        self._get_img(tm.poster(self._best(imgs, "posters", "fr" if not lang else lang, False) or d.get("poster_path")), os.path.join(folder, "poster.jpg"), job)
-        self._get_img(tm.poster(self._best(imgs, "backdrops", lang, True) or d.get("backdrop_path")), os.path.join(folder, "fanart.jpg"), job)
-        logo = medias.pick_logo(imgs, lang)
+        if opts.get("nfo", True):
+            self._put(os.path.join(folder, "tvshow.nfo"), nfo, job)
+        p = self._choice(opts, "poster", self._best(imgs, "posters", lang, False) or d.get("poster_path"))
+        if p:
+            self._get_img(orig + p, os.path.join(folder, "poster.jpg"), job)
+        f = self._choice(opts, "fanart", self._best(imgs, "backdrops", lang, True) or d.get("backdrop_path"))
+        if f:
+            self._get_img(orig + f, os.path.join(folder, "fanart.jpg"), job)
+        logo = self._choice(opts, "logo", medias.pick_logo(imgs, lang))
         if logo:
             self._get_img(orig + logo, os.path.join(folder, "clearlogo.png"), job)
+        want_seasons, want_eps = opts.get("seasons", True), opts.get("episodes", True)
         job["done"] = 4
         show = d.get("name") or ""
         for n in seasons:
@@ -226,7 +262,7 @@ class Scraper:
             except Exception:
                 sd = {}
             job["done"] += 1
-            if sd.get("poster_path"):
+            if want_seasons and sd.get("poster_path"):
                 name = "season-specials-poster.jpg" if n == 0 else "season%02d-poster.jpg" % n
                 try:
                     self._get_img(tm.poster(sd["poster_path"]), os.path.join(folder, name), job)
@@ -234,7 +270,7 @@ class Scraper:
                     pass
             byep = {e.get("episode_number"): e for e in sd.get("episodes") or []}
             for s, en, path in [x for x in eps if x[0] == n]:
-                ep = byep.get(en)
+                ep = byep.get(en) if want_eps else None
                 base = os.path.splitext(path)[0]
                 if ep:
                     x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<episodedetails>\n'

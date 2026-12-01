@@ -83,6 +83,7 @@
   .back { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; z-index:30; }
   .dlg { width:min(520px, 94vw); max-height:86vh; overflow:auto; padding:22px; border-radius:16px; background:var(--panel); border:1px solid var(--line); display:flex; flex-direction:column; gap:12px; }
   .dlg h2 { margin:0; font-size:18px; }
+  .dlg > * { flex-shrink:0; }
   .dlg p { margin:0; color:var(--soft); }
   .dlg .row { display:flex; gap:10px; justify-content:flex-end; margin-top:6px; }
   .pick { border:1px solid var(--line); border-radius:10px; max-height:300px; overflow:auto; }
@@ -115,6 +116,18 @@
   .sc-it em { font-style:normal; font-size:13px; color:var(--soft); }
   .bar2 { height:6px; border-radius:6px; background:var(--card2); overflow:hidden; }
   .bar2 i { display:block; height:100%; width:0; background:var(--accent); transition:width .3s; }
+  .sc-pick { display:flex; flex-direction:column; gap:12px; }
+  .sc-sec { display:flex; flex-direction:column; gap:6px; }
+  .ck { display:flex; align-items:center; gap:8px; cursor:pointer; }
+  .ck small { color:var(--muted); }
+  .ck-row { flex-direction:row; flex-wrap:wrap; gap:18px; }
+  .strip { display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; }
+  .strip .th { position:relative; flex:none; padding:0; border:2px solid transparent; border-radius:8px; background:var(--card2); cursor:pointer; line-height:0; }
+  .strip .th.on { border-color:var(--accent); }
+  .strip .th i { position:absolute; left:4px; top:4px; padding:1px 5px; border-radius:4px; background:rgba(0,0,0,.7); font-size:10px; font-style:normal; line-height:1.4; color:#fff; }
+  .strip.poster .th img { width:70px; height:105px; object-fit:cover; border-radius:6px; }
+  .strip.fanart .th img { width:160px; height:90px; object-fit:cover; border-radius:6px; }
+  .strip.logo .th img { width:150px; height:60px; object-fit:contain; padding:6px; background:repeating-conic-gradient(#3a3f3c 0 25%, #2c302e 0 50%) 0 0/14px 14px; border-radius:6px; }
   @media (max-width: 760px) { #app.on { grid-template-columns:1fr; } aside { display:none; } td.dt { display:none; } }
 </style>
 </head>
@@ -462,10 +475,10 @@
   function scrapeBox(it, rel) {
     var S2 = { kind: '', pick: null };
     var b = dlg('<h2>Infos TMDB · ' + esc(it.name) + '</h2>' +
-      '<p>Choisissez le bon titre. Les anciennes images et les anciens .nfo du dossier' + ' seront supprimés puis remplacés par : affiche, fond, logo et .nfo (noms Kodi / Jellyfin). Les vidéos et les sous-titres ne sont pas touchés.</p>' +
+      '<p>Choisissez le bon titre, puis les images. Les anciennes images et les anciens .nfo du dossier seront supprimés puis remplacés. Film : fichiers nommés comme la vidéo (« Titre (2002)-poster.jpg », « Titre (2002).nfo »). Série : tvshow.nfo, poster.jpg, fanart.jpg, clearlogo.png, affiches des saisons, .nfo et vignette de chaque épisode. Les vidéos et les sous-titres ne sont pas touchés.</p>' +
       '<div class="sc-bar"><div class="seg"><button data-k="movie">Film</button><button data-k="tv">Série</button></div>' +
       '<input class="edit" data-q placeholder="Titre à chercher"><button class="btn" data-s>Chercher</button></div>' +
-      '<div class="sc-res">Recherche…</div><div class="err"></div>' +
+      '<div class="sc-res">Recherche…</div><div class="sc-pick" hidden></div><div class="err"></div>' +
       '<div class="row"><button class="btn" data-x>Annuler</button><button class="btn pri" data-ok disabled>Remplacer les infos</button></div>');
     b.querySelector('.dlg').classList.add('wide');
     var res = b.querySelector('.sc-res'), q = b.querySelector('[data-q]'), ok = b.querySelector('[data-ok]');
@@ -487,9 +500,47 @@
           var x = e.target.closest('[data-i]'); if (!x) return;
           [].forEach.call(res.querySelectorAll('.sc-it'), function (y) { y.classList.toggle('on', y === x); });
           S2.pick = d.results[+x.getAttribute('data-i')]; ok.disabled = false;
+          pickImages();
         };
         if (d.results.length === 1) res.querySelector('.sc-it').click();
       }).catch(function (e) { res.textContent = e.message; });
+    }
+    /* étape 2 : choisir les fichiers à écrire, et l'image de chaque sorte */
+    var pk = b.querySelector('.sc-pick');
+    function pickImages() {
+      S2.sel = { poster: null, fanart: null, logo: null }; S2.on = { poster: true, fanart: true, logo: true, nfo: true, seasons: true, episodes: true };
+      pk.hidden = false; pk.innerHTML = '<p>Chargement des images…</p>';
+      res.querySelectorAll('.sc-it:not(.on)').forEach(function (y) { y.hidden = true; });
+      var who = S2.pick;
+      api('GET', '/api/files/scrape/images?kind=' + S2.kind + '&id=' + who.id).then(function (im) {
+        if (S2.pick !== who) return;
+        var rows = [['poster', 'Affiche', im.posters], ['fanart', 'Fond (fanart)', im.backdrops], ['logo', 'Logo (clearlogo)', im.logos]];
+        var h = '<button class="btn" data-back style="align-self:flex-start">‹ Autre titre</button>';
+        rows.forEach(function (r) {
+          S2.sel[r[0]] = r[2][0] ? r[2][0].path : '';
+          h += '<div class="sc-sec"><label class="ck"><input type="checkbox" data-on="' + r[0] + '"' + (r[2].length ? ' checked' : ' disabled') + '> ' + r[1] +
+            ' <small>' + (r[2].length ? r[2].length + ' au choix' : 'aucune sur TMDB') + '</small></label>' +
+            '<div class="strip ' + r[0] + '">' + r[2].map(function (x, i) {
+              return '<button class="th' + (i === 0 ? ' on' : '') + '" data-t="' + r[0] + '" data-p="' + esc(x.path) + '" title="' +
+                esc((x.lang ? x.lang.toUpperCase() : 'sans texte') + (x.w ? ' · ' + x.w + '×' + x.h : '')) + '"><img src="' + esc(x.thumb) + '" alt="" loading="lazy">' +
+                (x.lang ? '<i>' + esc(x.lang.toUpperCase()) + '</i>' : '') + '</button>';
+            }).join('') + '</div></div>';
+        });
+        h += '<div class="sc-sec ck-row"><label class="ck"><input type="checkbox" data-on="nfo" checked> Fichier .nfo (titre, résumé, acteurs, genres…)</label>' +
+          (S2.kind === 'tv' ? '<label class="ck"><input type="checkbox" data-on="seasons" checked> Affiches des saisons</label>' +
+            '<label class="ck"><input type="checkbox" data-on="episodes" checked> Épisodes : .nfo et vignette</label>' : '') + '</div>';
+        pk.innerHTML = h;
+        rows.forEach(function (r) { if (!r[2].length) S2.on[r[0]] = false; });
+        pk.onclick = function (e) {
+          if (e.target.closest('[data-back]')) { pk.hidden = true; S2.pick = null; ok.disabled = true; res.querySelectorAll('.sc-it').forEach(function (y) { y.hidden = false; y.classList.remove('on'); }); return; }
+          var t = e.target.closest('[data-t]'); if (!t) return;
+          var k = t.getAttribute('data-t');
+          pk.querySelectorAll('[data-t="' + k + '"]').forEach(function (y) { y.classList.toggle('on', y === t); });
+          S2.sel[k] = t.getAttribute('data-p');
+          var c = pk.querySelector('[data-on="' + k + '"]'); if (c && !c.checked) { c.checked = true; S2.on[k] = true; }
+        };
+        pk.onchange = function (e) { var c = e.target.closest('[data-on]'); if (c) S2.on[c.getAttribute('data-on')] = c.checked; };
+      }).catch(function (e) { pk.innerHTML = '<p>' + esc(e.message) + '</p>'; });
     }
     [].forEach.call(b.querySelectorAll('[data-k]'), function (x) { x.onclick = function () { S2.kind = x.getAttribute('data-k'); seg(); search(); }; });
     b.querySelector('[data-s]').onclick = search;
@@ -497,7 +548,11 @@
     ok.onclick = function () {
       if (!S2.pick) return;
       ok.disabled = true; b.querySelector('.err').textContent = '';
-      api('POST', '/api/files/scrape', { root: st.root.id, path: rel, kind: S2.kind, id: S2.pick.id }).then(function (j) {
+      var body = { root: st.root.id, path: rel, kind: S2.kind, id: S2.pick.id };
+      if (S2.sel) ['poster', 'fanart', 'logo'].forEach(function (k) { body[k] = S2.on[k] ? (S2.sel[k] || '') : ''; });
+      if (S2.on) { body.nfo = S2.on.nfo; body.seasons = S2.on.seasons; body.episodes = S2.on.episodes; }
+      pk.hidden = true;
+      api('POST', '/api/files/scrape', body).then(function (j) {
         res.innerHTML = '<p>Récupération de « ' + esc(S2.pick.title) + ' »…</p><div class="bar2"><i></i></div><p class="sc-st"></p>';
         (function poll() {
           api('GET', '/api/files/scrape/status?job=' + j.id).then(function (x) {
