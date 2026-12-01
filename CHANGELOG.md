@@ -1,5 +1,10 @@
 # Changements
 
+## Remix 56 (branche remix, serveur seul) — fenêtre « Déplacer » lisible
+
+- Gestionnaire de fichiers : dans la fenêtre « Déplacer », le chemin de destination s'étirait en une grande zone
+  vide qui repoussait la liste des dossiers en bas ; il tient maintenant sur une ligne, la liste juste en dessous.
+
 ## Remix 55 (branche remix, serveur seul) — infos TMDB aux noms standard
 
 - Film : toujours movie.nfo, poster.jpg, fanart.jpg, clearlogo.png (noms reconnus par Jellyfin, Plex et Kodi,

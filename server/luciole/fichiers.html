@@ -84,6 +84,7 @@
   .dlg { width:min(520px, 94vw); max-height:86vh; overflow:auto; padding:22px; border-radius:16px; background:var(--panel); border:1px solid var(--line); display:flex; flex-direction:column; gap:12px; }
   .dlg h2 { margin:0; font-size:18px; }
   .dlg > * { flex-shrink:0; }
+  .dlg .crumbs { flex:none; min-width:0; color:var(--soft); }   /* chemin de destination : une ligne, pas une colonne étirée */
   .dlg p { margin:0; color:var(--soft); }
   .dlg .row { display:flex; gap:10px; justify-content:flex-end; margin-top:6px; }
   .pick { border:1px solid var(--line); border-radius:10px; max-height:300px; overflow:auto; }
