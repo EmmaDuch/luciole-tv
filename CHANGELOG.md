@@ -1,5 +1,12 @@
 # Changements
 
+## Remix 55 (branche remix, serveur seul) — infos TMDB aux noms standard
+
+- Film : toujours movie.nfo, poster.jpg, fanart.jpg, clearlogo.png (noms reconnus par Jellyfin, Plex et Kodi,
+  valables pour toutes les versions du film).
+- La médiathèque de Luciole lit aussi « movie.nfo » quand il n'y a pas de .nfo au nom de la vidéo
+  (les images poster.jpg, fanart.jpg, clearlogo.png étaient déjà lues).
+
 ## Remix 54 (branche remix, serveur seul) — infos TMDB d'un film en plusieurs versions
 
 - Un dossier de film avec plusieurs vidéos (4K, 1080p, SD…) reçoit des noms communs à toutes les versions :

@@ -200,7 +200,10 @@ def read_nfo(video_path):
     """Fiche Kodi/tinyMediaManager déposée à côté du fichier, si elle existe."""
     nfo = os.path.splitext(video_path)[0] + ".nfo"
     if not os.path.isfile(nfo):
-        return None
+        # nom standard (Jellyfin, Plex, Kodi) : « movie.nfo » dans le dossier du film
+        nfo = os.path.join(os.path.dirname(video_path), "movie.nfo")
+        if not os.path.isfile(nfo):
+            return None
     try:
         root = ET.parse(nfo).getroot()
     except Exception:
