@@ -31,6 +31,7 @@
   .gate-box h1 { margin:0; font-size:22px; }
   .gate-box p { margin:0; color:var(--soft); }
   .gate-box input { text-align:center; letter-spacing:.5em; font-size:22px; height:52px; }
+  .gate-box input::placeholder { letter-spacing:normal; font-size:15px; color:var(--muted); }   /* l'espacement des chiffres coupait le texte d'aide */
   .err { color:var(--red); min-height:20px; font-size:14px; }
 
   /* application */
@@ -190,7 +191,7 @@
       $('gTitle').textContent = d.has_code ? 'Fichiers' : 'Choisir un code';
       $('gText').textContent = d.has_code ? 'Tapez le code du gestionnaire de fichiers.' :
         'Première visite : choisissez un code de 4 à 8 chiffres. Il sera demandé à chaque nouveau navigateur.';
-      $('gCode2').hidden = d.has_code; $('gCode2').placeholder = 'Encore une fois';
+      $('gCode2').hidden = d.has_code; $('gCode2').placeholder = 'Retapez le code'; $('gCode').placeholder = d.has_code ? 'Code' : 'Nouveau code';
       $('gBtn').textContent = d.has_code ? 'Entrer' : 'Enregistrer le code';
       $('gCode').value = ''; $('gCode2').value = ''; $('gCode').focus();
     }).catch(function (e) { $('gErr').textContent = e.message; });

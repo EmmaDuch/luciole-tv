@@ -1,5 +1,9 @@
 # Changements
 
+## Remix 46 (branche remix, serveur seul) — page du code des fichiers
+
+- Le texte d'aide des cases du code n'est plus coupé (« Nouveau code », « Retapez le code »).
+
 ## Remix 45 (branche remix, serveur seul) — gestionnaire de fichiers
 
 - Nouvelle page **/fichiers** (pas de lien dans le menu) : dossiers de Luciole (téléchargements, enregistrements,
