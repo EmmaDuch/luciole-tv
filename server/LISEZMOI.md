@@ -595,3 +595,11 @@ Pour l'appli TV, et pour qui voudrait s'en servir ailleurs. Tout est en JSON.
 
 Les identifiants des chaînes, films, séries et épisodes sont propres à Luciole :
 `numéro de l'abonnement × 10 000 000 000 + identifiant du fournisseur`. Les catégories s'écrivent `abonnement:identifiant`.
+
+
+## Gestionnaire de fichiers
+
+La page `http://<adresse du serveur>:8765/fichiers` n'a pas de lien dans le menu. Elle donne accès aux dossiers de
+Luciole et aux partages montés (parcourir, télécharger, renommer, déplacer, supprimer, envoyer), et au dossier de
+travail du serveur en lecture seule. La base de données, la configuration et les identifiants n'y apparaissent jamais.
+Un code de 4 à 8 chiffres est choisi à la première visite.

@@ -5,6 +5,7 @@ Lancement : python3 -m luciole.server
 import base64
 import gzip
 import json
+import mimetypes
 import logging
 import os
 import re
@@ -17,7 +18,7 @@ import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import UA, __version__, relay, artwork, backups, downloads, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
+from . import UA, __version__, relay, artwork, backups, downloads, files, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
 from .common import CONFIG_PATH, connect, load_config, merge_hosts, norm, now, simp, title_key, to_float, to_int, year_of
 from .filters import visible
 from .images import ImageCache
@@ -58,6 +59,9 @@ class ApiError(Exception):
     def __init__(self, status, message):
         super().__init__(message)
         self.status = status
+
+
+files.ApiError = ApiError           # le gestionnaire de fichiers répond avec les mêmes erreurs
 
 
 _QUALITY = re.compile(r"\b(4K|UHD|FHD|HD|SD)\b", re.IGNORECASE)
@@ -102,6 +106,7 @@ class Luciole:
         self.media_job = None
         self.converter = convert.Converter(cfg)
         self.dl = downloads.Manager(self)       # téléchargements et enregistrements, sur le serveur
+        self.files = files.Files(self)          # page /fichiers
         self.watcher = None
         manual.publish(self.db)
         filters.apply(self.db, cfg)  # la config a pu changer depuis la dernière synchro
@@ -2019,6 +2024,48 @@ class Luciole:
             d["beat"] = str(src)
         return d
 
+    # ---------- gestionnaire de fichiers (page /fichiers, sans lien dans le menu, protégée par un code) ----------
+    def files_state(self, q):
+        ok = False
+        try:
+            self.files.check(q.get("_ftok")); ok = True
+        except ApiError:
+            pass
+        return {"has_code": self.files.has_code(), "ok": ok}
+
+    def files_setcode(self, q, body):
+        return {"token": self.files.set_code(body.get("code"), q.get("_ftok"))}
+
+    def files_login(self, q, body):
+        return {"token": self.files.login(body.get("code"))}
+
+    def files_roots(self, q):
+        self.files.check(q.get("_ftok"))
+        return {"roots": [{k: r[k] for k in ("id", "label", "kind", "ro")} for r in self.files.roots()]}
+
+    def files_list(self, q):
+        self.files.check(q.get("_ftok"))
+        return self.files.listing(q.get("root"), q.get("path"))
+
+    def files_op(self, q, body):
+        self.files.check(q.get("_ftok"))
+        op, rid, rel = body.get("op"), body.get("root"), body.get("path")
+        try:
+            if op == "mkdir":
+                r = self.files.mkdir(rid, rel, body.get("name"))
+            elif op == "rename":
+                r = self.files.rename(rid, rel, body.get("name"))
+            elif op == "move":
+                r = self.files.move(rid, rel, body.get("to_root"), body.get("to_path"))
+            elif op == "delete":
+                r = self.files.delete(rid, rel)
+            else:
+                raise ApiError(400, "action inconnue")
+        except OSError as e:
+            raise ApiError(500, "le système a refusé : %s" % (e.strerror or e))
+        log.info("fichiers : %s %s/%s%s", op, rid, rel, (" -> " + str(body.get("name") or body.get("to_path") or "")) if op in ("rename", "move") else "")
+        return r
+
     # ---------- sources de secours d'une chaîne ----------
     def live_sources(self, q):
         cid = to_int(q.get("id"))
@@ -3005,6 +3052,12 @@ ROUTES = {
     ("GET", "/api/series/detail"): "series",
     ("GET", "/api/search"): "search",
     ("GET", "/api/play"): "play",
+    ("GET", "/api/files/state"): "files_state",
+    ("POST", "/api/files/code"): "files_setcode",
+    ("POST", "/api/files/login"): "files_login",
+    ("GET", "/api/files/roots"): "files_roots",
+    ("GET", "/api/files/list"): "files_list",
+    ("POST", "/api/files/op"): "files_op",
     ("GET", "/api/live/sources"): "live_sources",
     ("POST", "/api/live/sources"): "live_sources_set",
     ("POST", "/api/live/fail"): "live_fail",
@@ -3081,6 +3134,7 @@ STATIC = {"/reglages.js": PAGE_JS, "/i18n.js": (Path(__file__).with_name("i18n.j
           "/webplayer.js": (Path(__file__).with_name("webplayer.js")).read_text(encoding="utf-8")}
 TRAILER_PAGE = (Path(__file__).with_name("trailer.html")).read_text(encoding="utf-8")
 SETUP_PAGE = (Path(__file__).with_name("assistant.html")).read_text(encoding="utf-8")
+FILES_PAGE = (Path(__file__).with_name("fichiers.html")).read_text(encoding="utf-8")
 
 
 MEDIA_MIME = {".mkv": "video/x-matroska", ".mp4": "video/mp4", ".m4v": "video/mp4", ".avi": "video/x-msvideo",
@@ -3121,7 +3175,7 @@ def make_handler(app):
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Luciole-Token, X-Luciole-Unlock, X-Luciole-Admin")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Luciole-Token, X-Luciole-Unlock, X-Luciole-Admin, X-Files-Token")
             self.send_header("Access-Control-Max-Age", "86400")
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -3133,11 +3187,12 @@ def make_handler(app):
             # Le corps d'un POST est toujours lu ici, même quand la réponse n'en a pas besoin (/relay/stop, 401, 404) :
             # laissé dans la connexion (keep-alive), il se collait devant la requête suivante (« Unsupported method ('{}GET') »).
             self._raw = b""
-            if self.command in ("POST", "DELETE", "PUT") and url.path != "/api/art/upload":
+            q["_ftok"] = self.headers.get("X-Files-Token") or q.pop("ft", None)
+            if self.command in ("POST", "DELETE", "PUT") and url.path not in ("/api/art/upload", "/files/put"):
                 length = to_int(self.headers.get("Content-Length"))
                 self._raw = self.rfile.read(length) if length and length > 0 else b""
             if token and token not in (self.headers.get("X-Luciole-Token"), q.get("token")):
-                if url.path == "/api/art/upload":
+                if url.path in ("/api/art/upload", "/files/put"):
                     self.close_connection = True   # l'image n'a pas été lue : on ferme plutôt que de la laisser traîner
                 return self._json(401, {"error": "jeton manquant ou incorrect"})
             # code parental : la page des réglages voit tout ; le téléviseur, seulement s'il a ouvert les verrous
@@ -3154,6 +3209,12 @@ def make_handler(app):
                 return self._page(PAGE)
             if url.path in ("/assistant", "/assistant/") and self.command == "GET":
                 return self._page(SETUP_PAGE)
+            if url.path in ("/fichiers", "/fichiers/") and self.command == "GET":
+                return self._page(FILES_PAGE)
+            if url.path == "/files/get" and self.command in ("GET", "HEAD"):
+                return self._files_get(q)
+            if url.path == "/files/put" and self.command == "PUT":
+                return self._files_put(q)
             if url.path == "/favicon.ico":
                 self._headers(204, "image/x-icon", 0)
                 return
@@ -3423,6 +3484,8 @@ def make_handler(app):
             start, end = rg
             mime = MEDIA_MIME.get("." + (row["ext"] or "mkv").lower(), "application/octet-stream")
             extra = {"Accept-Ranges": "bytes", "Cache-Control": "no-store"}
+            if getattr(self, "_dl_name", None):
+                extra["Content-Disposition"] = self._dl_name; self._dl_name = None
             if self.headers.get("Range"):
                 extra["Content-Range"] = "bytes %d-%d/%d" % (start, end, size)
             self._headers(206 if self.headers.get("Range") else 200, mime, end - start + 1, extra)
@@ -3471,8 +3534,11 @@ def make_handler(app):
             if rg is None:
                 return
             start, end = rg
-            mime = MEDIA_MIME.get(os.path.splitext(path)[1].lower(), "application/octet-stream")
+            mime = (MEDIA_MIME.get(os.path.splitext(path)[1].lower()) or mimetypes.guess_type(path)[0]
+                    or "application/octet-stream")
             extra = {"Accept-Ranges": "bytes", "Cache-Control": "no-store"}
+            if getattr(self, "_dl_name", None):
+                extra["Content-Disposition"] = self._dl_name; self._dl_name = None
             if self.headers.get("Range"):
                 extra["Content-Range"] = "bytes %d-%d/%d" % (start, end, size)
             self._headers(206 if self.headers.get("Range") else 200, mime, end - start + 1, extra)
@@ -3490,6 +3556,48 @@ def make_handler(app):
                         left -= len(chunk)
             except (BrokenPipeError, ConnectionResetError):
                 pass
+
+        def _files_get(self, q):
+            try:
+                app.files.check(q.get("_ftok"))
+                path = app.files.file_path(q.get("root"), q.get("path"))
+            except ApiError as e:
+                return self._json(e.status, {"error": str(e)})
+            if q.get("dl"):
+                name = os.path.basename(path)
+                self._dl_name = "attachment; filename*=UTF-8''" + urllib.parse.quote(name)
+            return self._file(path)
+
+        def _files_put(self, q):
+            """Envoi d'un fichier : le corps est le fichier lui-même, écrit au fur et à mesure (jamais tout en mémoire)."""
+            length = to_int(self.headers.get("Content-Length"))
+            try:
+                app.files.check(q.get("_ftok"))
+                target = app.files.upload_target(q.get("root"), q.get("path"), q.get("name"))
+            except ApiError as e:
+                self.close_connection = True
+                return self._json(e.status, {"error": str(e)})
+            part = target + ".envoi-luciole"
+            try:
+                with open(part, "wb") as f:
+                    left = length or 0
+                    while left > 0:
+                        chunk = self.rfile.read(min(1048576, left))
+                        if not chunk:
+                            raise OSError("envoi interrompu")
+                        f.write(chunk)
+                        left -= len(chunk)
+                os.rename(part, target)
+            except OSError as e:
+                self.close_connection = True
+                try:
+                    os.remove(part)
+                except OSError:
+                    pass
+                log.info("fichiers : envoi de %s interrompu (%s)", q.get("name"), e)
+                return self._json(500, {"error": "envoi interrompu : %s" % (getattr(e, "strerror", None) or e)})
+            log.info("fichiers : envoi %s/%s/%s (%d octets)", q.get("root"), q.get("path") or "", q.get("name"), length or 0)
+            return self._json(200, {"ok": True})
 
         def _media(self, raw):
             """Sert un fichier de la médiathèque, en gérant les sauts dans le flux."""
@@ -3544,7 +3652,7 @@ def make_handler(app):
             self._headers(200, mime, len(data), {"Cache-Control": "public, max-age=2592000, immutable"})
             self.wfile.write(data)
 
-        do_GET = do_POST = do_DELETE = do_HEAD = _handle
+        do_GET = do_POST = do_DELETE = do_HEAD = do_PUT = _handle
 
     return Handler
 

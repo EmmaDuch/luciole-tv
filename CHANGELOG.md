@@ -1,5 +1,17 @@
 # Changements
 
+## Remix 45 (branche remix, serveur seul) — gestionnaire de fichiers
+
+- Nouvelle page **/fichiers** (pas de lien dans le menu) : dossiers de Luciole (téléchargements, enregistrements,
+  films et séries gardés) et partages montés. Parcourir, lire une vidéo ou une image, télécharger, renommer,
+  déplacer (y compris d'un partage à l'autre), nouveau dossier, supprimer (avec confirmation), envoyer des fichiers
+  (glisser-déposer, barre de progression).
+- Le dossier de travail du serveur (/var/lib/luciole) est visible **en lecture seule**, sans la base de données,
+  la configuration ni les identifiants des partages. /etc/luciole n'est jamais accessible. Chemins vérifiés (pas de
+  sortie par « .. » ni par un lien).
+- Protégée par un **code de 4 à 8 chiffres** choisi à la première visite (gardé haché ; 5 essais faux = 5 minutes
+  d'attente) ; le navigateur le retient 30 jours. Changement du code depuis la page.
+
 ## Remix 44 (branche remix, serveur seul) — lueur du bloc direct sans bords
 
 - Page web : la lueur derrière l'image de la chaîne n'est plus coupée en haut et en bas par son bloc ; elle déborde
