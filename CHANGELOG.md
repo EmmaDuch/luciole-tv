@@ -1,5 +1,10 @@
 # Changements
 
+## Remix 54 (branche remix, serveur seul) — infos TMDB d'un film en plusieurs versions
+
+- Un dossier de film avec plusieurs vidéos (4K, 1080p, SD…) reçoit des noms communs à toutes les versions :
+  movie.nfo, poster.jpg, fanart.jpg, clearlogo.png. Avec une seule vidéo, les noms suivent toujours la vidéo.
+
 ## Remix 53 (branche remix, serveur seul) — infos TMDB : noms comme la vidéo, choix des fichiers et des images
 
 - Film : les fichiers sont nommés d'après la vidéo : « Titre (2002) {tmdb-170}-poster.jpg », « -fanart.jpg »,

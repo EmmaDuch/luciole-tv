@@ -475,7 +475,7 @@
   function scrapeBox(it, rel) {
     var S2 = { kind: '', pick: null };
     var b = dlg('<h2>Infos TMDB · ' + esc(it.name) + '</h2>' +
-      '<p>Choisissez le bon titre, puis les images. Les anciennes images et les anciens .nfo du dossier seront supprimés puis remplacés. Film : fichiers nommés comme la vidéo (« Titre (2002)-poster.jpg », « Titre (2002).nfo »). Série : tvshow.nfo, poster.jpg, fanart.jpg, clearlogo.png, affiches des saisons, .nfo et vignette de chaque épisode. Les vidéos et les sous-titres ne sont pas touchés.</p>' +
+      '<p>Choisissez le bon titre, puis les images. Les anciennes images et les anciens .nfo du dossier seront supprimés puis remplacés. Film : fichiers nommés comme la vidéo (« Titre (2002)-poster.jpg », « Titre (2002).nfo ») ; avec plusieurs versions dans le dossier, noms communs (movie.nfo, poster.jpg…). Série : tvshow.nfo, poster.jpg, fanart.jpg, clearlogo.png, affiches des saisons, .nfo et vignette de chaque épisode. Les vidéos et les sous-titres ne sont pas touchés.</p>' +
       '<div class="sc-bar"><div class="seg"><button data-k="movie">Film</button><button data-k="tv">Série</button></div>' +
       '<input class="edit" data-q placeholder="Titre à chercher"><button class="btn" data-s>Chercher</button></div>' +
       '<div class="sc-res">Recherche…</div><div class="sc-pick" hidden></div><div class="err"></div>' +

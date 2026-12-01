@@ -1,7 +1,8 @@
 """Infos TMDB écrites dans le dossier d'un film ou d'une série (gestionnaire de fichiers, remix 50).
 
 Noms Kodi / Jellyfin :
-  film   : movie.nfo, poster.jpg, fanart.jpg, clearlogo.png
+  film   : une vidéo : <vidéo>.nfo, <vidéo>-poster.jpg, -fanart.jpg, -clearlogo.png
+           plusieurs versions : movie.nfo, poster.jpg, fanart.jpg, clearlogo.png
   série  : tvshow.nfo, poster.jpg, fanart.jpg, clearlogo.png, seasonNN-poster.jpg,
            et pour chaque épisode trouvé (SxxEyy ou 1x02 dans le nom) : <nom de l'épisode>.nfo et <nom>-thumb.jpg
 Avant d'écrire, les anciennes images et les anciens .nfo du dossier (et des dossiers de saison) sont supprimés.
@@ -195,9 +196,10 @@ class Scraper:
         nfo += _x("uniqueid", tid, type="tmdb", default="true") + _x("uniqueid", d.get("imdb_id"), type="imdb")
         nfo += _x("tmdbid", tid) + _x("imdbid", d.get("imdb_id"))
         nfo += _actors(cr, orig) + "</movie>\n"
-        # noms d'après le fichier vidéo (le plus gros s'il y en a plusieurs) : « Titre (2002)-poster.jpg », « Titre (2002).nfo »
+        # une seule vidéo : noms d'après elle, « Titre (2002)-poster.jpg », « Titre (2002).nfo »
         vids = sorted((e for e in os.scandir(folder) if e.is_file() and VIDEO.search(e.name)), key=lambda e: -e.stat().st_size)
-        base = os.path.join(folder, os.path.splitext(vids[0].name)[0]) if vids else None
+        # plusieurs versions (4K, 1080p, SD…) dans le dossier : noms communs, valables pour toutes (movie.nfo, poster.jpg…)
+        base = os.path.join(folder, os.path.splitext(vids[0].name)[0]) if len(vids) == 1 else None
         name = (lambda suffix, std: base + suffix) if base else (lambda suffix, std: os.path.join(folder, std))
         if opts.get("nfo", True):
             self._put(name(".nfo", "movie.nfo"), nfo, job)
