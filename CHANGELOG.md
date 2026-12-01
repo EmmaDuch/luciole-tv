@@ -1,5 +1,10 @@
 # Changements
 
+## Remix 47 (branche remix, serveur seul) — où est rangé un téléchargement
+
+- Page web › Téléchargements : un téléchargement terminé affiche « Rangé dans Films gardés › Titre », avec un lien qui
+  ouvre ce dossier dans le gestionnaire de fichiers ; « Était rangé dans… » si le fichier a été déplacé ou supprimé.
+
 ## Remix 46 (branche remix, serveur seul) — page du code des fichiers
 
 - Le texte d'aide des cases du code n'est plus coupé (« Nouveau code », « Retapez le code »).

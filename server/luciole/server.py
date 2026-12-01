@@ -2291,6 +2291,8 @@ class Luciole:
                                "ORDER BY (state IN ('fini','annule')), id DESC LIMIT 300").fetchall()
         provs = {r["src"]: r["name"] for r in self.db.execute("SELECT src, name FROM provider")}
         jobs = []
+        dl_base = downloads.get_dir(self.db, downloads.DL_KEY)
+        froots = None
         for r in rows:
             j = {"id": r["id"], "kind": r["kind"], "title": r["title"], "state": r["state"], "reason": r["reason"] or "",
                  "error": r["error"] or "", "size": r["size"] or 0, "done": r["done"] or 0,
@@ -2299,6 +2301,22 @@ class Luciole:
                  "provider": provs.get(r["src"], ""), "watch": bool(r["watch"]), "keep": r["keep"] or "",
                  "force": bool(r["force"]), "ref": r["ref"], "series": r["series"], "season": r["season"],
                  "episode": r["episode"], "ext": r["ext"] or ""}
+            if r["state"] == "fini" and r["dest"]:
+                # où le fichier a été rangé : dossier connu du gestionnaire de fichiers (lien vers /fichiers)
+                if froots is None:
+                    try:
+                        froots = [x for x in self.files.roots() if not x["ro"]]
+                    except Exception:
+                        froots = []
+                full = os.path.realpath(r["dest"] if os.path.isabs(r["dest"]) else os.path.join(dl_base or "", r["dest"]))
+                best = None
+                for fr in froots:
+                    if full.startswith(fr["path"] + os.sep) and (not best or len(fr["path"]) > len(best["path"])):
+                        best = fr
+                if best:
+                    rel = os.path.relpath(os.path.dirname(full), best["path"])
+                    j["where"] = {"root": best["id"], "label": best["label"], "dir": "" if rel == "." else rel,
+                                  "exists": os.path.exists(full)}
             if r["watch"]:
                 rs = self.dl.got(r["id"])
                 if rs:

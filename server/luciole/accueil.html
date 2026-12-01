@@ -404,6 +404,9 @@
     background:rgba(0,0,0,.85); color:#fff; font-size:13px; font-variant-numeric:tabular-nums; pointer-events:none; white-space:nowrap; }
   .pm-seek.off { cursor:default; opacity:.5; }
 
+  .dl-where { display:block; margin-top:2px; }
+  .dl-where a { color:var(--accent); text-decoration:none; }
+  .dl-where a:hover { text-decoration:underline; }
 </style>
 <link rel="stylesheet" href="remix.css">
 </head>
@@ -987,7 +990,11 @@
       else acts += '<button class="btn" data-da="remove" data-id="' + j.id + '">' + tr('Retirer') + '</button>';
     }
     return '<div class="dlr st-' + j.state + '"><div class="dlt"><b>' + (j.watch ? '▶ ' : '⤓ ') + esc(j.title) + '</b><small>' + esc(bits.filter(Boolean).join(' · ')) +
-      (j.state === 'fini' && !j.watch ? ' · ' + esc(j.dest) : '') + '</small>' +
+      (j.state === 'fini' && !j.where && !j.watch ? ' · ' + esc(j.dest) : '') + '</small>' +
+      // rangé où ? lien direct vers le dossier dans le gestionnaire de fichiers
+      (j.state === 'fini' && j.where ? '<small class="dl-where">' + (j.where.exists ? tr('Rangé dans') : tr('Était rangé dans')) + ' <a href="/fichiers#' +
+        encodeURIComponent(j.where.root + ':/' + j.where.dir) + '" target="_blank">' + esc([tr(j.where.label)].concat(j.where.dir ? j.where.dir.split('/') : []).join(' › ')) +
+        '</a>' + (j.where.exists ? '' : ' · ' + tr('fichier déplacé ou supprimé depuis')) + '</small>' : '') +
       (j.state === 'encours' || (j.state === 'attente' && j.done) ? '<div class="pbar"><i style="width:' + pct + '%"></i></div>' : '') + '</div>' + acts + '</div>';
   }
   function schedRow(x, now) {
