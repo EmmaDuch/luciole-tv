@@ -47,7 +47,7 @@
   .root .lk { margin-left:auto; font-size:11px; color:var(--muted); }
   main { display:flex; flex-direction:column; min-width:0; }
   .top { display:flex; align-items:center; gap:10px; padding:14px 20px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
-  .crumbs { display:flex; align-items:center; gap:4px; flex:1; min-width:200px; overflow:hidden; font-size:16px; }
+  .crumbs { display:flex; align-items:center; gap:4px; flex:1 1 360px; min-width:200px; flex-wrap:wrap; overflow:hidden; font-size:16px; }
   .crumbs button { border:0; background:none; cursor:pointer; padding:4px 6px; border-radius:6px; color:var(--soft); white-space:nowrap; }
   .crumbs button:hover { background:var(--card); color:var(--txt); }
   .crumbs button:last-child { color:var(--txt); font-weight:700; }
@@ -95,6 +95,26 @@
             font:13px/1.45 ui-monospace, "DejaVu Sans Mono", Consolas, monospace; white-space:pre; tab-size:4; color:#DDE3DF; }
   pre.txt.wrap { white-space:pre-wrap; word-break:break-word; }
   pre.txt.nfo { line-height:1.15; font-size:12.5px; }   /* les cadres ASCII art des .nfo se raccordent */
+  .dlg.wide { width:min(820px, 96vw); }
+  .vinfo h3 { margin:16px 0 6px; font-size:15px; color:var(--accent); }
+  table.kv th { width:150px; text-align:left; font-weight:500; color:var(--muted); padding:4px 10px 4px 0; position:static; background:none; border:0; font-size:14px; }
+  table.kv td, table.list2 td { padding:4px 10px 4px 0; border:0; font-size:14px; }
+  table.list2 td:first-child { color:var(--muted); width:26px; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--card2); font-size:12px; color:var(--soft); }
+  .sc-bar { display:flex; gap:8px; align-items:center; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; flex:none; }
+  .seg button { height:36px; padding:0 14px; border:0; background:none; cursor:pointer; color:var(--soft); }
+  .seg button.on { background:rgba(var(--accent-rgb),.16); color:var(--accent); }
+  .sc-res { display:flex; flex-direction:column; gap:6px; max-height:46vh; overflow:auto; }
+  .sc-it { display:flex; gap:12px; padding:8px; border:1px solid var(--line); border-radius:12px; background:none; cursor:pointer; text-align:left; }
+  .sc-it:hover { border-color:rgba(var(--accent-rgb),.5); }
+  .sc-it.on { border-color:var(--accent); background:rgba(var(--accent-rgb),.08); }
+  .sc-it img, .sc-it .noimg { width:54px; height:81px; object-fit:cover; border-radius:6px; flex:none; background:var(--card2); }
+  .sc-it span { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .sc-it small { color:var(--muted); }
+  .sc-it em { font-style:normal; font-size:13px; color:var(--soft); }
+  .bar2 { height:6px; border-radius:6px; background:var(--card2); overflow:hidden; }
+  .bar2 i { display:block; height:100%; width:0; background:var(--accent); transition:width .3s; }
   @media (max-width: 760px) { #app.on { grid-template-columns:1fr; } aside { display:none; } td.dt { display:none; } }
 </style>
 </head>
@@ -121,6 +141,7 @@
       <span class="disk" id="disk"></span>
       <button class="btn" id="bMkdir" title="Nouveau dossier"></button>
       <button class="btn" id="bUp" title="Envoyer des fichiers"></button>
+      <button class="btn" id="bTmdb" title="Infos TMDB pour ce dossier : affiche, fond, logo, .nfo"></button>
       <button class="btn" id="bRefresh" title="Actualiser"></button>
       <button class="btn" id="bCode" title="Changer le code"></button>
       <input type="file" id="fileIn" multiple hidden>
@@ -150,7 +171,9 @@
     del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', plus: '<path d="M12 5v14M5 12h14"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>', key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
     disk: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h.01"/>', home: '<path d="M4 11l8-7 8 7v9H4z"/>',
-    server: '<rect x="4" y="4" width="16" height="7" rx="1"/><rect x="4" y="13" width="16" height="7" rx="1"/>'
+    server: '<rect x="4" y="4" width="16" height="7" rx="1"/><rect x="4" y="13" width="16" height="7" rx="1"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+    tmdb: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>'
   };
   function svg(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICO[n] + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -241,6 +264,7 @@
     history.replaceState(null, '', '#' + encodeURIComponent(root.id + ':/' + st.path));
     $('roNote').hidden = !root.ro;
     ['bMkdir', 'bUp'].forEach(function (id) { $(id).disabled = !!root.ro; });
+    $('bTmdb').hidden = !!root.ro || !st.path;
     $('tbl').innerHTML = '<div class="empty">Chargement…</div>';
     api('GET', '/api/files/list?root=' + encodeURIComponent(root.id) + '&path=' + encodeURIComponent(st.path)).then(draw)
       .catch(function (e) { $('tbl').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
@@ -257,6 +281,10 @@
       b.onclick = function () { open(st.root, parts.slice(0, i + 1).join('/')); }; c.appendChild(b);
     });
     $('disk').textContent = d.disk ? size(d.disk.free) + ' libres sur ' + size(d.disk.total) : '';
+    // « Infos TMDB » seulement dans le dossier d'un film ou d'une série (une vidéo ou des dossiers de saison dedans)
+    $('bTmdb').hidden = !!st.root.ro || !d.path || !d.items.some(function (x) {
+      return x.dir ? /^(saison|season|s)\s*\d+|^specials?$/i.test(x.name) : kind(x.name) === 'video';
+    });
     if (!d.items.length) { $('tbl').innerHTML = '<div class="empty">Dossier vide' + (st.root.ro ? '' : ' — déposez des fichiers ici pour les envoyer') + '</div>'; return; }
     var ro = st.root.ro;
     $('tbl').innerHTML = '<table><thead><tr><th>Nom</th><th>Taille</th><th>Modifié</th><th></th></tr></thead><tbody>' +
@@ -264,6 +292,8 @@
         var k = it.dir ? 'folder' : kind(it.name);
         return '<tr class="it' + (it.dir ? ' dir' : '') + '" data-i="' + i + '"><td class="nm" data-a="open"><span class="ic">' + svg(k) + '</span>' + esc(it.name) + '</td>' +
           '<td class="sz">' + (it.dir ? '' : size(it.size)) + '</td><td class="dt">' + date(it.mtime) + '</td><td class="act">' +
+          (k === 'video' ? '<button class="mini" data-a="info" title="Infos de la vidéo">' + svg('info') + '</button>' : '') +
+          (it.dir && !ro ? '<button class="mini" data-a="tmdb" title="Infos TMDB : affiche, fond, logo, .nfo">' + svg('tmdb') + '</button>' : '') +
           (it.dir ? '' : '<button class="mini" data-a="dl" title="Télécharger">' + svg('dl') + '</button>') +
           (ro ? '' : '<button class="mini" data-a="ren" title="Renommer">' + svg('edit') + '</button>' +
             '<button class="mini" data-a="mv" title="Déplacer">' + svg('move') + '</button>' +
@@ -289,6 +319,8 @@
       it.dir ? 'Le dossier et tout ce qu’il contient seront supprimés définitivement du disque.' : 'Le fichier sera supprimé définitivement du disque.',
       'Supprimer', function () { return api('POST', '/api/files/op', { op: 'delete', root: st.root.id, path: rel }); });
     if (act === 'mv') movePick(it, rel);
+    if (act === 'info') videoInfo(it, rel);
+    if (act === 'tmdb') scrapeBox(it, rel);
   };
 
   /* ---------- fenêtres ---------- */
@@ -343,7 +375,8 @@
   function view(it, rel, k) {
     var b = dlg('<h2>' + esc(it.name) + '</h2>' + (k === 'video' ? '<video controls autoplay src="' + esc(fileUrl(rel)) + '"></video>' : '<img alt="" src="' + esc(fileUrl(rel)) + '">') +
       (k === 'video' ? '<p style="font-size:13px">Si la vidéo ne démarre pas (son AC3/DTS, certains MKV), téléchargez-la et ouvrez-la avec mpv.</p>' : '') +
-      '<div class="row"><button class="btn" data-x>Fermer</button></div>');
+      '<div class="row">' + (k === 'video' ? '<button class="btn" data-i>' + svg('info') + 'Infos</button>' : '') + '<button class="btn" data-x>Fermer</button></div>');
+    if (k === 'video') b.querySelector('[data-i]').onclick = function () { videoInfo(it, rel); };
     b.querySelector('.dlg').classList.add('viewer');
     var close = function () { var v = b.querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } b.remove(); };
     b.querySelector('[data-x]').onclick = close;
@@ -382,6 +415,105 @@
     }).catch(function (e) { pre.textContent = e.message; });
   }
 
+  /* ---------- infos techniques d'une vidéo (ffprobe) ---------- */
+  function dur(sec) {
+    sec = Math.round(sec || 0);
+    var h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60;
+    return (h ? h + ' h ' : '') + (h ? (m < 10 ? '0' : '') : '') + m + ' min ' + (x < 10 ? '0' : '') + x + ' s';
+  }
+  function kbps(b) { return b ? (b >= 1e6 ? (b / 1e6).toFixed(1).replace('.', ',') + ' Mb/s' : Math.round(b / 1000) + ' kb/s') : ''; }
+  function resName(w, h) {
+    if (!w) return '';
+    var t = w >= 3800 || h >= 2100 ? '4K' : w >= 1900 || h >= 1060 ? '1080p' : w >= 1260 || h >= 700 ? '720p' : h >= 560 ? '576p' : h >= 470 ? '480p' : h + 'p';
+    return w + ' × ' + h + ' (' + t + ')';
+  }
+  function chans(n, l) { return l ? l.replace('(side)', '') : n === 1 ? 'mono' : n === 2 ? 'stéréo' : n === 6 ? '5.1' : n === 8 ? '7.1' : n ? n + ' canaux' : ''; }
+  var LANGS = { fre: 'français', fra: 'français', fr: 'français', eng: 'anglais', en: 'anglais', ger: 'allemand', deu: 'allemand', spa: 'espagnol',
+    ita: 'italien', dut: 'néerlandais', nld: 'néerlandais', por: 'portugais', jpn: 'japonais', und: '', ara: 'arabe', rus: 'russe', pol: 'polonais', tur: 'turc' };
+  function lang(c) { return c ? (LANGS[c.toLowerCase()] !== undefined ? LANGS[c.toLowerCase()] : c) : ''; }
+  function videoInfo(it, rel) {
+    var b = dlg('<h2>' + esc(it.name) + '</h2><div class="vinfo">Lecture du fichier…</div><div class="row"><button class="btn" data-x>Fermer</button></div>');
+    b.querySelector('.dlg').classList.add('wide');
+    b.querySelector('[data-x]').onclick = function () { b.remove(); };
+    api('GET', '/api/files/info?root=' + encodeURIComponent(st.root.id) + '&path=' + encodeURIComponent(rel)).then(function (d) {
+      var row = function (k, v) { return v ? '<tr><th>' + esc(k) + '</th><td>' + esc(v) + '</td></tr>' : ''; };
+      var h = '<table class="kv">' + row('Durée', dur(d.duration)) + row('Taille', size(d.size)) + row('Débit total', kbps(d.bitrate)) +
+        row('Conteneur', d.format) + row('Titre interne', d.title) + '</table>';
+      d.video.forEach(function (v, i) {
+        h += '<h3>Vidéo' + (d.video.length > 1 ? ' ' + (i + 1) : '') + '</h3><table class="kv">' + row('Résolution', resName(v.width, v.height)) +
+          row('Codec', v.codec + (v.profile ? ' · ' + v.profile : '')) + row('Images/s', v.fps ? String(v.fps).replace('.', ',') : '') +
+          row('HDR', v.hdr || 'non (SDR)') + row('Couleurs', v.pix) + row('Format d’image', v.dar) + row('Débit', kbps(v.bitrate)) + '</table>';
+      });
+      if (d.audio.length) h += '<h3>Son (' + d.audio.length + ')</h3><table class="list2">' + d.audio.map(function (a, i) {
+        return '<tr><td>' + (i + 1) + '</td><td>' + esc(lang(a.lang) || '—') + '</td><td>' + esc(a.codec + (a.profile && a.profile !== a.codec ? ' ' + a.profile : '')) + '</td><td>' +
+          esc(chans(a.channels, a.layout)) + '</td><td>' + esc(kbps(a.bitrate)) + '</td><td>' + esc(a.title) + (a.default ? ' <span class="pill">par défaut</span>' : '') + '</td></tr>';
+      }).join('') + '</table>';
+      if (d.subs.length) h += '<h3>Sous-titres (' + d.subs.length + ')</h3><table class="list2">' + d.subs.map(function (x, i) {
+        return '<tr><td>' + (i + 1) + '</td><td>' + esc(lang(x.lang) || '—') + '</td><td>' + esc(x.codec) + '</td><td>' + esc(x.title) +
+          (x.forced ? ' <span class="pill">forcés</span>' : '') + (x.default ? ' <span class="pill">par défaut</span>' : '') + '</td></tr>';
+      }).join('') + '</table>';
+      else h += '<h3>Sous-titres</h3><p>Aucun sous-titre intégré.</p>';
+      b.querySelector('.vinfo').innerHTML = h;
+    }).catch(function (e) { b.querySelector('.vinfo').textContent = e.message; });
+  }
+
+  /* ---------- infos TMDB écrites dans le dossier (Kodi / Jellyfin) ---------- */
+  function scrapeBox(it, rel) {
+    var S2 = { kind: '', pick: null };
+    var b = dlg('<h2>Infos TMDB · ' + esc(it.name) + '</h2>' +
+      '<p>Choisissez le bon titre. Les anciennes images et les anciens .nfo du dossier' + ' seront supprimés puis remplacés par : affiche, fond, logo et .nfo (noms Kodi / Jellyfin). Les vidéos et les sous-titres ne sont pas touchés.</p>' +
+      '<div class="sc-bar"><div class="seg"><button data-k="movie">Film</button><button data-k="tv">Série</button></div>' +
+      '<input class="edit" data-q placeholder="Titre à chercher"><button class="btn" data-s>Chercher</button></div>' +
+      '<div class="sc-res">Recherche…</div><div class="err"></div>' +
+      '<div class="row"><button class="btn" data-x>Annuler</button><button class="btn pri" data-ok disabled>Remplacer les infos</button></div>');
+    b.querySelector('.dlg').classList.add('wide');
+    var res = b.querySelector('.sc-res'), q = b.querySelector('[data-q]'), ok = b.querySelector('[data-ok]');
+    b.querySelector('[data-x]').onclick = function () { b.remove(); };
+    function seg() { [].forEach.call(b.querySelectorAll('[data-k]'), function (x) { x.classList.toggle('on', x.getAttribute('data-k') === S2.kind); }); }
+    function search() {
+      res.textContent = 'Recherche…'; S2.pick = null; ok.disabled = true;
+      api('GET', '/api/files/scrape/search?root=' + encodeURIComponent(st.root.id) + '&path=' + encodeURIComponent(rel) +
+        (S2.kind ? '&kind=' + S2.kind : '') + (q.value.trim() ? '&q=' + encodeURIComponent(q.value.trim()) : '')).then(function (d) {
+        S2.kind = d.kind; seg();
+        if (!q.value) q.value = d.query + (d.year ? ' (' + d.year + ')' : '');
+        if (!d.results.length) { res.innerHTML = '<p>Rien trouvé sur TMDB. Corrigez le titre ou changez Film / Série.</p>'; return; }
+        res.innerHTML = d.results.map(function (r, i) {
+          return '<button class="sc-it" data-i="' + i + '">' + (r.poster ? '<img src="' + esc(r.poster) + '" alt="" loading="lazy">' : '<span class="noimg"></span>') +
+            '<span><b>' + esc(r.title) + (r.year ? ' (' + esc(r.year) + ')' : '') + '</b>' + (r.original && r.original !== r.title ? '<small>' + esc(r.original) + '</small>' : '') +
+            '<em>' + esc(r.overview.slice(0, 220)) + (r.overview.length > 220 ? '…' : '') + '</em></span></button>';
+        }).join('');
+        res.onclick = function (e) {
+          var x = e.target.closest('[data-i]'); if (!x) return;
+          [].forEach.call(res.querySelectorAll('.sc-it'), function (y) { y.classList.toggle('on', y === x); });
+          S2.pick = d.results[+x.getAttribute('data-i')]; ok.disabled = false;
+        };
+        if (d.results.length === 1) res.querySelector('.sc-it').click();
+      }).catch(function (e) { res.textContent = e.message; });
+    }
+    [].forEach.call(b.querySelectorAll('[data-k]'), function (x) { x.onclick = function () { S2.kind = x.getAttribute('data-k'); seg(); search(); }; });
+    b.querySelector('[data-s]').onclick = search;
+    q.onkeydown = function (e) { if (e.key === 'Enter') search(); };
+    ok.onclick = function () {
+      if (!S2.pick) return;
+      ok.disabled = true; b.querySelector('.err').textContent = '';
+      api('POST', '/api/files/scrape', { root: st.root.id, path: rel, kind: S2.kind, id: S2.pick.id }).then(function (j) {
+        res.innerHTML = '<p>Récupération de « ' + esc(S2.pick.title) + ' »…</p><div class="bar2"><i></i></div><p class="sc-st"></p>';
+        (function poll() {
+          api('GET', '/api/files/scrape/status?job=' + j.id).then(function (x) {
+            res.querySelector('i').style.width = Math.round(x.done / Math.max(1, x.total) * 100) + '%';
+            res.querySelector('.sc-st').textContent = x.written + ' fichier(s) écrit(s), ' + x.removed + ' ancien(s) supprimé(s)';
+            if (x.state === 'encours') return setTimeout(poll, 800);
+            if (x.state === 'erreur') { b.querySelector('.err').textContent = 'Erreur : ' + x.msg; return; }
+            res.querySelector('.sc-st').textContent = 'Terminé : ' + x.written + ' fichier(s) écrit(s), ' + x.removed + ' ancien(s) supprimé(s).';
+            ok.hidden = true; b.querySelector('[data-x]').textContent = 'Fermer';
+            b.querySelector('[data-x]').onclick = function () { b.remove(); reload(); };
+          }).catch(function (e) { b.querySelector('.err').textContent = e.message; });
+        })();
+      }).catch(function (e) { ok.disabled = false; b.querySelector('.err').textContent = e.message; });
+    };
+    search();
+  }
+
   /* ---------- envoi de fichiers ---------- */
   function upload(files) {
     if (!st.root || st.root.ro) return;
@@ -415,6 +547,8 @@
   $('bMkdir').innerHTML = svg('plus') + 'Nouveau dossier';
   $('bUp').innerHTML = svg('up') + 'Envoyer';
   $('bRefresh').innerHTML = svg('refresh');
+  $('bTmdb').innerHTML = svg('tmdb') + 'Infos TMDB';
+  $('bTmdb').onclick = function () { scrapeBox({ name: st.path.split('/').pop() }, st.path); };
   $('bCode').innerHTML = svg('key');
   $('bMkdir').onclick = function () { ask('Nouveau dossier', '', '', 'Créer', function (v) { return api('POST', '/api/files/op', { op: 'mkdir', root: st.root.id, path: st.path, name: v }); }); };
   $('bUp').onclick = function () { $('fileIn').click(); };

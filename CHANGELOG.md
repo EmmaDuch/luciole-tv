@@ -1,5 +1,16 @@
 # Changements
 
+## Remix 50 (branche remix, serveur seul) — infos des vidéos et infos TMDB dans les dossiers
+
+- Gestionnaire de fichiers : bouton ⓘ sur les vidéos (et dans la fenêtre de lecture) : durée, taille, débit,
+  conteneur ; vidéo (résolution, codec, images/s, HDR10/HLG/Dolby Vision) ; pistes son (langue, codec, canaux) et
+  sous-titres intégrés (forcés, par défaut). Lu par ffprobe.
+- Bouton ★ « Infos TMDB » sur un dossier de film ou de série (et en haut d'un tel dossier) : recherche sur TMDB
+  (Film ou Série, titre modifiable), choix du bon titre, puis les anciennes images et anciens .nfo du dossier et des
+  saisons sont supprimés et remplacés, noms Kodi / Jellyfin : movie.nfo ou tvshow.nfo, poster.jpg, fanart.jpg,
+  clearlogo.png, seasonNN-poster.jpg, et pour chaque épisode (SxxEyy ou 1x02) son .nfo et sa vignette -thumb.jpg.
+  Vidéos et sous-titres jamais touchés. Barre de progression.
+
 ## Remix 49 (branche remix, serveur seul) — lire les fichiers texte dans /fichiers
 
 - Gestionnaire de fichiers : un clic sur un .nfo, .txt, .srt, .log, README… l'affiche dans la page (police à chasse

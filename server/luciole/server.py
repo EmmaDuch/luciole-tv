@@ -5,6 +5,7 @@ Lancement : python3 -m luciole.server
 import base64
 import gzip
 import json
+import subprocess
 import mimetypes
 import logging
 import os
@@ -18,7 +19,7 @@ import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import UA, __version__, relay, artwork, backups, downloads, files, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
+from . import UA, __version__, relay, artwork, backups, downloads, files, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
 from .common import CONFIG_PATH, connect, load_config, merge_hosts, norm, now, simp, title_key, to_float, to_int, year_of
 from .filters import visible
 from .images import ImageCache
@@ -107,6 +108,7 @@ class Luciole:
         self.converter = convert.Converter(cfg)
         self.dl = downloads.Manager(self)       # téléchargements et enregistrements, sur le serveur
         self.files = files.Files(self)          # page /fichiers
+        self.scraper = scrape.Scraper(self)     # infos TMDB écrites dans les dossiers (page /fichiers)
         self.watcher = None
         manual.publish(self.db)
         filters.apply(self.db, cfg)  # la config a pu changer depuis la dernière synchro
@@ -2047,6 +2049,85 @@ class Luciole:
         self.files.check(q.get("_ftok"))
         return self.files.listing(q.get("root"), q.get("path"))
 
+    def files_info(self, q):
+        """Infos techniques d'une vidéo (ffprobe lit l'en-tête du fichier)."""
+        self.files.check(q.get("_ftok"))
+        path = self.files.file_path(q.get("root"), q.get("path"))
+        try:
+            r = subprocess.run(["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path],
+                               capture_output=True, timeout=40)
+            info = json.loads(r.stdout or b"{}")
+        except (OSError, subprocess.TimeoutExpired, ValueError) as e:
+            raise ApiError(500, "ffprobe n'a pas pu lire ce fichier : %s" % e)
+        if not info.get("streams"):
+            raise ApiError(400, "ffprobe ne reconnaît pas ce fichier comme une vidéo")
+        f = info.get("format") or {}
+        tags = lambda x: {k.lower(): v for k, v in (x.get("tags") or {}).items()}
+
+        def fps(v):
+            try:
+                a, b = (v or "0/1").split("/")
+                return round(int(a) / int(b), 3) if int(b) else 0
+            except ValueError:
+                return 0
+        out = {"name": os.path.basename(path), "size": to_int(f.get("size")) or os.path.getsize(path),
+               "duration": float(f.get("duration") or 0), "bitrate": to_int(f.get("bit_rate")),
+               "format": f.get("format_long_name") or f.get("format_name") or "", "title": tags(f).get("title", ""),
+               "video": [], "audio": [], "subs": [], "chapters": 0}
+        for st in info["streams"]:
+            t, ct = tags(st), st.get("codec_type")
+            disp = st.get("disposition") or {}
+            if ct == "video" and not disp.get("attached_pic"):
+                trc = st.get("color_transfer") or ""
+                hdr = "Dolby Vision" if any((sd.get("side_data_type") or "").startswith("DOVI") for sd in st.get("side_data_list") or []) else \
+                      "HDR10" if trc == "smpte2084" else "HLG" if trc == "arib-std-b67" else ""
+                out["video"].append({"codec": (st.get("codec_name") or "").upper(), "profile": st.get("profile") or "",
+                                     "width": st.get("width"), "height": st.get("height"), "fps": fps(st.get("avg_frame_rate") or st.get("r_frame_rate")),
+                                     "pix": st.get("pix_fmt") or "", "hdr": hdr, "bitrate": to_int(st.get("bit_rate")) or to_int(t.get("bps")),
+                                     "dar": st.get("display_aspect_ratio") or ""})
+            elif ct == "audio":
+                out["audio"].append({"codec": (st.get("codec_name") or "").upper(), "profile": st.get("profile") or "",
+                                     "channels": st.get("channels") or 0, "layout": st.get("channel_layout") or "",
+                                     "lang": t.get("language", ""), "title": t.get("title", ""), "rate": to_int(st.get("sample_rate")),
+                                     "bitrate": to_int(st.get("bit_rate")) or to_int(t.get("bps")), "default": bool(disp.get("default"))})
+            elif ct == "subtitle":
+                out["subs"].append({"codec": st.get("codec_name") or "", "lang": t.get("language", ""), "title": t.get("title", ""),
+                                    "forced": bool(disp.get("forced")), "default": bool(disp.get("default"))})
+        return out
+
+    def _scrape_dir(self, q, body=None):
+        src = body if body is not None else q
+        self.files.check(q.get("_ftok"))
+        r, full, rel = self.files.resolve(src.get("root"), src.get("path"))
+        if not os.path.isdir(full):
+            raise ApiError(400, "choisissez le dossier du film ou de la série")
+        if body is not None:
+            self.files._writable(r)
+        return full
+
+    def files_scrape_search(self, q):
+        full = self._scrape_dir(q)
+        try:
+            return self.scraper.search(full, q.get("kind"), (q.get("q") or "").strip() or None)
+        except (RuntimeError, medias.TmdbError) as e:
+            raise ApiError(502, str(e))
+
+    def files_scrape(self, q, body):
+        full = self._scrape_dir(q, body)
+        kind = body.get("kind")
+        if kind not in ("movie", "tv") or not to_int(body.get("id")):
+            raise ApiError(400, "choisissez le titre sur TMDB")
+        job = self.scraper.start(full, kind, to_int(body.get("id")))
+        log.info("fichiers : infos TMDB %s %s → %s/%s", kind, body.get("id"), body.get("root"), body.get("path"))
+        return job
+
+    def files_scrape_status(self, q):
+        self.files.check(q.get("_ftok"))
+        j = self.scraper.jobs.get(q.get("job") or "")
+        if not j:
+            raise ApiError(404, "tâche inconnue")
+        return j
+
     def files_op(self, q, body):
         self.files.check(q.get("_ftok"))
         op, rid, rel = body.get("op"), body.get("root"), body.get("path")
@@ -3076,6 +3157,10 @@ ROUTES = {
     ("GET", "/api/files/roots"): "files_roots",
     ("GET", "/api/files/list"): "files_list",
     ("POST", "/api/files/op"): "files_op",
+    ("GET", "/api/files/info"): "files_info",
+    ("GET", "/api/files/scrape/search"): "files_scrape_search",
+    ("POST", "/api/files/scrape"): "files_scrape",
+    ("GET", "/api/files/scrape/status"): "files_scrape_status",
     ("GET", "/api/live/sources"): "live_sources",
     ("POST", "/api/live/sources"): "live_sources_set",
     ("POST", "/api/live/fail"): "live_fail",
