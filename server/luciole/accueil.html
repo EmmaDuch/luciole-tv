@@ -61,6 +61,46 @@
   .nhero:hover .nh-nav { opacity:1; }
   .nh-nav.prev { left:96px; } .nh-nav.next { right:24px; }
   @media (max-width: 900px) { .nh-txt, .nh-dots { left:24px; } .nh-txt h1 { font-size:34px; } }
+
+  /* ---------- guide TV en grille ---------- */
+  .gd-view { display:flex; flex-direction:column; height:calc(100vh - 62px); }
+  .gd-view[hidden] { display:none; }
+  .gd-top { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .gd-sel { height:36px; padding:0 10px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--txt); font:inherit; }
+  .gd-days { display:flex; gap:6px; overflow-x:auto; flex:1; min-width:0; }
+  .gd-days button { flex-shrink:0; padding:7px 14px; border-radius:999px; border:1px solid var(--line); background:none; color:var(--soft); cursor:pointer; font:inherit; font-size:14px; }
+  .gd-days button.on { background:rgba(var(--accent-rgb),.16); border-color:rgba(var(--accent-rgb),.5); color:var(--accent); }
+  .gd-wrap { flex:1; overflow:auto; position:relative; margin:0 0 0 0; border-top:1px solid var(--line); }
+  .gd-grid { position:relative; }
+  .gd-head { position:sticky; top:0; z-index:4; display:flex; height:40px; background:var(--bg); border-bottom:1px solid var(--line); }
+  .gd-corner { position:sticky; left:0; z-index:5; flex:none; width:210px; background:var(--bg); border-right:1px solid var(--line); }
+  .gd-ticks { position:relative; flex:none; }
+  .gd-ticks span { position:absolute; top:0; height:40px; padding:11px 8px; font-size:13px; color:var(--soft); border-left:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .gd-row { display:flex; height:72px; border-bottom:1px solid rgba(255,255,255,.05); }
+  .gd-ch { position:sticky; left:0; z-index:3; flex:none; width:210px; display:flex; align-items:center; gap:10px; padding:0 12px;
+           background:var(--bg); border-right:1px solid var(--line); cursor:pointer; }
+  .gd-ch:hover { background:var(--panel); }
+  .gd-ch .lg { width:48px; height:36px; flex:none; display:flex; align-items:center; justify-content:center; }
+  .gd-ch .lg img { max-width:100%; max-height:100%; object-fit:contain; }
+  .gd-ch .nm { min-width:0; font-weight:600; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .gd-ch .nm small { display:block; font-weight:400; color:var(--muted); font-size:12px; }
+  .gd-line { position:relative; flex:none; }
+  .gd-p { position:absolute; top:4px; bottom:4px; padding:7px 10px; border-radius:8px; background:var(--card); border:1px solid transparent;
+          overflow:hidden; cursor:pointer; text-align:left; color:var(--txt); font:inherit; }
+  .gd-p:hover { border-color:rgba(var(--accent-rgb),.6); background:var(--card2); z-index:2; }
+  .gd-p b { display:block; font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gd-p small { display:block; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gd-p.past { opacity:.55; }
+  .gd-p.air { background:rgba(var(--accent-rgb),.12); }
+  .gd-p.air b { color:var(--accent); }
+  .gd-p.mk::after { content:""; position:absolute; top:8px; right:8px; width:9px; height:9px; border-radius:50%; background:#FF4D57; box-shadow:0 0 8px #FF4D57; }
+  .gd-now { position:absolute; top:0; bottom:0; width:2px; background:var(--accent); z-index:3; pointer-events:none; box-shadow:0 0 10px rgba(var(--accent-rgb),.6); }
+  .gd-empty { padding:40px; color:var(--muted); }
+  .gd-sheet .gd-img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:#111; }
+  .gd-sheet .gd-body { padding:22px 28px 26px; display:flex; flex-direction:column; gap:10px; }
+  .gd-sheet h2 { margin:0; font-size:24px; }
+  .gd-sheet .gd-acts { display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; }
+  .gd-sheet .lv { color:#FF6B72; font-weight:600; }
   /* ---------- tableau de bord ---------- */
   .dash { padding:0 0 70px; }
   .dhero { position:relative; min-height:430px; padding:72px 64px 48px 160px; display:flex; align-items:center;
@@ -459,7 +499,8 @@
     </div>
     <div class="col chans">
       <div class="col-h"><h2 id="chead">Toutes les chaînes</h2><span class="badge-n" id="ccount">0</span>
-        <button class="ibtn" id="sort" title="Trier de A à Z" aria-label="Trier de A à Z">AZ</button></div>
+        <button class="ibtn" id="sort" title="Trier de A à Z" aria-label="Trier de A à Z">AZ</button>
+        <a class="ibtn gd-open" href="#guide" title="Guide TV" aria-label="Guide TV"></a></div>
       <div class="list" id="chans"></div>
     </div>
     <div class="col player">
@@ -501,6 +542,15 @@
     <div class="dl-list" id="sortlist"></div></div>
     <h2 class="dl-h">Téléchargements <span class="muted dl-sub" id="dlwin"></span><button class="btn" id="dlclear" style="margin-left:12px;font-size:12px;padding:4px 10px">Retirer les terminés</button></h2>
     <div class="dl-list" id="dllist"></div>
+  </div>
+  <!-- ================= GUIDE TV EN GRILLE ================= -->
+  <div class="vmain gd-view" id="v-guide" hidden>
+    <div class="vtop gd-top"><h1>Guide TV</h1>
+      <select class="gd-sel" id="gdcat" aria-label="Catégorie"></select>
+      <div class="gd-days" id="gddays"></div>
+      <button class="btn" id="gdnow">Maintenant</button>
+    </div>
+    <div class="gd-wrap" id="gdwrap"><div class="gd-grid" id="gdgrid"></div></div>
   </div>
   <div class="vmain" id="v-rec" hidden>
     <div class="vtop"><h1>Enregistrements</h1><span class="muted" style="margin-left:10px">Sur le serveur</span></div>
@@ -798,6 +848,7 @@
     cat = b.getAttribute('data-cat'); renderCats(); loadChans();
   };
   $('cfind').innerHTML = S.svg('search');
+  document.querySelector('.gd-open').innerHTML = S.svg('guide');
   $('cfind').onclick = function () { $('cq').hidden = !$('cq').hidden; if (!$('cq').hidden) $('cq').focus(); else { $('cq').value = ''; renderCats(); } };
   $('cq').oninput = renderCats;
   $('sort').onclick = function () { sortAz = !sortAz; this.classList.toggle('on', sortAz); renderChans(); };
@@ -1666,14 +1717,145 @@
     }, 280);
   };
 
+
+  /* ================= guide TV en grille : chaînes en lignes, heures en colonnes ================= */
+  var G = { cat: null, day: null, data: null, marks: {}, px: 4 };          // px : pixels par minute
+  function gdDayStart(off) { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off); return d.getTime() / 1000; }
+  function gdInit() {
+    if (G.cat === null) {
+      try { G.cat = localStorage.getItem('luciole.web.guidecat'); } catch (e) {}
+    }
+    return api('GET', '/api/categories?kind=live').then(function (d) {
+      var list = [{ id: 'fav', name: tr('Favoris') }, { id: 'all', name: tr('Toutes les chaînes') }, { id: 'replay', name: tr('Avec replay') }].concat(d);
+      if (!G.cat || !list.some(function (c) { return String(c.id) === G.cat; })) {
+        var bq = d.filter(function (c) { return String(c.id).charAt(0) === 'b'; })[0];          // un bouquet à vous d'abord
+        G.cat = String(bq ? bq.id : 'all');
+      }
+      $('gdcat').innerHTML = list.map(function (c) { return '<option value="' + esc(c.id) + '"' + (String(c.id) === G.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+    });
+  }
+  $('gdcat').onchange = function () { G.cat = this.value; try { localStorage.setItem('luciole.web.guidecat', G.cat); } catch (e) {} gdLoad(true); };
+  function gdDays() {
+    var out = [];
+    for (var off = -1; off <= 6; off++) {
+      var t = gdDayStart(off), k = t * 1000;
+      out.push('<button data-day="' + off + '"' + (off === G.day ? ' class="on"' : '') + '>' +
+        (off === 0 ? tr('Aujourd’hui') : off === 1 ? tr('Demain') : dayName(k)) + '</button>');
+    }
+    $('gddays').innerHTML = out.join('');
+  }
+  $('gddays').onclick = function (e) { var b = e.target.closest('[data-day]'); if (b) { G.day = Number(b.getAttribute('data-day')); gdDays(); gdLoad(false); } };
+  $('gdnow').onclick = function () { if (G.day !== 0) { G.day = 0; gdDays(); gdLoad(true); } else gdScrollNow(); };
+  function gdLoad(toNow) {
+    var start = gdDayStart(G.day), q = '/api/guide?cat=' + encodeURIComponent(G.cat) + '&hours=8&limit=150&start=';
+    $('gdgrid').innerHTML = '<div class="gd-empty">' + tr('Chargement…') + '</div>';
+    // une journée = trois tranches de 8 h, réunies par chaîne
+    Promise.all([api('GET', q + start), api('GET', q + (start + 28800)), api('GET', q + (start + 57600)), api('GET', '/api/recordings/marks').catch(function () { return {}; })])
+      .then(function (r) {
+        var chans = r[0].channels;
+        chans.forEach(function (c, i) {
+          var seen = {}, all = [];
+          [r[0], r[1], r[2]].forEach(function (part) {
+            ((part.channels[i] || {}).programmes || []).forEach(function (p) { if (!seen[p.start]) { seen[p.start] = 1; all.push(p); } });
+          });
+          c.programmes = all.sort(function (a, b) { return a.start - b.start; });
+        });
+        G.data = { start: start, now: r[0].now, channels: chans }; G.marks = (r[3] && r[3].marks) || {};
+        gdDraw();
+        if (toNow || G.day === 0) gdScrollNow(); else $('gdwrap').scrollLeft = 18 * 60 * G.px - 40;     // un autre jour : la soirée
+      }).catch(function (e) { $('gdgrid').innerHTML = '<div class="gd-empty bad">' + esc(e.message) + '</div>'; });
+  }
+  function gdDraw() {
+    var d = G.data, W = 24 * 60 * G.px, t0 = d.start, nowT = Date.now() / 1000;
+    if (!d.channels.length) { $('gdgrid').innerHTML = '<div class="gd-empty">' + tr('Aucune chaîne dans cette catégorie.') + '</div>'; return; }
+    var ticks = '';
+    for (var m = 0; m < 24 * 60; m += 30) ticks += '<span style="left:' + (m * G.px) + 'px">' + hm(t0 + m * 60) + '</span>';
+    var rows = d.channels.map(function (c, ci) {
+      var ps = c.programmes.map(function (p, pi) {
+        var a = Math.max(p.start, t0), b = Math.min(p.stop, t0 + 86400);
+        if (b <= a) return '';
+        var left = (a - t0) / 60 * G.px, w = Math.max(6, (b - a) / 60 * G.px - 4);
+        var cls = p.stop <= nowT ? ' past' : p.start <= nowT ? ' air' : '';
+        if (G.marks[c.id + ':' + p.start]) cls += ' mk';
+        return '<button class="gd-p' + cls + '" data-c="' + ci + '" data-p="' + pi + '" style="left:' + left + 'px;width:' + w + 'px" title="' +
+          esc(hm(p.start) + '–' + hm(p.stop) + ' · ' + (p.title || '')) + '"><b>' + esc(p.title || tr('Sans titre')) + '</b>' +
+          (w > 90 ? '<small>' + hm(p.start) + ' – ' + hm(p.stop) + (p.categ ? ' · ' + esc(p.categ) : '') + '</small>' : '') + '</button>';
+      }).join('');
+      return '<div class="gd-row"><div class="gd-ch" data-ch="' + ci + '" title="' + esc(tr('Regarder')) + '"><span class="lg">' + (c.logo ? '<img src="' + esc(img(c.logo)) + '" alt="" loading="lazy">' : '') + '</span>' +
+        '<span class="nm">' + esc(c.name) + '<small>' + esc(String(c.num || '')) + '</small></span></div><div class="gd-line" style="width:' + W + 'px">' + ps + '</div></div>';
+    }).join('');
+    var nowLine = nowT > t0 && nowT < t0 + 86400 ? '<div class="gd-now" style="left:' + (210 + (nowT - t0) / 60 * G.px) + 'px"></div>' : '';
+    $('gdgrid').style.width = (210 + W) + 'px';
+    $('gdgrid').innerHTML = '<div class="gd-head"><div class="gd-corner"></div><div class="gd-ticks" style="width:' + W + 'px">' + ticks + '</div></div>' + rows + nowLine;
+  }
+  function gdScrollNow() {
+    if (!G.data) return;
+    $('gdwrap').scrollLeft = Math.max(0, (Date.now() / 1000 - G.data.start) / 60 * G.px - 120);
+  }
+  setInterval(function () { if (!$('v-guide').hidden && G.data && G.day === 0) { var x = $('gdwrap').scrollLeft; gdDraw(); $('gdwrap').scrollLeft = x; } }, 60000);
+  $('gdgrid').onclick = function (e) {
+    var ch = e.target.closest('[data-ch]');
+    if (ch) { var c0 = G.data.channels[+ch.getAttribute('data-ch')]; return openLive({ play: c0 }); }
+    var b = e.target.closest('.gd-p'); if (!b) return;
+    var c = G.data.channels[+b.getAttribute('data-c')], p = c.programmes[+b.getAttribute('data-p')];
+    gdSheet(c, p);
+  };
+  function gdSheet(ch, p) {
+    var t = Date.now() / 1000, past = p.stop <= t, air = p.start <= t && !past, mk = G.marks[ch.id + ':' + p.start];
+    var box = $('sheet'), acts = '';
+    if (air) acts += '<button class="pbtn" data-g="watch">▶ ' + tr('Regarder') + '</button>';
+    if (air && ch.archive) acts += '<button class="btn" data-g="start">↺ ' + tr('Depuis le début') + '</button>';
+    if (past && ch.archive) acts += '<button class="pbtn" data-g="replay">▶ ' + tr('Regarder en replay') + '</button>';
+    if (mk) acts += '<span class="lv">● ' + tr('Programmé') + '</span>';
+    else if (!past) {
+      acts += '<button class="btn" data-g="rec" data-mode="direct">● ' + trRec() + '</button>';
+      if (ch.archive) acts += '<button class="btn" data-g="rec" data-mode="replay" title="' + esc(tr('L’abonnement reste libre pendant l’émission')) + '">⤓ ' + tr('Après la diffusion') + '</button>';
+    } else if (ch.archive) acts += '<button class="btn" data-g="rec" data-mode="replay">⤓ ' + tr('Récupérer') + '</button>';
+    box.innerHTML = '<div class="sheet gd-sheet" style="width:min(720px,100%)"><button class="sh-close" aria-label="' + esc(tr('Fermer')) + '">✕</button>' +
+      (p.image ? '<img class="gd-img" src="' + esc(img(p.image)) + '" alt="">' : '') +
+      '<div class="gd-body"><div class="muted">' + esc(ch.name) + ' · ' + esc(new Date(p.start * 1000).toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' })) +
+      ' · ' + hm(p.start) + ' – ' + hm(p.stop) + (p.categ ? ' · ' + esc(p.categ) : '') + '</div>' +
+      '<h2>' + esc(p.title || tr('Sans titre')) + '</h2>' + (p.desc ? '<p class="muted" style="margin:0">' + esc(p.desc) + '</p>' : '') +
+      '<div class="gd-acts">' + acts + '</div></div></div>';
+    box.hidden = false;
+    box.querySelector('.sh-close').onclick = closeSheet;
+    box.onclick = function (e) { if (e.target === box) closeSheet(); };
+    box.querySelector('.gd-acts').onclick = function (e) {
+      var b = e.target.closest('[data-g]'); if (!b) return;
+      var g = b.getAttribute('data-g');
+      if (g === 'watch') { closeSheet(); return openLive({ play: ch }); }
+      if (g === 'start' || g === 'replay') {
+        closeSheet();
+        return playVod({ kind: 'replay', id: ch.id, title: ch.name + ' · ' + (p.title || '') + ' · ' + hm(p.start),
+                         extra: '&start=' + p.start + '&stop=' + p.stop, duration: p.stop - p.start });
+      }
+      if (g === 'rec') {
+        b.disabled = true;
+        var mode = b.getAttribute('data-mode'), nowRec = air && mode === 'direct';
+        if (nowRec && playing && playing.id === ch.id) { wp.stop(); }
+        api('POST', '/api/recordings/add', { chan: ch.id, start: p.start, stop: p.stop, title: p.title, mode: mode, now: nowRec ? 1 : 0 }).then(function (d) {
+          G.marks[ch.id + ':' + p.start] = 1;
+          box.querySelector('.gd-acts').innerHTML = '<span class="lv">● ' + tr(d.live ? 'Enregistrement en cours' : past ? (d.already ? 'Déjà demandé' : 'Récupération lancée') :
+            mode === 'replay' ? 'Programmé · après la diffusion' : 'Programmé · en direct') + '</span>';
+          var x = $('gdwrap').scrollLeft, y = $('gdwrap').scrollTop; gdDraw(); $('gdwrap').scrollLeft = x; $('gdwrap').scrollTop = y;
+        }).catch(function (er) { b.disabled = false; alert(er.message); });
+      }
+    };
+  }
+  function gdRoute() {
+    if (G.day === null) G.day = 0;
+    gdDays();
+    gdInit().then(function () { gdLoad(true); }).catch(function (e) { $('gdgrid').innerHTML = '<div class="gd-empty bad">' + esc(e.message) + '</div>'; });
+  }
   /* ================= vues ================= */
   var pending = null;
   function openLive(o) { pending = o || null; if (location.hash === '#live') route(); else location.hash = '#live'; }
   function route() {
     var h = location.hash.replace('#', '');
-    var live = h === 'live' || h === 'fav' || h === 'replay', vod = h === 'films' || h === 'series', lib = h === 'lib', dl = h === 'dl', rec = h === 'rec';
-    $('v-dash').hidden = live || vod || lib || dl || rec; $('v-live').hidden = !live; $('v-vod').hidden = !vod; $('v-lib').hidden = !lib;
-    $('v-dl').hidden = !dl; $('v-rec').hidden = !rec;
+    var live = h === 'live' || h === 'fav' || h === 'replay', vod = h === 'films' || h === 'series', lib = h === 'lib', dl = h === 'dl', rec = h === 'rec', gd = h === 'guide';
+    $('v-dash').hidden = live || vod || lib || dl || rec || gd; $('v-live').hidden = !live; $('v-vod').hidden = !vod; $('v-lib').hidden = !lib;
+    $('v-dl').hidden = !dl; $('v-rec').hidden = !rec; $('v-guide').hidden = !gd;
+    if (gd) { document.title = 'Luciole – ' + tr('Guide TV'); if (playing) stop(); clearInterval(dlTimer); return gdRoute(); }
     clearInterval(dlTimer);
     if (dl) { document.title = 'Luciole – ' + tr('Téléchargements'); if (playing) stop(); loadDl(); dlTimer = setInterval(loadDl, 3000); return; }
     if (rec) { document.title = 'Luciole – ' + tr('Enregistrements'); if (playing) stop(); loadRec(); return; }

@@ -402,6 +402,8 @@ var EN = {
   'Ordre des sources': 'Source order', 'Même chaîne trouvée ailleurs': 'Same channel found elsewhere', 'Chercher une autre chaîne…': 'Search another channel…',
   'principale': 'main', '{n} coupure(s) aujourd’hui': '{n} drop(s) today', 'Pas encore de source de secours.': 'No backup source yet.', 'Aucune autre chaîne du même nom.': 'No other channel with that name.',
   'Rangé dans': 'Stored in', 'Était rangé dans': 'Was stored in', 'fichier déplacé ou supprimé depuis': 'file moved or deleted since',
+  'Changer le logo': 'Change the logo', 'Changer le logo de {n}': 'Change the logo of {n}',
+  'Guide TV': 'TV guide', 'Maintenant': 'Now', 'Demain': 'Tomorrow', 'Regarder en replay': 'Watch on replay', 'Aucune chaîne dans cette catégorie.': 'No channel in this category.',
   'Langue et sous-titres': 'Language and subtitles', 'Sous-titres': 'Subtitles', 'Désactivés': 'Off', 'forcés': 'forced', 'image, non pris en charge': 'image, not supported', 'stéréo': 'stereo', 'Piste {n}': 'Track {n}', 'Français': 'French', 'Anglais': 'English', 'Néerlandais': 'Dutch', 'Allemand': 'German', 'Espagnol': 'Spanish', 'Italien': 'Italian', 'Portugais': 'Portuguese', 'Japonais': 'Japanese', 'Coréen': 'Korean', 'Chinois': 'Chinese', 'Arabe': 'Arabic', 'Russe': 'Russian', 'Turc': 'Turkish', 'Polonais': 'Polish',
   'Code parental': 'Parental code', 'Choisir un code parental': 'Choose a parental code', 'Nouveau code (4 à 8 chiffres)': 'New code (4 to 8 digits)',
   'Code actuel': 'Current code', 'Verrouillé': 'Locked', 'Verrouiller': 'Lock', 'Nouveau code': 'New code',

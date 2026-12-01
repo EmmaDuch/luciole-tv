@@ -27,6 +27,16 @@
     else i.style.visibility = 'hidden';
     return i;
   }
+  /* logo cliquable : ouvre le choix du logo (remplace l'ancien bouton « Logo ») */
+  function logoEdit(c) {
+    var b = mk('button', 'chlogo-btn' + (c.logo ? '' : ' none'));
+    b.type = 'button'; b.title = tr('Changer le logo'); b.setAttribute('aria-label', tr('Changer le logo de {n}', { n: c.name }));
+    var i = logoNode(c); i.style.visibility = '';
+    if (!c.logo) i.removeAttribute('src');
+    b.append(i, mk('span', 'pen', '✎'));
+    b.onclick = function (e) { e.stopPropagation(); editLogo(c); };
+    return b;
+  }
   function posterNode(c) {
     var i = mk('img', 'poster-mini'); i.alt = ''; i.loading = 'lazy';
     if (c.poster) { i.src = img(c.poster); i.onerror = function () { i.style.visibility = 'hidden'; }; }
@@ -449,7 +459,7 @@
             return api('POST', '/api/bouquets/number', { id: curBq, chan: c.id, num: v.trim() }).then(loadBqChannels);
           });
         };
-        li.append(num, srcNode(c), logoNode(c));
+        li.append(num, srcNode(c), logoEdit(c));
       }
       else li.append(posterNode(c));
       var n = mk('span', 'name'); n.append(document.createTextNode(c.name));
@@ -693,13 +703,10 @@
       wrap.append(name, mk('span', 'orig', c.manual ? tr('Ajoutée à la main · n° {n} · {o}', { n: c.orig_num, o: c.orig_name })
         : tr('Fournisseur : n° {n} · {o}', { n: c.orig_num, o: c.orig_name }) + (c.cat_name ? ' · ' + c.cat_name : '')));
       var state = mk('span', 'ok', '');
-      li.append(srcNode(c), logoNode(c), num, wrap);
+      li.append(srcNode(c), logoEdit(c), num, wrap);
       tags(c).forEach(function (t) { li.append(t); });
       if (c.epg) { var e = mk('span', 'tag epg', tr('Guide')); e.title = c.epg; li.append(e); }
       li.append(state);
-      var lg = mk('button', 'btn small', tr('Logo'));
-      lg.onclick = function () { editLogo(c); };
-      li.append(lg);
       if (c.manual) {
         var lk = mk('button', 'link', tr('Lien'));
         lk.onclick = function () { editManualUrl(c); };

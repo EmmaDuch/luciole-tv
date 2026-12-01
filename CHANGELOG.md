@@ -1,5 +1,14 @@
 # Changements
 
+## Remix 48 (branche remix, serveur seul) — guide TV en grille sur la page web, logo cliquable
+
+- Page web : **Guide TV en grille** (entrée dans la barre de gauche et bouton dans TV en direct) : chaînes en lignes,
+  heures en colonnes, trait de l'heure actuelle ; catégorie au choix (votre bouquet par défaut, retenue) ; jours d'hier
+  à J+6 ; « Maintenant ». Clic sur une émission : fiche avec Regarder, Depuis le début, Enregistrer, Après la
+  diffusion, Regarder en replay ou Récupérer selon le cas ; les émissions programmées portent un point rouge.
+  Clic sur une chaîne : lecture en direct.
+- Éditeur IPTV : un clic sur le logo d'une chaîne ouvre le choix du logo (crayon au survol) ; le bouton « Logo » disparaît.
+
 ## Remix 47 (branche remix, serveur seul) — où est rangé un téléchargement
 
 - Page web › Téléchargements : un téléchargement terminé affiche « Rangé dans Films gardés › Titre », avec un lien qui
