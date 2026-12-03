@@ -423,41 +423,32 @@ class Luciole:
                 pass
         return ""
 
-    HERO_MAX = 20
+    HERO_MAX = 6
 
     def _hero(self, n=None):
-        """Le carrousel (accueil TV et web, économiseur) : les nouveautés du jour de la dernière mise à jour
-        du fournisseur, et seulement elles — 8 ajouts ce jour-là, 8 titres ; 3, 3 titres (au plus HERO_MAX par sorte,
-        pour la première synchronisation ou un très gros arrivage). Pris dans le bouquet « Nouveautés » s'il existe ;
-        films et séries ont chacun leur dernier jour. Films et séries alternés."""
+        """Le carrousel (accueil TV et web, économiseur) : 6 films et 6 séries, les plus récemment ajoutés par le
+        fournisseur (ceux du jour de sa dernière mise à jour d'abord, puis les ajouts précédents pour compléter).
+        Pris d'abord dans son bouquet « Nouveautés » s'il existe. Un même titre chez deux fournisseurs : une fois.
+        Films et séries alternés."""
         n = n or self.HERO_MAX
 
         def pick(kind, table, col):
             cats = [r["id"] for r in self.db.execute(
                 "SELECT id, name FROM categories WHERE kind=? AND src>0 AND hidden=0", (kind,)) if self._NEW_CAT.search(r["name"] or "")]
             base = f"{visible(table)} AND id < ? AND {col} > 0"
+            rows, seen = [], set()
             for where, args in (((base + f" AND cat IN ({','.join('?' * len(cats))})"), [medias.BASE] + cats) if cats else (None, None),
                                 (base, [medias.BASE])):
-                if not where:
+                if not where or len(rows) >= n:
                     continue
-                top = self.db.execute(f"SELECT MAX({col}) m FROM {table} WHERE {where}", args).fetchone()["m"]
-                if not top:
-                    continue
-                # le jour (heure locale) du dernier ajout : tout ce qui est arrivé ce jour-là
-                day = time.localtime(top)
-                start = int(time.mktime((day.tm_year, day.tm_mon, day.tm_mday, 0, 0, 0, 0, 0, -1)))
-                rows, seen = [], set()
-                for r in self.db.execute(f"SELECT * FROM {table} WHERE {where} AND {col} >= ? ORDER BY {col} DESC",
-                                         args + [start]):
-                    k = title_key(r["name"])          # le même titre chez deux fournisseurs : une seule fois
+                for r in self.db.execute(f"SELECT * FROM {table} WHERE {where} ORDER BY {col} DESC LIMIT ?", args + [n * 4]):
+                    k = title_key(r["name"])
                     if k in seen:
                         continue
                     seen.add(k); rows.append(r)
                     if len(rows) >= n:
                         break
-                if rows:
-                    return rows
-            return []
+            return rows
         movies, shows = pick("vod", "vod", "added"), pick("series", "series", "updated")
         out = []
         for i in range(max(len(movies), len(shows))):
@@ -2049,6 +2040,16 @@ class Luciole:
         self.files.check(q.get("_ftok"))
         return self.files.listing(q.get("root"), q.get("path"))
 
+    def files_bulk(self, q, body):
+        """Renommage en groupe : sans « items », l'aperçu ; avec, l'application des lignes cochées."""
+        self.files.check(q.get("_ftok"))
+        if body.get("items") is not None:
+            r = self.files.bulk_apply(body.get("root"), body.get("items"))
+            log.info("fichiers : renommage en groupe dans %s/%s : %d renommés, %d erreurs", body.get("root"), body.get("path") or "",
+                     r["renamed"], len(r["errors"]))
+            return r
+        return self.files.bulk_preview(body.get("root"), body.get("path"), body)
+
     def files_info(self, q):
         """Infos techniques d'une vidéo (ffprobe lit l'en-tête du fichier)."""
         self.files.check(q.get("_ftok"))
@@ -3170,6 +3171,7 @@ ROUTES = {
     ("GET", "/api/files/roots"): "files_roots",
     ("GET", "/api/files/list"): "files_list",
     ("POST", "/api/files/op"): "files_op",
+    ("POST", "/api/files/bulk"): "files_bulk",
     ("GET", "/api/files/info"): "files_info",
     ("GET", "/api/files/scrape/search"): "files_scrape_search",
     ("POST", "/api/files/scrape"): "files_scrape",

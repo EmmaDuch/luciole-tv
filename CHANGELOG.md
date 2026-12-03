@@ -1,5 +1,17 @@
 # Changements
 
+## Remix 57 (branche remix) — renommage en groupe, accueil web à jour tout seul, nouveautés 6 + 6
+
+- Gestionnaire de fichiers : **Renommer en groupe** (dossier ouvert, sous-dossiers au choix, dossiers et/ou
+  fichiers) : « Retirer les {…} » en un clic, ou Rechercher / remplacer (texte ou expression régulière, majuscules
+  au choix) ; l'extension n'est pas touchée par défaut. Aperçu « avant → après » à cocher ; noms en conflit
+  signalés et non cochés ; renommage du plus profond au moins profond.
+- Page web : l'accueil se **met à jour tout seul** toutes les 2 minutes (et au retour sur l'onglet), sans recharger
+  la page ; le carrousel garde le titre affiché si la liste n'a pas changé.
+- Nouveautés (accueil TV et web, économiseur) : **6 films et 6 séries**, les plus récents ajouts du fournisseur
+  (dernier jour d'abord, puis les précédents pour compléter) ; **15 s** par titre ; sur la page web, pause quand la
+  souris est sur le carrousel.
+
 ## Remix 56 (branche remix, serveur seul) — fenêtre « Déplacer » lisible
 
 - Gestionnaire de fichiers : dans la fenêtre « Déplacer », le chemin de destination s'étirait en une grande zone

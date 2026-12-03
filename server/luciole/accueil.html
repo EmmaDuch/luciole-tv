@@ -701,18 +701,26 @@
   /* carrousel des nouveautés : les ajouts du fournisseur le jour de sa dernière mise à jour (le même qu'à la TV) */
   var nh = { list: [], i: 0, t: null };
   function newsHero(list) {
-    var box = $('nhero'); clearTimeout(nh.t);
-    nh.list = list || []; nh.i = 0;
+    var box = $('nhero');
+    list = list || [];
+    var sig = function (L) { return L.map(function (h) { return h.kind + h.id + (h.backdrop || ''); }).join('|'); };
+    if (nh.list.length && sig(list) === sig(nh.list)) return;       // mise à jour automatique : rien de neuf, on ne touche à rien
+    var keep = nh.list[nh.i], start = 0;
+    if (keep) list.forEach(function (h, k) { if (h.kind === keep.kind && h.id === keep.id) start = k; });
+    clearTimeout(nh.t);
+    nh.list = list; nh.i = 0;
     box.hidden = !nh.list.length; if (!nh.list.length) return;
     box.innerHTML = '<div class="nh-bg"></div><div class="nh-bg"></div><div class="nh-txt"></div>' +
       (nh.list.length > 1 ? '<button class="nh-nav prev" aria-label="' + esc(tr('Précédent')) + '">‹</button><button class="nh-nav next" aria-label="' + esc(tr('Suivant')) + '">›</button>' +
         '<div class="nh-dots">' + nh.list.map(function (_, i) { return '<button data-i="' + i + '"></button>'; }).join('') + '</div>' : '');
+    box.onmouseenter = function () { nh.hover = true; };
+    box.onmouseleave = function () { nh.hover = false; };
     box.onclick = function (e) {
       var d = e.target.closest('[data-i]'), n = e.target.closest('.nh-nav');
       if (d) return newsShow(+d.getAttribute('data-i'));
       if (n) return newsShow(nh.i + (n.classList.contains('prev') ? -1 : 1));
     };
-    newsShow(0);
+    newsShow(start);
   }
   function newsShow(i) {
     var box = $('nhero'), L = nh.list; if (!L.length) return;
@@ -747,9 +755,10 @@
     clearTimeout(nh.t);
     nh.t = setTimeout(function () {
       // pas de défilement quand la page est cachée, ou quand un film ou une fiche est ouvert : on attend
-      if (document.hidden || !$('pmodal').hidden || !$('sheet').hidden || $('v-dash').hidden) return newsTick();
+      // en pause aussi quand la souris est sur le carrousel (le temps de lire)
+      if (document.hidden || !$('pmodal').hidden || !$('sheet').hidden || $('v-dash').hidden || nh.hover) return newsTick();
       newsShow(nh.i + 1);
-    }, 9000);
+    }, 15000);
   }
   function cards(box, list, empty) {
     box.innerHTML = '';
@@ -816,7 +825,16 @@
       : tr('Ajoutez des titres depuis le téléviseur, bouton « Bibliothèque ».')));
     var a = mk('a', 'btn', tr('Organiser')); a.href = S.link('reglages#biblio'); c.append(a);
   }
+  /* l'accueil se met à jour tout seul : toutes les 2 minutes quand il est affiché, et au retour sur l'onglet */
+  var dashAt = 0;
+  setInterval(function () {
+    if (!$('v-dash').hidden && !document.hidden && $('pmodal').hidden && $('sheet').hidden) loadDash();
+  }, 120000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && !$('v-dash').hidden && Date.now() - dashAt > 60000) loadDash();
+  });
   function loadDash() {
+    dashAt = Date.now();
     api('GET', '/api/home').then(function (d) {
       if (typeof d.now === 'number') skew = d.now - Math.floor(Date.now() / 1000);
       hero(d); newsHero(d.hero);

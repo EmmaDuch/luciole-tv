@@ -129,6 +129,14 @@
   .strip.poster .th img { width:70px; height:105px; object-fit:cover; border-radius:6px; }
   .strip.fanart .th img { width:160px; height:90px; object-fit:cover; border-radius:6px; }
   .strip.logo .th img { width:150px; height:60px; object-fit:contain; padding:6px; background:repeating-conic-gradient(#3a3f3c 0 25%, #2c302e 0 50%) 0 0/14px 14px; border-radius:6px; }
+  .bk-list { display:flex; flex-direction:column; gap:4px; max-height:44vh; overflow:auto; }
+  .bk-it { display:flex; gap:10px; align-items:flex-start; padding:7px 10px; border-radius:8px; background:var(--card); cursor:pointer; }
+  .bk-it .ic { color:var(--soft); margin-top:2px; }
+  .bk-t { display:flex; flex-direction:column; min-width:0; font-size:13.5px; }
+  .bk-t s { color:var(--muted); text-decoration:line-through; word-break:break-all; }
+  .bk-t b { font-weight:600; word-break:break-all; color:var(--accent); }
+  .bk-t em { font-style:normal; color:var(--red); font-size:12.5px; }
+  .bk-it.bad { opacity:.75; }
   @media (max-width: 760px) { #app.on { grid-template-columns:1fr; } aside { display:none; } td.dt { display:none; } }
 </style>
 </head>
@@ -155,6 +163,7 @@
       <span class="disk" id="disk"></span>
       <button class="btn" id="bMkdir" title="Nouveau dossier"></button>
       <button class="btn" id="bUp" title="Envoyer des fichiers"></button>
+      <button class="btn" id="bBulk" title="Renommer plusieurs fichiers et dossiers d'un coup"></button>
       <button class="btn" id="bTmdb" title="Infos TMDB pour ce dossier : affiche, fond, logo, .nfo"></button>
       <button class="btn" id="bRefresh" title="Actualiser"></button>
       <button class="btn" id="bCode" title="Changer le code"></button>
@@ -278,7 +287,7 @@
     [].forEach.call(document.querySelectorAll('.root'), function (b) { b.classList.toggle('on', b.getAttribute('data-id') === root.id); });
     history.replaceState(null, '', '#' + encodeURIComponent(root.id + ':/' + st.path));
     $('roNote').hidden = !root.ro;
-    ['bMkdir', 'bUp'].forEach(function (id) { $(id).disabled = !!root.ro; });
+    ['bMkdir', 'bUp', 'bBulk'].forEach(function (id) { $(id).disabled = !!root.ro; });
     $('bTmdb').hidden = !!root.ro || !st.path;
     $('tbl').innerHTML = '<div class="empty">Chargement…</div>';
     api('GET', '/api/files/list?root=' + encodeURIComponent(root.id) + '&path=' + encodeURIComponent(st.path)).then(draw)
@@ -571,6 +580,75 @@
     search();
   }
 
+  /* ---------- renommage en groupe : retirer les {…} ou rechercher / remplacer, aperçu à cocher ---------- */
+  function bulkBox() {
+    var where = st.root.label + (st.path ? ' › ' + st.path.split('/').join(' › ') : '');
+    var B = { mode: 'tags', items: [] };
+    var b = dlg('<h2>Renommer en groupe</h2><p>Dans « ' + esc(where) + ' ». Rien n’est renommé avant d’avoir vu l’aperçu et cliqué sur « Renommer ».</p>' +
+      '<div class="seg" style="align-self:flex-start"><button data-m="tags" class="on">Retirer les {…}</button><button data-m="replace">Rechercher / remplacer</button></div>' +
+      '<div class="bk-rep" hidden><div class="sc-bar"><input class="edit" data-f placeholder="Rechercher"><input class="edit" data-r placeholder="Remplacer par (vide = supprimer)"></div>' +
+      '<div class="ck-row" style="display:flex;gap:18px;flex-wrap:wrap"><label class="ck"><input type="checkbox" data-o="regex"> Expression régulière</label>' +
+      '<label class="ck"><input type="checkbox" data-o="case"> Respecter les majuscules</label></div></div>' +
+      '<div class="ck-row" style="display:flex;gap:18px;flex-wrap:wrap"><label class="ck"><input type="checkbox" data-o="recursive" checked> Sous-dossiers aussi</label>' +
+      '<label class="ck"><input type="checkbox" data-o="dirs" checked> Dossiers</label><label class="ck"><input type="checkbox" data-o="files" checked> Fichiers</label>' +
+      '<label class="ck"><input type="checkbox" data-o="keep_ext" checked> Ne pas toucher à l’extension</label></div>' +
+      '<div class="sc-bar"><button class="btn" data-pv>Aperçu</button><span class="bk-n" style="color:var(--muted)"></span>' +
+      '<button class="btn" data-all hidden style="margin-left:auto">Tout cocher / décocher</button></div>' +
+      '<div class="bk-list"></div><div class="err"></div>' +
+      '<div class="row"><button class="btn" data-x>Fermer</button><button class="btn pri" data-go disabled>Renommer</button></div>');
+    b.querySelector('.dlg').classList.add('wide');
+    var list = b.querySelector('.bk-list'), go = b.querySelector('[data-go]'), cnt = b.querySelector('.bk-n');
+    b.querySelector('[data-x]').onclick = function () { b.remove(); };
+    function opts() {
+      var o = { root: st.root.id, path: st.path, mode: B.mode, find: b.querySelector('[data-f]').value, repl: b.querySelector('[data-r]').value };
+      [].forEach.call(b.querySelectorAll('[data-o]'), function (c) { o[c.getAttribute('data-o')] = c.checked; });
+      return o;
+    }
+    function stale() { B.items = []; list.innerHTML = ''; go.disabled = true; go.textContent = 'Renommer'; cnt.textContent = ''; b.querySelector('[data-all]').hidden = true; }
+    [].forEach.call(b.querySelectorAll('[data-m]'), function (x) {
+      x.onclick = function () {
+        B.mode = x.getAttribute('data-m');
+        [].forEach.call(b.querySelectorAll('[data-m]'), function (y) { y.classList.toggle('on', y === x); });
+        b.querySelector('.bk-rep').hidden = B.mode !== 'replace'; stale();
+      };
+    });
+    b.querySelectorAll('input').forEach(function (i) { i.addEventListener('input', stale); i.addEventListener('change', stale); });
+    function count() {
+      var n = list.querySelectorAll('input[data-k]:checked').length;
+      go.disabled = !n; go.textContent = n ? 'Renommer (' + n + ')' : 'Renommer';
+    }
+    b.querySelector('[data-pv]').onclick = function () {
+      list.innerHTML = '<p>Calcul de l’aperçu…</p>'; b.querySelector('.err').textContent = '';
+      api('POST', '/api/files/bulk', opts()).then(function (d) {
+        B.items = d.items;
+        cnt.textContent = d.items.length ? d.items.length + ' élément(s) à renommer' + (d.truncated ? ' (liste limitée)' : '') : 'Aucun nom ne change.';
+        b.querySelector('[data-all]').hidden = !d.items.length;
+        list.innerHTML = d.items.map(function (it, i) {
+          return '<label class="bk-it' + (it.problem ? ' bad' : '') + '"><input type="checkbox" data-k="' + i + '"' + (it.problem ? ' disabled' : ' checked') + '>' +
+            '<span class="ic">' + svg(it.dir ? 'folder' : kind(it.name)) + '</span><span class="bk-t"><s>' + esc(it.path) + '</s><b>' + esc(it.new) + '</b>' +
+            (it.problem ? '<em>' + esc(it.problem) + '</em>' : '') + '</span></label>';
+        }).join('');
+        count();
+      }).catch(function (e) { list.innerHTML = ''; b.querySelector('.err').textContent = e.message; });
+    };
+    list.onchange = count;
+    b.querySelector('[data-all]').onclick = function () {
+      var boxes = [].slice.call(list.querySelectorAll('input[data-k]:not(:disabled)')), on = boxes.some(function (c) { return !c.checked; });
+      boxes.forEach(function (c) { c.checked = on; }); count();
+    };
+    go.onclick = function () {
+      var items = [].map.call(list.querySelectorAll('input[data-k]:checked'), function (c) { var it = B.items[+c.getAttribute('data-k')]; return { path: it.path, new: it.new }; });
+      if (!items.length) return;
+      go.disabled = true; go.textContent = 'Renommage…';
+      api('POST', '/api/files/bulk', { root: st.root.id, path: st.path, items: items }).then(function (r) {
+        list.innerHTML = '<p>' + r.renamed + ' élément(s) renommé(s).' + (r.errors.length ? ' ' + r.errors.length + ' erreur(s) :' : '') + '</p>' +
+          r.errors.map(function (e) { return '<p class="err">' + esc(e.path) + ' : ' + esc(e.error) + '</p>'; }).join('');
+        cnt.textContent = ''; b.querySelector('[data-all]').hidden = true; go.textContent = 'Renommer';
+        b.querySelector('[data-x]').onclick = function () { b.remove(); reload(); };
+      }).catch(function (e) { go.disabled = false; go.textContent = 'Renommer'; b.querySelector('.err').textContent = e.message; });
+    };
+  }
+
   /* ---------- envoi de fichiers ---------- */
   function upload(files) {
     if (!st.root || st.root.ro) return;
@@ -605,6 +683,8 @@
   $('bUp').innerHTML = svg('up') + 'Envoyer';
   $('bRefresh').innerHTML = svg('refresh');
   $('bTmdb').innerHTML = svg('tmdb') + 'Infos TMDB';
+  $('bBulk').innerHTML = svg('edit') + 'Renommer en groupe';
+  $('bBulk').onclick = function () { bulkBox(); };
   $('bTmdb').onclick = function () { scrapeBox({ name: st.path.split('/').pop() }, st.path); };
   $('bCode').innerHTML = svg('key');
   $('bMkdir').onclick = function () { ask('Nouveau dossier', '', '', 'Créer', function (v) { return api('POST', '/api/files/op', { op: 'mkdir', root: st.root.id, path: st.path, name: v }); }); };

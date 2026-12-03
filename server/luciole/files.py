@@ -256,3 +256,94 @@ class Files:
         if os.path.exists(target):
             raise ApiError(409, "un fichier du même nom existe déjà")
         return target
+
+
+    # ---------- renommage en groupe (aperçu, puis application des lignes cochées) ----------
+    BULK_MAX = 5000
+
+    @classmethod
+    def bulk_name(cls, name, opts, isdir=False):
+        """Nouveau nom ; pour un fichier, l'extension (.mkv, .jpg…) reste intacte sauf si keep_ext vaut false."""
+        if not isdir and opts.get("keep_ext", True):
+            stem, ext = os.path.splitext(name)
+            if stem and ext:
+                n = cls._bulk(stem, opts).rstrip()
+                return n + ext if n else ""
+        return cls._bulk(name, opts)
+
+    @staticmethod
+    def _bulk(name, opts):
+        if opts.get("mode") == "tags":
+            n = re.sub(r"\s*\{[^}]*\}", "", name)           # « Film (2002) {tmdb-170}-poster.jpg » → « Film (2002)-poster.jpg »
+        else:
+            find, repl = opts.get("find") or "", opts.get("repl") or ""
+            if not find:
+                return name
+            flags = 0 if opts.get("case") else re.I
+            try:
+                pat = re.compile(find if opts.get("regex") else re.escape(find), flags)
+                n = pat.sub(repl if opts.get("regex") else repl.replace("\\", "\\\\"), name)
+            except (re.error, IndexError) as e:
+                raise ApiError(400, "expression invalide : %s" % e)
+        n = re.sub(r"\s{2,}", " ", n).strip()
+        n = re.sub(r"\s+(\.[A-Za-z0-9]{1,5})$", r"\1", n)   # pas d'espace avant l'extension
+        return n
+
+    def bulk_preview(self, rid, rel, opts):
+        r, full, relp = self.resolve(rid, rel)
+        self._writable(r)
+        if not os.path.isdir(full):
+            raise ApiError(400, "ce n'est pas un dossier")
+        want_dirs, want_files, rec = opts.get("dirs", True), opts.get("files", True), opts.get("recursive", True)
+        out = []
+
+        def walk(d, drel):
+            try:
+                entries = sorted(os.scandir(d), key=lambda e: e.name.lower())
+            except OSError:
+                return
+            for e in entries:
+                if HIDE.match(e.name):
+                    continue
+                erel = (drel + "/" if drel else "") + e.name
+                isdir = e.is_dir(follow_symlinks=False)
+                if isdir and rec:
+                    walk(e.path, erel)
+                if (isdir and want_dirs) or (not isdir and want_files):
+                    n = self.bulk_name(e.name, opts, isdir)
+                    if n != e.name:
+                        bad = "" if n and "/" not in n and n not in (".", "..") else "nom vide ou invalide"
+                        if not bad and os.path.exists(os.path.join(d, n)) and n.lower() != e.name.lower():
+                            bad = "existe déjà"
+                        out.append({"path": erel, "name": e.name, "new": n, "dir": isdir, "problem": bad})
+                if len(out) >= self.BULK_MAX:
+                    return
+        walk(full, relp)
+        # deux éléments qui prendraient le même nom dans le même dossier
+        seen = {}
+        for it in out:
+            k = (os.path.dirname(it["path"]), it["new"].lower())
+            if k in seen and not it["problem"]:
+                it["problem"] = "même nom qu'un autre"
+            seen[k] = 1
+        return {"items": out, "truncated": len(out) >= self.BULK_MAX}
+
+    def bulk_apply(self, rid, items):
+        r = self._root(rid)
+        self._writable(r)
+        done, errors = 0, []
+        # le plus profond d'abord : renommer un dossier ne casse pas les chemins de son contenu
+        for it in sorted(items or [], key=lambda x: -str(x.get("path", "")).count("/")):
+            try:
+                _, full, relp = self.resolve(rid, it.get("path"))
+                if not relp:
+                    continue
+                n = self._name(it.get("new"))
+                target = os.path.join(os.path.dirname(full), n)
+                if os.path.exists(target) and n.lower() != os.path.basename(full).lower():
+                    raise ApiError(409, "existe déjà")
+                os.rename(full, target)
+                done += 1
+            except (ApiError, OSError) as e:
+                errors.append({"path": it.get("path"), "error": str(e)})
+        return {"renamed": done, "errors": errors[:50]}

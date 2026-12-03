@@ -331,7 +331,7 @@ function HomeScreen() {
       if (Date.now() - heroTouched < 8000 || Router.top() !== s) { rotate(); return; }
       showHero(heroIdx + 1);
       rotate();
-    }, 8000);
+    }, 15000);                                   // 15 s : le temps de lire le résumé
   }
   function chanCardHTML(ch, idx, grp) {
     var p = ch.now;
@@ -4008,7 +4008,7 @@ var Saver = (function () {
     };
     pic.src = url;
     clearTimeout(rot);
-    if (list.length > 1) rot = setTimeout(function () { show(idx + 1); }, 12000);
+    if (list.length > 1) rot = setTimeout(function () { show(idx + 1); }, 15000);
   }
   function tick() { if (on) $('.sv-clock', on).textContent = hhmm(Date.now() / 1000); }
   function start() {
