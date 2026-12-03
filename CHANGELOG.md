@@ -1,5 +1,13 @@
 # Changements
 
+## Remix 58 (branche remix, serveur seul) — programmes TV à jour sur la page web
+
+- TV en direct : la liste des chaînes met à jour toute seule le programme en cours, le suivant et les barres de
+  progression (chaque minute) ; le guide est relu toutes les 20 minutes, sans perdre la position dans la liste
+  ni la chaîne choisie. Le panneau d'infos de la chaîne suit aussi.
+- Guide TV : relu toutes les 20 minutes pour aujourd'hui (programmes et enregistrements programmés), à la même
+  position dans la grille.
+
 ## Remix 57 (branche remix) — renommage en groupe, accueil web à jour tout seul, nouveautés 6 + 6
 
 - Gestionnaire de fichiers : **Renommer en groupe** (dossier ouvert, sous-dossiers au choix, dossiers et/ou

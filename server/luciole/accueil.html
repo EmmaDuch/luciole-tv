@@ -887,7 +887,7 @@
     var start = Math.floor(nowSec() / 1800) * 1800;
     return api('GET', '/api/guide?cat=' + encodeURIComponent(cat) + '&start=' + start + '&hours=2&limit=150').then(function (d) {
       if (my !== req) return;
-      chans = d.channels; total = d.total; chans.forEach(fillNow);
+      chans = d.channels; total = d.total; chans.forEach(fillNow); chansAt = Date.now();
       renderChans();
       if (d.total > chans.length) more(my, start);
     }).catch(function (e) {
@@ -896,6 +896,27 @@
       $('chans').innerHTML = '<div class="empty bad" style="padding:14px">' + esc(e.message) + '</div>';
     });
   }
+  /* liste des chaînes : programme en cours et barres de progression à jour toute seule ; toutes les 20 min,
+     le guide est relu (sans « Chargement… », sans perdre la position dans la liste ni la chaîne choisie) */
+  var chansAt = 0;
+  function liveTick() {
+    if ($('v-live').hidden || document.hidden || searchQ || !chans.length) return;
+    var box = $('chans'), y = box.scrollTop;
+    if (Date.now() - chansAt > 20 * 60000) {
+      var my = ++req, start = Math.floor(nowSec() / 1800) * 1800;
+      api('GET', '/api/guide?cat=' + encodeURIComponent(cat) + '&start=' + start + '&hours=2&limit=' + Math.max(150, chans.length)).then(function (d) {
+        if (my !== req) return;
+        chansAt = Date.now(); chans = d.channels; total = d.total; chans.forEach(fillNow);
+        renderChans(); box.scrollTop = y;
+        if (sel) { sel = byId(sel.id) || sel; info(sel); }
+      }).catch(function () {});
+      return;
+    }
+    chans.forEach(fillNow); renderChans(); box.scrollTop = y;
+    if (sel && !$('plinfo').hidden) info(sel);
+  }
+  setInterval(liveTick, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) liveTick(); });
   function more(my, start) {
     api('GET', '/api/guide?cat=' + encodeURIComponent(cat) + '&start=' + start + '&hours=2&limit=150&offset=' + chans.length).then(function (d) {
       if (my !== req || !d.channels.length) return;
@@ -1810,7 +1831,15 @@
     if (!G.data) return;
     $('gdwrap').scrollLeft = Math.max(0, (Date.now() / 1000 - G.data.start) / 60 * G.px - 120);
   }
-  setInterval(function () { if (!$('v-guide').hidden && G.data && G.day === 0) { var x = $('gdwrap').scrollLeft; gdDraw(); $('gdwrap').scrollLeft = x; } }, 60000);
+  setInterval(function () {
+    if ($('v-guide').hidden || !G.data || G.day !== 0 || document.hidden) return;
+    var w = $('gdwrap'), x = w.scrollLeft, y = w.scrollTop;
+    G.ticks = (G.ticks || 0) + 1;
+    if (G.ticks % 20 === 0 && $('sheet').hidden) {           // toutes les 20 min : guide et enregistrements programmés relus
+      gdLoad(false); setTimeout(function () { w.scrollLeft = x; w.scrollTop = y; }, 1500); return;
+    }
+    gdDraw(); w.scrollLeft = x; w.scrollTop = y;
+  }, 60000);
   $('gdgrid').onclick = function (e) {
     var ch = e.target.closest('[data-ch]');
     if (ch) { var c0 = G.data.channels[+ch.getAttribute('data-ch')]; return openLive({ play: c0 }); }
