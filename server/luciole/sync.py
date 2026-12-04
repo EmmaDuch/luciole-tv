@@ -14,7 +14,7 @@ import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-from . import custom, epg_ext, filters, images, medias, providers
+from . import custom, epg_ext, filters, fusion, images, medias, providers
 from .common import connect, load_config, merge_hosts, norm, now, to_float, to_int, xmltv_time, year_of
 from .xtream import XtreamError
 
@@ -182,6 +182,10 @@ def run(cfg, only=None):
             filters.apply(db, cfg)
             custom.apply(db)
             epg_ext.apply_map(db)
+            try:
+                fusion.rebuild_all(db, log)
+            except Exception as e:
+                log.error("bouquets fusionnés non mis à jour : %s", e)
         try:
             total, errors = epg_ext.fetch_all(db, cfg["sync"]["epg_hours"], cfg["sync"]["timeout"] * 3)
             if total:

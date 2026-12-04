@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import UA, __version__, relay, artwork, backups, downloads, files, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
+from . import UA, __version__, relay, artwork, backups, downloads, files, fusion, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
 from .common import CONFIG_PATH, connect, load_config, merge_hosts, norm, now, simp, title_key, to_float, to_int, year_of
 from .filters import visible
 from .images import ImageCache
@@ -436,8 +436,15 @@ class Luciole:
             cats = [r["id"] for r in self.db.execute(
                 "SELECT id, name FROM categories WHERE kind=? AND src>0 AND hidden=0", (kind,)) if self._NEW_CAT.search(r["name"] or "")]
             base = f"{visible(table)} AND id < ? AND {col} > 0"
+            # vos bouquets « Nouveautés » (par exemple celui qui réunit ceux des deux fournisseurs) passent d'abord,
+            # même si les catégories du fournisseur sont masquées
+            mine = [r["id"] for r in self.db.execute("SELECT id, name FROM bouquets WHERE kind=?", (kind,))
+                    if self._NEW_CAT.search(r["name"] or "")]
+            own = (f"id < ? AND {col} > 0 AND {lock.sql(kind, 'cat')} AND id IN (SELECT chan FROM bouquet_items "
+                   f"WHERE bouquet IN ({','.join('?' * len(mine))}))") if mine else None
             rows, seen = [], set()
-            for where, args in (((base + f" AND cat IN ({','.join('?' * len(cats))})"), [medias.BASE] + cats) if cats else (None, None),
+            for where, args in ((own, [medias.BASE] + mine) if own else (None, None),
+                                ((base + f" AND cat IN ({','.join('?' * len(cats))})"), [medias.BASE] + cats) if cats else (None, None),
                                 (base, [medias.BASE])):
                 if not where or len(rows) >= n:
                     continue
@@ -711,13 +718,65 @@ class Luciole:
     def bouquet_create(self, q, body):
         kind = body.get("kind", "live")
         try:
-            if body.get("cats"):
+            if body.get("follow"):
+                # bouquet fusionné : il suit des catégories d'un ou plusieurs fournisseurs
+                rule = fusion.clean_rule(body["follow"], bouquets.check_kind(kind))
+                bid = bouquets.create(self.db, body.get("name") or "Nouveau bouquet", kind)
+                fusion.set_rule(self.db, bid, rule)
+                fusion.rebuild(self.db, bid, kind)
+            elif body.get("cats"):
                 bid = bouquets.from_category(self.db, body.get("name") or "Nouveau bouquet", body["cats"], kind)
             else:
                 bid = bouquets.create(self.db, body.get("name"), kind)
         except ValueError as e:
             raise ApiError(400, str(e))
         return {"id": bid, "cat": bouquets.cat_id(bid), "kind": kind}
+
+    # ---------- bouquets fusionnés ----------
+    def bouquet_rule(self, q):
+        bid = self._bq({"id": q.get("id")})
+        kind = bouquets.kind_of(self.db, bid) or "live"
+        rule = fusion.get_rule(self.db, bid)
+        names = {}
+        if rule:
+            ph = ",".join("?" * len(rule["cats"]))
+            names = {r["id"]: {"id": r["id"], "name": r["name"], "src": r["src"]} for r in self.db.execute(
+                f"SELECT id, name, src FROM categories WHERE kind=? AND id IN ({ph})", [kind] + rule["cats"])} if ph else {}
+        return {"id": bid, "kind": kind, "follow": rule,
+                # une catégorie disparue chez le fournisseur reste dans la règle (elle peut revenir)
+                "cats": [names.get(c) or {"id": c, "name": None, "src": None, "gone": True} for c in (rule or {}).get("cats", [])],
+                "excluded": fusion.excluded(self.db, bid) if rule else []}
+
+    def bouquet_rule_set(self, q, body):
+        bid = self._bq(body)
+        kind = bouquets.kind_of(self.db, bid) or "live"
+        try:
+            rule = fusion.clean_rule(body["follow"], kind) if body.get("follow") else None
+        except ValueError as e:
+            raise ApiError(400, str(e))
+        if rule is None:
+            with self.db:
+                self.db.execute("DELETE FROM chan_backup WHERE auto=?", (bid,))
+        elif fusion.get_rule(self.db, bid) is None:
+            # un bouquet fait à la main qui se met à suivre des catégories garde ce qu'il contenait déjà
+            # (les éléments actuels deviennent « ajoutés à la main »)
+            with self.db:
+                self.db.execute("INSERT OR IGNORE INTO bouquet_pin(bouquet, chan) "
+                                "SELECT bouquet, chan FROM bouquet_items WHERE bouquet=?", (bid,))
+        fusion.set_rule(self.db, bid, rule)
+        return {"count": fusion.rebuild(self.db, bid, kind)}
+
+    def bouquet_preview(self, q, body):
+        kind = body.get("kind") or "live"
+        try:
+            bid = to_int(body.get("id")) or None
+            return fusion.preview(self.db, bouquets.check_kind(kind), fusion.clean_rule(body.get("follow") or {}, kind), bid)
+        except ValueError as e:
+            raise ApiError(400, str(e))
+
+    def bouquet_restore(self, q, body):
+        bid = self._bq(body)
+        return {"count": fusion.restore(self.db, bid, [str(k) for k in body.get("keys") or []])}
 
     def bouquet_rename(self, q, body):
         try:
@@ -3227,6 +3286,10 @@ ROUTES = {
     ("POST", "/api/bouquets/remove"): "bouquet_remove",
     ("POST", "/api/bouquets/renumber"): "bouquet_renumber",
     ("POST", "/api/bouquets/number"): "bouquet_number",
+    ("GET", "/api/bouquets/rule"): "bouquet_rule",
+    ("POST", "/api/bouquets/rule"): "bouquet_rule_set",
+    ("POST", "/api/bouquets/preview"): "bouquet_preview",
+    ("POST", "/api/bouquets/restore"): "bouquet_restore",
     ("POST", "/api/numbers/reset"): "numbers_reset",
     ("GET", "/api/rules"): "rules_list",
     ("POST", "/api/rules"): "rules_set",

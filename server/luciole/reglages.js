@@ -402,7 +402,11 @@
       var n = mk('button', 'name link'); n.style.cssText = 'text-align:left;color:inherit;padding:0;font-size:16px';
       n.append(document.createTextNode(b.name));
       n.onclick = function () { curBq = b.bouquet; renderBouquets(); loadBqChannels(); };
-      top.append(n, mk('span', 'count', b.count + ' ' + (bqKind === 'live' ? tr('ch.') : '')));
+      if (b.follow) {
+        var ft = mk('span', 'tag fus', tr('fusion'));
+        ft.title = tr('Suit {n} catégorie(s), mis à jour à chaque synchro', { n: b.follow.cats.length });
+        top.append(n, ft, mk('span', 'count', b.count + ' ' + (bqKind === 'live' ? tr('ch.') : '')));
+      } else top.append(n, mk('span', 'count', b.count + ' ' + (bqKind === 'live' ? tr('ch.') : '')));
       li.append(top);
       var acts = mk('div', 'acts'); li.append(acts);
       var up = mk('button', 'link', '▲'); up.title = tr('Monter'); up.disabled = i === 0;
@@ -421,7 +425,10 @@
           return api('DELETE', '/api/bouquets?id=' + b.bouquet).then(function () { curBq = null; loadBouquets(); });
         }, tr('Supprimer'));
       };
-      acts.append(up, dn, rn, lockButton(bqKind, 'b' + b.bouquet, renderBouquets), del);
+      var rl = mk('button', 'link', b.follow ? tr('Règle') : tr('Fusionner…'));
+      rl.title = b.follow ? tr('Catégories suivies, doublons, ordre') : tr('Faire suivre à ce bouquet des catégories des fournisseurs');
+      rl.onclick = function () { followDialog(b); };
+      acts.append(up, dn, rn, rl, lockButton(bqKind, 'b' + b.bouquet, renderBouquets), del);
       ul.append(li);
     });
   }
@@ -441,7 +448,9 @@
     $('bq-renum').disabled = !b || bqKind !== 'live';
     $('bq-renum').classList.toggle('hidden', bqKind !== 'live');
     $('bq-add').textContent = tr('Ajouter des {u}', { u: bqUnit() });
-    $('bq-hint').textContent = bqKind === 'live'
+    $('bq-hint').textContent = b && b.follow
+      ? tr('Bouquet fusionné, refait à chaque synchro. Ce que vous retirez reste retiré, ce que vous ajoutez reste. Glisser une ligne garde votre ordre.')
+      : bqKind === 'live'
       ? tr("Glissez les lignes pour changer l'ordre. Cet ordre sert aussi à la renumérotation.")
       : tr("Glissez les lignes pour changer l'ordre d'affichage sur la TV.");
     if (!b) { ul.append(mk('li', 'empty', tr('Créez un bouquet pour commencer.'))); $('bq-sum').textContent = ''; return; }
@@ -574,26 +583,179 @@
         .then(function (r) { curBq = r.id; return loadBouquets(true); });
     }, tr('Créer'));
   };
-  $('bq-from-cat').onclick = function () {
-    api('GET', '/api/categories?all=1&kind=' + bqKind).then(function (d) {
-      var provider = d.filter(function (c) { return !c.own; });
-      dialog(tr('Créer depuis une catégorie du fournisseur'), function (box) {
-        box.append(mk('label', 'lbl', tr('Catégorie')));
-        var sel = mk('select', 'w100');
-        provider.forEach(function (c) { var o = mk('option', '', srcPrefix(c) + c.name + ' (' + c.count + ')'); o.value = c.id; sel.append(o); });
-        box.append(sel);
-        box.append(mk('label', 'lbl', tr('Nom du bouquet')));
-        var i = mk('input', 'edit w100'); i.type = 'text';
-        i.value = provider.length ? provider[0].name : '';
-        sel.onchange = function () { i.value = provider.filter(function (c) { return c.id === sel.value; })[0].name; };
-        box.append(i);
-        return { sel: sel, i: i };
+  /* ---------- bouquets fusionnés : des catégories de un ou plusieurs fournisseurs, suivies à chaque synchro ---------- */
+  function followDialog(b) {
+    var editing = !!b;
+    Promise.all([api('GET', '/api/categories?all=1&kind=' + bqKind),
+                 editing ? api('GET', '/api/bouquets/rule?id=' + b.bouquet) : Promise.resolve(null),
+                 provs.length ? Promise.resolve(null) : api('GET', '/api/providers')]).then(function (res) {
+      if (res[2]) setProviders(res[2].providers);
+      var provider = res[0].filter(function (c) { return !c.own; });
+      var info = res[1], rule = (info && info.follow) || null;
+      var byId = {}; provider.forEach(function (c) { byId[c.id] = c; });
+      var st = { cats: rule ? rule.cats.slice() : [] };
+      // une catégorie de la règle disparue chez le fournisseur reste affichée (elle peut revenir)
+      if (info) info.cats.forEach(function (c) { if (!byId[c.id]) byId[c.id] = { id: c.id, name: c.name || tr('(catégorie disparue)'), src: c.src, count: 0, gone: true }; });
+      var title = editing ? tr('Règle de « {n} »', { n: b.name })
+                          : (bqKind === 'live' ? tr('Bouquet depuis des catégories') : tr('Bouquet depuis des catégories'));
+      dialog(title, function (box) {
+        $('dlg').classList.add('wide');
+        box.classList.add('fus-dlg');
+        var name = null;
+        if (!editing) {
+          box.append(mk('label', 'lbl', tr('Nom du bouquet')));
+          name = mk('input', 'edit w100'); name.type = 'text'; box.append(name);
+        }
+        var cols = mk('div', 'fus-cols'); box.append(cols);
+        var left = mk('div', 'fus-col'), right = mk('div', 'fus-col');
+        cols.append(left, right);
+        left.append(mk('label', 'lbl', tr('Catégories des fournisseurs')));
+        var q = mk('input', 'edit w100'); q.type = 'search'; q.placeholder = tr('Filtrer (ex. nouveau, policier)…');
+        var list = mk('ul', 'bk-list fus-list');
+        left.append(q, list);
+        right.append(mk('label', 'lbl', tr('Réunies dans ce bouquet')));
+        var chosen = mk('ol', 'bk-list fus-list'); right.append(chosen);
+
+        var follow = null;
+        if (!editing) {
+          var fl = mk('label', 'chk'); follow = mk('input'); follow.type = 'checkbox'; follow.checked = true;
+          fl.append(follow, mk('span', '', tr('Suivre les mises à jour : à chaque synchro, ce que le fournisseur ajoute arrive et ce qu’il retire disparaît')));
+          box.append(fl);
+        }
+        var opts = mk('div', 'fus-opts'); box.append(opts);
+        var dl = mk('label', 'chk'), dedupe = mk('input'); dedupe.type = 'checkbox';
+        dedupe.checked = rule ? rule.dedupe : true;
+        dl.append(dedupe, mk('span', '', bqKind === 'live' ? tr('Une même chaîne une seule fois (FHD, HD, SD ou chez l’autre fournisseur)')
+                                                           : tr('Un même titre une seule fois (chez les deux fournisseurs ou en plusieurs qualités)')));
+        opts.append(dl);
+        var row = mk('div', 'fus-row'); opts.append(row);
+        var g1 = mk('div', ''), g2 = mk('div', '');
+        g1.append(mk('label', 'lbl', tr('En cas de doublon, garder')));
+        var prefer = mk('select', 'w100');
+        [['quality', tr('La meilleure qualité (FHD d’abord)')]].concat(provs.map(function (p) {
+          return ['src:' + p.src, tr('Celui de {p} d’abord', { p: p.name })];
+        })).forEach(function (o) { var e = mk('option', '', o[1]); e.value = o[0]; prefer.append(e); });
+        prefer.value = rule ? rule.prefer : 'quality';
+        if (!prefer.value) prefer.value = 'quality';
+        g1.append(prefer);
+        g2.append(mk('label', 'lbl', tr('Ordre')));
+        var ord = mk('select', 'w100');
+        var ORD = bqKind === 'live'
+          ? [['provider', tr('Ordre des catégories, puis numéros')], ['new', tr('Par numéro')], ['alpha', tr('Alphabétique')]]
+          : [['new', tr('Les plus récents d’abord')], ['provider', tr('Ordre du fournisseur')], ['alpha', tr('Alphabétique')]];
+        if (rule && rule.ord === 'manual') ORD.push(['manual', tr('Mon ordre (fait à la main, les nouveautés en tête)')]);
+        ORD.forEach(function (o) { var e = mk('option', '', o[1]); e.value = o[0]; ord.append(e); });
+        ord.value = rule ? rule.ord : ORD[0][0];
+        g2.append(ord);
+        row.append(g1, g2);
+        var backup = null;
+        if (bqKind === 'live') {
+          var bl = mk('label', 'chk'); backup = mk('input'); backup.type = 'checkbox';
+          backup.checked = rule ? rule.backup : true;
+          bl.append(backup, mk('span', '', tr('Les doublons écartés deviennent les sources de secours de la chaîne gardée (sauf si vous avez déjà choisi ses sources)')));
+          opts.append(bl);
+        }
+        var sum = mk('p', 'summary fus-sum'); box.append(sum);
+
+        if (info && info.excluded.length) {
+          box.append(mk('label', 'lbl', tr('Retirés à la main ({n}) : ils ne reviennent pas aux mises à jour', { n: info.excluded.length })));
+          var ex = mk('ul', 'bk-list');
+          info.excluded.forEach(function (x) {
+            var li = mk('li'), back = mk('button', 'btn small', tr('Remettre'));
+            back.onclick = function () {
+              api('POST', '/api/bouquets/restore', { id: b.bouquet, keys: [x.key] }).then(function () { li.remove(); loadBouquets(true); });
+            };
+            li.append(mk('span', 'nm', x.name), back); ex.append(li);
+          });
+          box.append(ex);
+        }
+        if (editing) {
+          var stop = mk('button', 'link', tr('Ne plus suivre (garder le contenu actuel tel quel)'));
+          stop.style.color = '#FF9DA1';
+          stop.onclick = function () {
+            api('POST', '/api/bouquets/rule', { id: b.bouquet, follow: null }).then(function () { $('dlg').close(); loadBouquets(true); });
+          };
+          box.append(stop);
+        }
+
+        // la catégorie, son fournisseur (pastille et nom) et son nombre de titres
+        function line(c) {
+          var w = mk('span', 'nm');
+          if (provs.length > 1) w.append(srcNode(c));
+          w.append(document.createTextNode(' ' + c.name));
+          var ex = [];
+          if (provs.length > 1 && provName(c.src)) ex.push(provName(c.src));
+          if (!c.gone) ex.push(String(c.count));
+          if (ex.length) w.append(mk('small', 'fus-meta', ' · ' + ex.join(' · ')));
+          return w;
+        }
+        function drawList() {
+          var v = (q.value || '').trim().toLowerCase();
+          list.textContent = '';
+          provider.filter(function (c) { return st.cats.indexOf(c.id) < 0 && (!v || (c.name + ' ' + provName(c.src)).toLowerCase().indexOf(v) >= 0); })
+            .forEach(function (c) {
+              var li = mk('li'), add = mk('button', 'btn small', tr('Ajouter'));
+              add.onclick = function () {
+                st.cats.push(c.id);
+                if (name && !name.value.trim()) name.value = c.name.replace(/^\s*[A-Z]{2,3}\s*[|:-]\s*/, '');
+                draw();
+              };
+              li.append(line(c), add); list.append(li);
+            });
+          if (!list.children.length) list.append(mk('li', 'empty', tr('Aucune catégorie.')));
+        }
+        function drawChosen() {
+          chosen.textContent = '';
+          st.cats.forEach(function (id, i) {
+            var c = byId[id] || { id: id, name: id, count: 0 };
+            var li = mk('li'); li.append(line(c));
+            var up = mk('button', 'link', '↑'), rm = mk('button', 'link', '✕');
+            up.disabled = !i; rm.style.color = '#FF9DA1';
+            up.title = tr('Monter');
+            up.onclick = function () { st.cats.splice(i - 1, 0, st.cats.splice(i, 1)[0]); draw(); };
+            rm.onclick = function () { st.cats.splice(i, 1); draw(); };
+            li.append(up, rm); chosen.append(li);
+          });
+          if (!st.cats.length) chosen.append(mk('li', 'empty', tr('Ajoutez une ou plusieurs catégories, de n’importe quel fournisseur.')));
+        }
+        var pt = null;
+        function preview() {
+          clearTimeout(pt);
+          var on = !follow || follow.checked;
+          opts.style.display = on ? '' : 'none';
+          if (!st.cats.length) { sum.textContent = ''; return; }
+          if (!on) {
+            var n = st.cats.reduce(function (a, id) { return a + ((byId[id] && byId[id].count) || 0); }, 0);
+            sum.textContent = tr('Copie unique : {n} {u}, qui ne bougeront plus.', { n: n, u: bqUnit() });
+            return;
+          }
+          sum.textContent = tr('Calcul…');
+          pt = setTimeout(function () {
+            api('POST', '/api/bouquets/preview', { kind: bqKind, follow: ctxRule(), id: editing ? b.bouquet : 0 }).then(function (r) {
+              sum.textContent = r.dups
+                ? tr('{n} {u} · {d} doublon(s) écarté(s) sur {t}', { n: r.count, u: bqUnit(), d: r.dups, t: r.total })
+                : tr('{n} {u}, aucun doublon', { n: r.count, u: bqUnit() });
+            }).catch(function (e) { sum.textContent = e.message; });
+          }, 250);
+        }
+        function ctxRule() {
+          return { cats: st.cats, dedupe: dedupe.checked, prefer: prefer.value, ord: ord.value, backup: backup ? backup.checked : true };
+        }
+        function draw() { drawList(); drawChosen(); preview(); }
+        q.oninput = drawList;
+        [dedupe, prefer, ord, backup, follow].forEach(function (e) { if (e) e.onchange = preview; });
+        draw();
+        return { name: name, follow: follow, rule: ctxRule };
       }, function (c) {
-        return api('POST', '/api/bouquets/create', { name: c.i.value.trim(), cats: [c.sel.value], kind: bqKind })
-          .then(function (r) { curBq = r.id; return loadBouquets(true); });
-      }, tr('Créer'));
-    });
-  };
+        if (!st.cats.length) return Promise.reject(new Error(tr('Choisissez au moins une catégorie.')));
+        if (editing) return api('POST', '/api/bouquets/rule', { id: b.bouquet, follow: c.rule() }).then(function () { return loadBouquets(true); });
+        var nm = c.name.value.trim() || (byId[st.cats[0]] && byId[st.cats[0]].name) || tr('Nouveau bouquet');
+        var body = c.follow.checked ? { name: nm, kind: bqKind, follow: c.rule() } : { name: nm, kind: bqKind, cats: st.cats };
+        return api('POST', '/api/bouquets/create', body).then(function (r) { curBq = r.id; return loadBouquets(true); });
+      }, editing ? tr('Enregistrer') : tr('Créer'));
+    }).catch(fail('bq-sum'));
+  }
+  $('bq-from-cat').onclick = function () { followDialog(null); };
   $('bq-renum').onclick = function () {
     dialog(tr('Renuméroter « {n} »', { n: $('bq-title').textContent }), function (box) {
       box.append(mk('p', 'help', tr('Les chaînes du bouquet sont numérotées dans leur ordre actuel, pour ce bouquet.')));

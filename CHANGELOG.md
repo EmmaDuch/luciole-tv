@@ -1,5 +1,22 @@
 # Changements
 
+## Remix 59 (branche remix, serveur seul) — bouquets fusionnés
+
+- Mes bouquets : **Fusionner** réunit des catégories de un ou plusieurs fournisseurs (direct, films ou séries) dans
+  un bouquet au nom de votre choix, **refait à chaque synchronisation** : les ajouts du fournisseur arrivent, ses
+  retraits disparaissent.
+- **Sans doublon** : un même titre (même nom et même année) ou une même chaîne (sans pays ni qualité) n'apparaît
+  qu'une fois ; on garde la meilleure qualité ou le fournisseur choisi. Aperçu du nombre de titres et de doublons
+  dans la fenêtre.
+- Chaînes : les doublons écartés deviennent les sources de secours de la chaîne gardée (sauf sources déjà
+  choisies à la main).
+- Retouches gardées : un titre retiré à la main ne revient pas (liste « Retirés », avec « Remettre ») ; un titre
+  ajouté à la main reste ; un ordre fait au glisser-déposer est gardé, les nouveautés en tête.
+- Un bouquet existant peut se mettre à suivre des catégories (**Fusionner…**) en gardant son contenu ; **Ne plus
+  suivre** le fige tel quel.
+- Carrousel des nouveautés (TV, web, économiseur) : un bouquet personnel nommé « Nouveautés… » passe en premier,
+  même si les catégories « Nouveautés » des fournisseurs sont masquées.
+
 ## Remix 58 (branche remix, serveur seul) — programmes TV à jour sur la page web
 
 - TV en direct : la liste des chaînes met à jour toute seule le programme en cours, le suivant et les barres de

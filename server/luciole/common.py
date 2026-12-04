@@ -119,6 +119,12 @@ CREATE TABLE IF NOT EXISTS bouquet_items(bouquet INT, chan INT, pos INT, PRIMARY
 CREATE TABLE IF NOT EXISTS chan_backup(chan INT, alt INT, pos INT, PRIMARY KEY(chan, alt));
 CREATE TABLE IF NOT EXISTS chan_fail(chan INT, ts INT);
 CREATE INDEX IF NOT EXISTS chan_fail_i ON chan_fail(chan, ts);
+-- Bouquets fusionnés (remix 59) : la règle (catégories suivies chez un ou plusieurs fournisseurs), les titres
+-- retirés à la main (par titre, pour qu'ils ne reviennent pas) et ceux ajoutés à la main (gardés à chaque mise à jour)
+CREATE TABLE IF NOT EXISTS bouquet_rule(bouquet INT PRIMARY KEY, cats TEXT, dedupe INT DEFAULT 1, prefer TEXT,
+                                        ord TEXT, backup INT DEFAULT 1, last INT, count INT, dups INT);
+CREATE TABLE IF NOT EXISTS bouquet_excl(bouquet INT, key TEXT, name TEXT, ts INT, PRIMARY KEY(bouquet, key));
+CREATE TABLE IF NOT EXISTS bouquet_pin(bouquet INT, chan INT, PRIMARY KEY(bouquet, chan));
 CREATE INDEX IF NOT EXISTS bq_pos ON bouquet_items(bouquet, pos);
 -- Règles de nettoyage des noms de chaînes
 CREATE TABLE IF NOT EXISTS name_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, pattern TEXT, repl TEXT, pos INT,
@@ -222,7 +228,7 @@ def migrate(db):
                              ("vod", "src", "INT DEFAULT 0"), ("series", "src", "INT DEFAULT 0"),
                              ("categories", "src", "INT DEFAULT 0"), ("media_file", "grp", "INT"),
                              ("media_file", "owner", "TEXT"), ("media_file", "vlabel", "TEXT"),
-                             ("bouquet_items", "num", "INT"),
+                             ("bouquet_items", "num", "INT"), ("chan_backup", "auto", "INT DEFAULT 0"),
                              ("vod", "pos", "INT"), ("vod", "year", "INT"),
                              ("series", "pos", "INT"), ("series", "year", "INT"),
                              # téléchargements : reprise d'un replay (secondes reçues), passe-droit sur la plage horaire,

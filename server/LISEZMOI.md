@@ -192,7 +192,10 @@ Vos propres listes, pour le **direct**, les **films** et les **séries** (trois 
 Sur le téléviseur, elles passent avant celles des fournisseurs. Un bouquet peut mélanger des chaînes de plusieurs abonnements.
 
 - **Nouveau bouquet** puis **Ajouter des chaînes** : recherche, filtre par catégorie, cases à cocher.
-- **Depuis une catégorie** reprend d'un coup toute une catégorie d'un fournisseur.
+- **Fusionner** réunit une ou plusieurs catégories, de un ou de plusieurs fournisseurs, dans un bouquet au nom
+  de votre choix (par exemple les deux « Nouveautés films », ou « Policier » chez l'un et « Thriller » chez l'autre
+  sous le nom « Films de flics et de voyous »). Voir **Bouquets fusionnés** ci-dessous. Décocher « Suivre les mises
+  à jour » en fait une simple copie, qui ne bougera plus.
 - Les lignes se rangent au glisser-déposer. Pour le direct, **Renuméroter** attribue les numéros dans cet ordre.
 - **Chaque bouquet a sa propre numérotation** : la même chaîne peut être la 2 dans « Mes chaînes » et la 105
   dans « Belgique ». Sur la TV, le numéro affiché et les touches 0–9 suivent le bouquet ouvert.
@@ -201,6 +204,28 @@ Sur le téléviseur, elles passent avant celles des fournisseurs. Un bouquet peu
 - Supprimer un bouquet n'efface ni les chaînes, ni les films, ni les séries.
 
 ![Mes bouquets](../images/23-web-mes-bouquets.png)
+
+#### Bouquets fusionnés
+
+Un bouquet fusionné suit ses catégories : **à chaque synchronisation**, il est refait à partir d'elles. Ce que le
+fournisseur ajoute arrive, ce qu'il retire disparaît.
+
+- **Sans doublon** (case cochée par défaut) : un même titre présent chez les deux fournisseurs, ou en plusieurs
+  qualités, n'apparaît qu'une fois. Films et séries : même titre et même année (« Dune » 1984 et 2021 restent deux
+  films). Chaînes : même nom une fois le pays et la qualité retirés (« FR | TF1 FHD » et « TF1 HD »).
+- **En cas de doublon, garder** : la meilleure qualité (FHD d'abord, puis 4K, HD, sans mention, SD), ou un
+  fournisseur en priorité.
+- **Ordre** : les plus récents d'abord (films, séries), l'ordre du fournisseur, ou alphabétique. Glisser une ligne
+  passe en « Mon ordre » : votre ordre est gardé, ce qui arrive se place en tête.
+- Pour les chaînes, les doublons écartés deviennent les **sources de secours** de la chaîne gardée (la TV y passe
+  toute seule si l'image coupe), sauf pour une chaîne dont vous avez déjà choisi les sources.
+- **Vos retouches restent** : un titre retiré à la main ne revient pas (même s'il réapparaît chez l'autre
+  fournisseur) ; un titre ajouté à la main reste. La fenêtre **Règle** liste les titres retirés, avec **Remettre**.
+- **Ne plus suivre** (dans **Règle**) garde le contenu tel quel et arrête les mises à jour.
+- Un bouquet dont le nom contient « Nouveautés » sert au carrousel des nouveautés (accueil TV et web,
+  économiseur), avant les catégories « Nouveautés » des fournisseurs. Vous pouvez donc masquer ces dernières
+  et ne garder que votre bouquet réuni.
+- Comme tout bouquet personnel, il peut être choisi comme catégorie ouverte au démarrage sur la TV.
 
 ### Chaînes
 
