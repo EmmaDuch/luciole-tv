@@ -215,6 +215,9 @@ fournisseur ajoute arrive, ce qu'il retire disparaît.
   films). Chaînes : même nom une fois le pays et la qualité retirés (« FR | TF1 FHD » et « TF1 HD »).
 - **En cas de doublon, garder** : la meilleure qualité (FHD d'abord, puis 4K, HD, sans mention, SD), ou un
   fournisseur en priorité.
+- **Versions** (films et séries) : toutes, françaises seulement (sans les VOST) ou VOST seulement, d'après le nom
+  du titre chez le fournisseur. Deux bouquets suivant la même catégorie « Nouveautés » séparent ainsi le français
+  et la VOST ; un doublon garde la version française.
 - **Ordre** : les plus récents d'abord (films, séries), l'ordre du fournisseur, ou alphabétique. Glisser une ligne
   passe en « Mon ordre » : votre ordre est gardé, ce qui arrive se place en tête.
 - Pour les chaînes, les doublons écartés deviennent les **sources de secours** de la chaîne gardée (la TV y passe

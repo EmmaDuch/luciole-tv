@@ -405,6 +405,10 @@ var EN = {
   'Résumé automatique': 'Automatic summary',
   'Celui du fournisseur, ou celui de TMDB en français': 'The provider’s, or TMDB’s in your language',
   // bouquets fusionnés (remix 59)
+  'Versions': 'Versions',
+  'Toutes (françaises et VOST)': 'All (French and subtitled originals)',
+  'Françaises seulement (sans les VOST)': 'French only (no subtitled originals)',
+  'VOST seulement': 'Subtitled originals only',
   'Règle de « {n} »': 'Rule of “{n}”',
   'Bouquet depuis des catégories': 'Bouquet from categories',
   'Catégories des fournisseurs': 'Provider categories',

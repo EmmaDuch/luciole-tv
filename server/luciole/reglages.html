@@ -256,6 +256,8 @@
   .fus-col .edit { margin-bottom:4px; }
   .fus-row { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
   .fus-sum { margin:12px 0 4px; color:var(--accent); }
+  .fus-lang { margin-top:12px; max-width:calc(50% - 9px); }
+  @media (max-width:760px) { .fus-lang { max-width:none; } }
   @media (max-width:760px) { .fus-cols, .fus-row { grid-template-columns:1fr; } .fus-list { min-height:0; } }
   .bk-list li { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,.05); }
   ol.bk-list li:not(.empty)::before { counter-increment:bk; content:counter(bk); min-width:20px; color:var(--muted, #9aa); font-weight:700; }

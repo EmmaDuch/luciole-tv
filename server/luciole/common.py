@@ -231,6 +231,7 @@ def migrate(db):
                              ("categories", "src", "INT DEFAULT 0"), ("media_file", "grp", "INT"),
                              ("media_file", "owner", "TEXT"), ("media_file", "vlabel", "TEXT"),
                              ("bouquet_items", "num", "INT"), ("chan_backup", "auto", "INT DEFAULT 0"),
+                             ("bouquet_rule", "lang", "TEXT DEFAULT 'all'"),
                              ("vod", "pos", "INT"), ("vod", "year", "INT"),
                              ("series", "pos", "INT"), ("series", "year", "INT"),
                              # téléchargements : reprise d'un replay (secondes reçues), passe-droit sur la plage horaire,

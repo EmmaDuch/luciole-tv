@@ -17,6 +17,14 @@ from . import backups
 from .common import norm, now, title_key, year_of
 
 PREFERS = ("quality", "provider")
+LANGS = ("all", "fr", "vost")
+# version originale sous-titrée : « (VOST) », « VOSTFR », « [VO] », « | ST », « SUB »…
+_VOST = re.compile(r"\bvost(?:fr|a|en)?\b|\bsub(?:bed|s|titled)?\b|[\[(|]\s*(?:vo|st|vosta?)\s*[\])|]|\b(?:vo|st)\s*$")
+
+
+def is_vost(r):
+    """Le titre est-il une version originale sous-titrée ? (lu dans son nom chez le fournisseur)"""
+    return any(_VOST.search(norm(n or "")) for n in {r["orig_name"], r["name"]})
 ORDERS = ("new", "alpha", "provider", "manual")
 _Q = [(re.compile(r"\b(?:fhd|1080p?|full ?hd)\b"), 0), (re.compile(r"\b(?:4k|uhd|2160p?)\b"), 1),
       (re.compile(r"\b(?:hd|720p?)\b"), 2), (re.compile(r"\bsd\b|\b(?:480|576)p?\b"), 4)]
@@ -45,7 +53,8 @@ def get_rule(db, bid):
         cats = []
     prefer = r["prefer"] or "quality"
     return {"cats": cats, "dedupe": bool(r["dedupe"]), "prefer": prefer, "ord": r["ord"] or "new",
-            "backup": bool(r["backup"]), "last": r["last"], "count": r["count"], "dups": r["dups"] or 0}
+            "backup": bool(r["backup"]), "lang": r["lang"] if r["lang"] in LANGS else "all",
+            "last": r["last"], "count": r["count"], "dups": r["dups"] or 0}
 
 
 def rules(db):
@@ -63,8 +72,11 @@ def clean_rule(rule, kind):
     ord_ = str(rule.get("ord") or default_order(kind))
     if ord_ not in ORDERS:
         raise ValueError("ordre inconnu")
+    lang = str(rule.get("lang") or "all")
+    if lang not in LANGS or kind == "live":
+        lang = "all"
     return {"cats": cats, "dedupe": bool(rule.get("dedupe", True)), "prefer": prefer, "ord": ord_,
-            "backup": bool(rule.get("backup", True))}
+            "backup": bool(rule.get("backup", True)), "lang": lang}
 
 
 def set_rule(db, bid, rule):
@@ -75,11 +87,11 @@ def set_rule(db, bid, rule):
             db.execute("DELETE FROM bouquet_excl WHERE bouquet=?", (bid,))
             db.execute("DELETE FROM bouquet_pin WHERE bouquet=?", (bid,))
             return
-        db.execute("INSERT INTO bouquet_rule(bouquet, cats, dedupe, prefer, ord, backup) VALUES (?,?,?,?,?,?) "
+        db.execute("INSERT INTO bouquet_rule(bouquet, cats, dedupe, prefer, ord, backup, lang) VALUES (?,?,?,?,?,?,?) "
                    "ON CONFLICT(bouquet) DO UPDATE SET cats=excluded.cats, dedupe=excluded.dedupe, "
-                   "prefer=excluded.prefer, ord=excluded.ord, backup=excluded.backup",
+                   "prefer=excluded.prefer, ord=excluded.ord, backup=excluded.backup, lang=excluded.lang",
                    (bid, json.dumps(rule["cats"]), int(rule["dedupe"]), rule["prefer"], rule["ord"],
-                    int(rule["backup"])))
+                    int(rule["backup"]), rule.get("lang", "all")))
 
 
 def forget(db, bid):
@@ -152,6 +164,9 @@ def _best(kind, rs, prefer, ppos):
         q = backups._Q_RANK.get(backups.quality(r["orig_name"] or r["name"]), 4) if kind == "live" \
             else qrank(r["orig_name"] or r["name"])
         recent = (r[col] or 0) if kind != "live" else 0
+        if kind != "live":
+            # entre la version française et la VOST d'un même titre, la française d'abord
+            q = (1 if is_vost(r) else 0, q)
         if first is not None:
             return (0 if r["src"] == first else 1, q, ppos.get(r["src"], 99), -recent)
         if prefer == "provider":
@@ -172,6 +187,11 @@ def compute(db, kind, rule, bid=None, old=()):
         rows = db.execute(f"SELECT * FROM {kind} WHERE cat IN ({','.join('?' * len(cats))}) "
                           f"ORDER BY {inner}, id", cats).fetchall()
     rows.sort(key=lambda r: cpos.get(str(r["cat"]), 999))          # l'ordre des catégories de la règle d'abord
+    lang = rule.get("lang") or "all"
+    if kind != "live" and lang == "fr":
+        rows = [r for r in rows if not is_vost(r)]
+    elif kind != "live" and lang == "vost":
+        rows = [r for r in rows if is_vost(r)]
     excl = {r["key"] for r in db.execute("SELECT key FROM bouquet_excl WHERE bouquet=?", (bid,))} if bid else set()
     pins = [r["chan"] for r in db.execute("SELECT chan FROM bouquet_pin WHERE bouquet=?", (bid,))] if bid else []
 

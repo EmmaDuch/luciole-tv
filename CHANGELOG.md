@@ -1,5 +1,13 @@
 # Changements
 
+## Remix 62 (branche remix, serveur seul) — séparer les versions françaises des VOST
+
+- Bouquets fusionnés de films et de séries : nouveau choix **Versions** : toutes, **françaises seulement (sans les
+  VOST)** ou **VOST seulement**. La VOST est reconnue dans le nom du titre chez le fournisseur (« (VOST) »,
+  « VOSTFR », « [VO] », « SUB »…).
+- Doublons : entre la version française et la VOST d'un même titre, la française est gardée.
+- Carrousel des nouveautés : un bouquet « VOST seulement » n'y est pas utilisé, même s'il s'appelle « Nouveautés… ».
+
 ## Remix 61 (branche remix, serveur seul) — le bon titre quand plusieurs portent le même nom
 
 - Carrousel et économiseur : le fond (et le résumé) TMDB d'un titre vient d'abord du numéro TMDB donné par la fiche

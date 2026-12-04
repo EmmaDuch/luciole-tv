@@ -554,7 +554,10 @@ class Luciole:
             base = f"{visible(table)} AND id < ? AND {col} > 0"
             # vos bouquets « Nouveautés » (par exemple celui qui réunit ceux des deux fournisseurs) passent d'abord,
             # même si les catégories du fournisseur sont masquées
-            mine = [r["id"] for r in self.db.execute("SELECT id, name FROM bouquets WHERE kind=?", (kind,))
+            # (sauf un bouquet « VOST seulement » : le carrousel reste en version française quand on l'a séparée)
+            mine = [r["id"] for r in self.db.execute(
+                "SELECT b.id, b.name FROM bouquets b LEFT JOIN bouquet_rule r ON r.bouquet = b.id "
+                "WHERE b.kind=? AND COALESCE(r.lang, 'all') != 'vost'", (kind,))
                     if self._NEW_CAT.search(r["name"] or "")]
             own = (f"id < ? AND {col} > 0 AND {lock.sql(kind, 'cat')} AND id IN (SELECT chan FROM bouquet_items "
                    f"WHERE bouquet IN ({','.join('?' * len(mine))}))") if mine else None

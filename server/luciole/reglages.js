@@ -648,6 +648,18 @@
         ord.value = rule ? rule.ord : ORD[0][0];
         g2.append(ord);
         row.append(g1, g2);
+        var lang = null;
+        if (bqKind !== 'live') {
+          // séparer les versions françaises des VOST (lu dans le nom du titre : « (VOST) », « VOSTFR », « [VO] »…)
+          var g3 = mk('div', 'fus-lang');
+          g3.append(mk('label', 'lbl', tr('Versions')));
+          lang = mk('select', 'w100');
+          [['all', tr('Toutes (françaises et VOST)')], ['fr', tr('Françaises seulement (sans les VOST)')],
+           ['vost', tr('VOST seulement')]].forEach(function (o) { var e = mk('option', '', o[1]); e.value = o[0]; lang.append(e); });
+          lang.value = (rule && rule.lang) || 'all';
+          g3.append(lang);
+          opts.append(g3);
+        }
         var backup = null;
         if (bqKind === 'live') {
           var bl = mk('label', 'chk'); backup = mk('input'); backup.type = 'checkbox';
@@ -739,11 +751,12 @@
           }, 250);
         }
         function ctxRule() {
-          return { cats: st.cats, dedupe: dedupe.checked, prefer: prefer.value, ord: ord.value, backup: backup ? backup.checked : true };
+          return { cats: st.cats, dedupe: dedupe.checked, prefer: prefer.value, ord: ord.value, backup: backup ? backup.checked : true,
+                   lang: lang ? lang.value : 'all' };
         }
         function draw() { drawList(); drawChosen(); preview(); }
         q.oninput = drawList;
-        [dedupe, prefer, ord, backup, follow].forEach(function (e) { if (e) e.onchange = preview; });
+        [dedupe, prefer, ord, backup, follow, lang].forEach(function (e) { if (e) e.onchange = preview; });
         draw();
         return { name: name, follow: follow, rule: ctxRule };
       }, function (c) {
