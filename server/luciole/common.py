@@ -254,9 +254,10 @@ def migrate(db):
     db.execute("UPDATE bouquets SET kind = 'live' WHERE kind IS NULL OR kind = ''")
     # remix 60 : les fonds TMDB trouvés en prenant le premier résultat de la recherche sont recherchés à nouveau
     # (« Secrets » donnait Harry Potter) ; ceux choisis à la main ne sont pas dans cette table
-    if not db.execute("SELECT 1 FROM meta WHERE k='tmdb_match_v2'").fetchone():
+    if not db.execute("SELECT 1 FROM meta WHERE k='tmdb_match_v3'").fetchone():
         db.execute("DELETE FROM tmdb_back")
-        db.execute("INSERT OR REPLACE INTO meta VALUES ('tmdb_match_v2', '1')")
+        db.execute("DELETE FROM tmdb_plot")
+        db.execute("INSERT OR REPLACE INTO meta VALUES ('tmdb_match_v3', '1')")
     # tri par année : les titres déjà en base reçoivent l'année lue dans leur nom (la synchro fera mieux)
     for table in ("vod", "series"):
         rows = db.execute(f"SELECT id, name FROM {table} WHERE year IS NULL").fetchall()

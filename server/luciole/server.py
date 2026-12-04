@@ -376,6 +376,14 @@ class Luciole:
             r = self.db.execute(f"SELECT tmdb FROM {t} WHERE kind=? AND id=? AND tmdb > 0", (kind, item_id)).fetchone()
             if r:
                 return r["tmdb"]
+        if item_id < medias.BASE:
+            try:
+                info = self._info(kind, item_id).get("info") or {}
+                tid = to_int(info.get("tmdb_id") or info.get("tmdb"))
+                if tid:
+                    return tid
+            except ApiError:
+                pass
         tm = medias.Tmdb(self.cfg)
         title, year = library.clean_title(name or "")
         if not tm.ready() or not title:
@@ -385,7 +393,7 @@ class Luciole:
         except Exception as e:
             log.info("recherche TMDB %s : %s", name, e)
             return 0
-        found = medias.best_match(res, title, year)
+        found = medias.best_match(res, title, year, recent=True)
         return to_int(found.get("id")) if found else 0
 
     def _tmdb_plot(self, kind, item_id, name, tid=0, wait=False):
@@ -438,6 +446,17 @@ class Luciole:
                 info = {}
             return to_int(info.get("tmdb_id") or info.get("tmdb"))
 
+        def provider_info(kind, item_id):
+            """La fiche du fournisseur, lue sans attendre l'ouverture du titre : elle donne souvent le numéro TMDB
+            (le bon « Alice », pas la série de 1976 du même nom) et l'année."""
+            try:
+                xt, raw, _ = self.reg.resolve(item_id)
+                data = xt.api("get_vod_info" if kind == "vod" else "get_series_info",
+                              **({"vod_id": raw} if kind == "vod" else {"series_id": raw}))
+                return (data.get("info") or {}) if isinstance(data, dict) else {}
+            except Exception:
+                return {}
+
         def run():
             db = connect(self.cfg)
             tm = medias.Tmdb(self.cfg)
@@ -449,10 +468,16 @@ class Luciole:
                     try:
                         tid = tmdb_id(db, kind, item_id)
                         found = None
+                        pinfo = {}
+                        if not tid and item_id < medias.BASE:
+                            pinfo = provider_info(kind, item_id)
+                            tid = to_int(pinfo.get("tmdb_id") or pinfo.get("tmdb"))
                         if not tid:
                             title, year = library.clean_title(name)
+                            year = year or to_int((pinfo.get("releaseDate") or pinfo.get("releasedate")
+                                                   or pinfo.get("release_date") or "")[:4]) or None
                             res = (tm.search_movie(title, year) if k == "movie" else tm.search_tv(title, year)) if title else []
-                            found = medias.best_match(res, title, year)
+                            found = medias.best_match(res, title, year, recent=True)
                             tid = to_int(found.get("id")) if found else 0
                         if tid:
                             # un fond sans texte d'abord, puis la langue de l'interface, puis l'anglais ;

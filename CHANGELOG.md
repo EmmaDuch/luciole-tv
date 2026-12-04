@@ -1,5 +1,15 @@
 # Changements
 
+## Remix 61 (branche remix, serveur seul) — le bon titre quand plusieurs portent le même nom
+
+- Carrousel et économiseur : le fond (et le résumé) TMDB d'un titre vient d'abord du numéro TMDB donné par la fiche
+  du fournisseur, lue en arrière-plan si elle n'a pas encore été ouverte, comme la fiche détaillée. « Alice »
+  (2025) ne prend plus le fond de la série « Alice » de 1976.
+- Sans numéro TMDB ni année, entre plusieurs titres identiques, le plus récent l'emporte (un titre qui vient
+  d'arriver chez le fournisseur est presque toujours le plus récent).
+- Les fonds et résumés trouvés automatiquement sont recherchés à nouveau une fois ; ceux choisis à la main ne
+  bougent pas.
+
 ## Remix 60 (branche remix, serveur seul) — résumés en français, bon titre sur TMDB, résumé corrigeable
 
 - Résumés : quand celui du fournisseur n'est pas en français (séries et films en VOST), Luciole prend celui de

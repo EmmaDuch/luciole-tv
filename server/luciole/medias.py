@@ -477,7 +477,7 @@ def _cmp(text):
     return " ".join(re.sub(r"[^a-z0-9]+", " ", norm(text or "")).split())
 
 
-def best_match(results, title, year=None):
+def best_match(results, title, year=None, recent=False):
     """Le bon titre parmi les résultats d'une recherche TMDB, ou None s'il n'y en a pas de crédible.
     Le premier résultat ne suffit pas : chercher « Secrets » renvoie d'abord « Harry Potter et la Chambre des
     secrets ». Le titre (ou le titre original) doit être le même, ou très proche ; l'année départage."""
@@ -505,6 +505,10 @@ def best_match(results, title, year=None):
         if year and ry:
             score += 1.0 if ry == year else (0.5 if abs(ry - year) == 1 else -1.0)
         score -= i * 0.01                               # à égalité, l'ordre de TMDB (popularité)
+        if recent and not year and ry:
+            # sans année, plusieurs titres identiques (« Alice » 1976 et 2025) : chez un fournisseur,
+            # le titre qui vient d'arriver est presque toujours le plus récent
+            score += min(ry, 2100) / 10000.0 * 5
         if score > score_best:
             best, score_best = r, score
     return best if score_best >= 1.6 else None
