@@ -286,6 +286,16 @@
   .sh-logo { max-width:420px; max-height:120px; object-fit:contain; object-position:left; }
   .sh-meta { color:var(--soft); font-size:14px; }
   .sh-plot { color:var(--soft); margin:0; max-width:760px; }
+  .sh-plotw { position:relative; max-width:760px; }
+  .sh-plotw .sh-plot { padding-right:34px; }
+  .sh-pedit { position:absolute; right:0; top:-2px; width:28px; height:28px; border-radius:8px; border:0; cursor:pointer;
+    background:rgba(255,255,255,.08); color:var(--soft); font-size:14px; opacity:.55; }
+  .sh-pedit:hover, .sh-pedit:focus-visible { opacity:1; color:var(--text); }
+  .sh-pedit.add { position:static; width:auto; padding:0 10px; opacity:.8; }
+  .sh-ta { width:min(700px, 62vw); max-width:100%; box-sizing:border-box; padding:10px 12px; border-radius:10px; background:rgba(0,0,0,.45); color:var(--text);
+    border:1px solid var(--line); font:inherit; font-size:15px; line-height:1.45; resize:vertical; }
+  .sh-pacts { display:flex; gap:10px; align-items:center; margin-top:8px; flex-wrap:wrap; }
+  .sh-pmsg { color:var(--soft); font-size:13px; }
   .sh-cast { color:var(--muted); font-size:13px; max-width:760px; }
   .sh-acts { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:6px; }
   .sh-acts select { padding:9px 10px; border-radius:10px; background:var(--card2); color:var(--text); border:1px solid var(--line); font:inherit; font-size:14px; }
@@ -1417,6 +1427,26 @@
     var info = [q.video, q.audio].filter(Boolean).join(' · ');
     return '<span class="qb' + (q.tier >= 2160 ? ' uhd' : '') + '">' + esc(q.label) + '</span>' + (info ? '<span class="qi">' + esc(info) + '</span>' : '');
   }
+  /* corriger le résumé depuis la fiche : il remplace celui du fournisseur et de TMDB (vide : retour à l'automatique) */
+  function editPlot(kind, m) {
+    var w = $('shplotw'); if (!w) return;
+    w.innerHTML = '<textarea class="sh-ta" id="shta" rows="6"></textarea>' +
+      '<div class="sh-pacts"><button class="pbtn" id="shpsave">' + tr('Enregistrer') + '</button>' +
+      '<button class="btn" id="shpcancel">' + tr('Annuler') + '</button>' +
+      (m.plot_manual ? '<button class="btn" id="shpauto" title="' + esc(tr('Celui du fournisseur, ou celui de TMDB en français')) + '">' + tr('Résumé automatique') + '</button>' : '') +
+      '<span class="sh-pmsg" id="shpmsg"></span></div>';
+    var ta = $('shta'); ta.value = m.plot || ''; ta.focus();
+    function send(v) {
+      $('shpmsg').textContent = tr('Enregistrement…');
+      api('POST', '/api/items/edit', { kind: m.edit_kind, id: m.id, plot: v })
+        .then(function () { openSheet(kind, m.id); })
+        .catch(function (e) { $('shpmsg').textContent = e.message; });
+    }
+    $('shpsave').onclick = function () { send(ta.value.trim()); };
+    $('shpcancel').onclick = function () { openSheet(kind, m.id); };
+    if ($('shpauto')) $('shpauto').onclick = function () { send(''); };
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); openSheet(kind, m.id); } });
+  }
   function openSheet(kind, id) {
     var box = $('sheet');
     box.hidden = false; box.innerHTML = '<div class="sheet"><div class="sh-body" style="padding:40px">' + tr('Chargement…') + '</div></div>';
@@ -1445,7 +1475,11 @@
         '<div class="sh-poster">' + (m.poster ? '<img src="' + esc(img(m.poster.replace(/([?&])w=\d+/, '$1w=400'))) + '" alt="">' : '') + '</div>' +
         '<div class="sh-txt">' + (m.logo ? '<img class="sh-logo" src="' + esc(img(m.logo)) + '" alt="' + esc(m.name) + '">' : '<h2>' + esc(m.name) + '</h2>') +
         (meta || m.quality ? '<div class="sh-meta">' + esc(meta) + qualityBadge(m.quality) + '</div>' : '') +
-        (m.plot ? '<p class="sh-plot">' + esc(m.plot) + '</p>' : '') +
+        // le résumé, corrigeable ici (crayon) ; vide : un lien pour en écrire un
+        (m.edit_kind ? '<div class="sh-plotw" id="shplotw">' + (m.plot ? '<p class="sh-plot">' + esc(m.plot) + '</p>' : '') +
+          '<button class="sh-pedit' + (m.plot ? '' : ' add') + '" id="shpedit" title="' + esc(tr('Corriger le résumé')) + '">' +
+          (m.plot ? '✎' : '✎ ' + esc(tr('Écrire un résumé'))) + '</button></div>'
+          : (m.plot ? '<p class="sh-plot">' + esc(m.plot) + '</p>' : '')) +
         (m.director || (m.cast && !people.length) ? '<div class="sh-cast">' + esc([m.director ? tr(kind === 'series' ? 'Création : {n}' : 'Réalisation : {n}', { n: m.director }) : '',
           m.cast && !people.length ? tr('Avec : {n}', { n: m.cast }) : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
         '<div class="sh-acts">' + acts + '</div>' +
@@ -1461,6 +1495,7 @@
         }).join('') + '</div></div>' : '') +
         '<div class="sh-body" id="shbody"></div></div>';
       box.querySelector('.sh-close').onclick = closeSheet;
+      if ($('shpedit')) $('shpedit').onclick = function () { editPlot(kind, m); };
       if ($('shdl')) $('shdl').onclick = function (e) { e.stopPropagation(); dlMenu(kind, m); };
       if ($('shkeep')) $('shkeep').onclick = function () { keepPlay({ kind: 'movie', id: m.id }, m.name, m.duration); };
       Array.prototype.forEach.call(box.querySelectorAll('.oth'), function (b) {

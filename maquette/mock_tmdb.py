@@ -64,7 +64,12 @@ class H(BaseHTTPRequestHandler):
             cast = [{"name": n, "character": rnd.choice(roles),
                      "profile_path": ("/p%d.jpg" % rnd.randrange(1, 999)) if i % 5 != 4 else None}
                     for i, n in enumerate(rnd.sample(names, 10))]
-            return self.send("application/json", json.dumps({
+            # résumé : en français pour les numéros impairs, en anglais seulement pour les pairs (comme sur TMDB)
+            tid = int(u.path.rsplit("/", 1)[-1])
+            lang = (q.get("language") or "fr-FR")[:2]
+            ov = ("Résumé en français de la fiche TMDB n° %d : une histoire pleine de rebondissements." % tid if tid % 2
+                  else ("" if lang == "fr" else "English overview of TMDB entry %d: a story full of twists." % tid))
+            return self.send("application/json", json.dumps({"overview": ov,
                 "credits": {"cast": cast, "crew": [{"name": "Claire Vidal", "job": "Director"}]}}).encode())
         self.send("application/json", b"{}")
 

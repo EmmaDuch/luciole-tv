@@ -399,6 +399,11 @@ var EN = {
   'Nouveau film': 'New movie', 'Nouvelle série': 'New series', 'Voir la fiche': 'See details', 'Voir la série': 'See the series', 'Précédent': 'Previous', 'Suivant': 'Next',
   'Secours ({n})': 'Backup ({n})', '+ Secours': '+ Backup', 'Sources de secours : la TV y passe toute seule si la chaîne coupe': 'Backup sources: the TV switches by itself if the channel drops',
   'Sources de {n}': 'Sources of {n}', 'La TV démarre sur la première source. Si l’image se coupe, se fige ou se répète, elle passe toute seule à la suivante. Une source qui a coupé {n} fois dans la journée passe en dernier.': 'The TV starts on the first source. If the picture drops, freezes or repeats, it switches to the next one by itself. A source that dropped {n} times in a day goes last.',
+  // résumé corrigé depuis la fiche (remix 60)
+  'Corriger le résumé': 'Edit the summary',
+  'Écrire un résumé': 'Write a summary',
+  'Résumé automatique': 'Automatic summary',
+  'Celui du fournisseur, ou celui de TMDB en français': 'The provider’s, or TMDB’s in your language',
   // bouquets fusionnés (remix 59)
   'Règle de « {n} »': 'Rule of “{n}”',
   'Bouquet depuis des catégories': 'Bouquet from categories',

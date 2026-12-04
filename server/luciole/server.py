@@ -345,6 +345,85 @@ class Luciole:
         self._fetch_backs([(kind, row["id"], row["name"])])
         return None
 
+    # ---------- résumé en français (remix 60) ----------
+    def _plot_fresh(self, db, kind, item_id):
+        r = db.execute("SELECT plot, ts FROM tmdb_plot WHERE kind=? AND id=?", (kind, item_id)).fetchone()
+        return bool(r and (now() - r["ts"] < (30 if r["plot"] else 7) * 86400))
+
+    def _store_plot(self, db, tm, kind, item_id, tid):
+        """Lit sur TMDB le résumé dans la langue de l'interface, sinon en anglais, et le garde en base."""
+        k = "movie" if kind == "vod" else "tv"
+        lang = (tm.lang or "fr")[:2]
+        plot, plang, ts = "", "", now()
+        try:
+            plot, plang = tm.overview(k, tid), lang
+            if not plot and lang != "en":
+                plot, plang = tm.overview(k, tid, "en-US"), "en"
+        except Exception as e:                      # TMDB injoignable : on réessaiera demain
+            log.info("résumé TMDB %s %s : %s", kind, item_id, e)
+            plot, plang, ts = "", "", now() - 6 * 86400
+        with db:
+            db.execute("INSERT OR REPLACE INTO tmdb_plot(kind, id, tmdb, plot, lang, ts) VALUES (?,?,?,?,?,?)",
+                       (kind, item_id, tid, plot, plang, ts))
+        return plot, plang
+
+    def _tmdb_match(self, kind, item_id, name, tid=0):
+        """L'identifiant TMDB d'un titre : celui du fournisseur, sinon celui déjà trouvé, sinon une recherche
+        (le bon titre, pas le premier résultat)."""
+        if tid:
+            return tid
+        for t in ("tmdb_back", "tmdb_plot"):
+            r = self.db.execute(f"SELECT tmdb FROM {t} WHERE kind=? AND id=? AND tmdb > 0", (kind, item_id)).fetchone()
+            if r:
+                return r["tmdb"]
+        tm = medias.Tmdb(self.cfg)
+        title, year = library.clean_title(name or "")
+        if not tm.ready() or not title:
+            return 0
+        try:
+            res = tm.search_movie(title, year) if kind == "vod" else tm.search_tv(title, year)
+        except Exception as e:
+            log.info("recherche TMDB %s : %s", name, e)
+            return 0
+        found = medias.best_match(res, title, year)
+        return to_int(found.get("id")) if found else 0
+
+    def _tmdb_plot(self, kind, item_id, name, tid=0, wait=False):
+        """(résumé, langue) TMDB du titre ; wait=False : seulement ce qui est déjà en base."""
+        r = self.db.execute("SELECT plot, lang, ts FROM tmdb_plot WHERE kind=? AND id=?", (kind, item_id)).fetchone()
+        if r and self._plot_fresh(self.db, kind, item_id):
+            return r["plot"] or "", r["lang"] or ""
+        if not wait:
+            return (r["plot"] or "", r["lang"] or "") if r else ("", "")
+        tm = medias.Tmdb(self.cfg)
+        if not tm.ready() or item_id >= medias.BASE:
+            return "", ""
+        tid = self._tmdb_match(kind, item_id, name, tid)
+        if not tid:
+            with self.db:
+                self.db.execute("INSERT OR REPLACE INTO tmdb_plot(kind, id, tmdb, plot, lang, ts) VALUES (?,?,0,'','',?)",
+                                (kind, item_id, now()))
+            return "", ""
+        return self._store_plot(self.db, tm, kind, item_id, tid)
+
+    def _best_plot(self, kind, item_id, name, provider, tid=0, wait=False):
+        """Le résumé affiché : celui corrigé à la main ; sinon celui du fournisseur s'il est dans la langue de
+        l'interface ; sinon celui de TMDB dans cette langue ; sinon le plus complet des deux (souvent l'anglais).
+        Renvoie (résumé, corrigé à la main)."""
+        o = custom.item_override(self.db, kind, item_id).get("plot")
+        if o:
+            return o, True
+        provider = (provider or "").strip()
+        lang = (medias.Tmdb(self.cfg).lang or "fr")[:2]
+        if provider and medias.looks_lang(provider, lang):
+            return provider, False
+        if item_id >= medias.BASE:
+            return provider, False
+        plot, plang = self._tmdb_plot(kind, item_id, name, tid, wait)
+        if plot and plang == lang:
+            return plot, False
+        return provider or plot, False
+
     def _fetch_backs(self, todo):
         todo = [t for t in todo if (t[0], t[1]) not in self._back_fetching]
         if not todo or not medias.Tmdb(self.cfg).ready():
@@ -373,7 +452,7 @@ class Luciole:
                         if not tid:
                             title, year = library.clean_title(name)
                             res = (tm.search_movie(title, year) if k == "movie" else tm.search_tv(title, year)) if title else []
-                            found = res[0] if res else None
+                            found = medias.best_match(res, title, year)
                             tid = to_int(found.get("id")) if found else 0
                         if tid:
                             # un fond sans texte d'abord, puis la langue de l'interface, puis l'anglais ;
@@ -390,6 +469,13 @@ class Luciole:
                     with db:
                         db.execute("INSERT OR REPLACE INTO tmdb_back(kind, id, tmdb, url, ts) VALUES (?,?,?,?,?)",
                                    (kind, item_id, tid, url, ts))
+                    if not self._plot_fresh(db, kind, item_id):
+                        if tid:
+                            self._store_plot(db, tm, kind, item_id, tid)
+                        elif ts > now() - 3600:      # titre introuvable sur TMDB (pas une panne de TMDB)
+                            with db:
+                                db.execute("INSERT OR REPLACE INTO tmdb_plot(kind, id, tmdb, plot, lang, ts) "
+                                           "VALUES (?,?,0,'','',?)", (kind, item_id, now()))
             finally:
                 db.close()
                 self._back_fetching.difference_update((t[0], t[1]) for t in todo)
@@ -408,20 +494,25 @@ class Luciole:
     _NEW_CAT = re.compile(r"nouveaut|new release|recently added|derniers? ajouts?|latest", re.I)
 
     def _hero_plot(self, kind, row):
-        """Le résumé du bandeau : celui corrigé à la main, sinon celui du fournisseur (liste ou fiche en cache)."""
-        o = self.db.execute("SELECT plot FROM item_override WHERE kind=? AND id=?", (kind, row["id"])).fetchone()
-        if o and o["plot"]:
-            return o["plot"]
-        if row["plot"]:
-            return row["plot"]
-        c = self.db.execute("SELECT json FROM info_cache WHERE kind=? AND id=?", (kind, row["id"])).fetchone()
-        if c:
-            try:
-                info = json.loads(c["json"]).get("info") or {}
-                return (info.get("plot") or info.get("description") or "").strip()
-            except (ValueError, AttributeError):
-                pass
-        return ""
+        """Le résumé du bandeau : corrigé à la main, sinon en français (fournisseur ou TMDB), sinon ce qu'on a.
+        Jamais d'attente : le résumé TMDB est lu en arrière-plan avec le fond."""
+        prov = row["plot"] if "plot" in row.keys() else ""
+        if not prov:
+            c = self.db.execute("SELECT json FROM info_cache WHERE kind=? AND id=?", (kind, row["id"])).fetchone()
+            if c:
+                try:
+                    info = json.loads(c["json"]).get("info") or {}
+                    prov = (info.get("plot") or info.get("description") or "").strip()
+                except (ValueError, AttributeError):
+                    pass
+        plot, _ = self._best_plot(kind, row["id"], row["name"], prov)
+        if row["id"] < medias.BASE and not self._plot_fresh(self.db, kind, row["id"]) \
+                and not custom.item_override(self.db, kind, row["id"]).get("plot"):
+            # le fond et le résumé TMDB sont cherchés ensemble ; le fond déjà connu doit être redemandé
+            with self.db:
+                self.db.execute("DELETE FROM tmdb_back WHERE kind=? AND id=? AND url=''", (kind, row["id"]))
+            self._fetch_backs([(kind, row["id"], row["name"])])
+        return plot
 
     HERO_MAX = 6
 
@@ -1196,6 +1287,10 @@ class Luciole:
             plot = plot or info.get("plot") or info.get("description") or ""
             backdrop = backdrop or (info.get("backdrop_path") or [None])[0]
         over = custom.item_override(self.db, kind, item_id)
+        try:
+            plot = self._best_plot(kind, item_id, row.get("name"), row.get("orig_plot") or plot, wait=True)[0] or plot
+        except Exception:
+            pass
         return {"kind": kind, "id": item_id, "name": row.get("name") or "",
                 "orig_name": row.get("orig_name") or "", "plot": plot,
                 "orig_plot": row.get("orig_plot") or "",
@@ -1784,7 +1879,9 @@ class Luciole:
         backdrop = (v["backdrop"] or (info.get("backdrop_path") or [None])[0]
                     or info.get("cover_big") or v["poster"])
         item = self._vod_items([v])[0]
-        item.update({"plot": v["plot"] or info.get("plot") or info.get("description") or "",
+        plot, plot_manual = self._best_plot("vod", mid, v["name"], info.get("plot") or info.get("description") or "",
+                                            to_int(info.get("tmdb_id") or info.get("tmdb")), wait=True)
+        item.update({"plot": plot, "plot_manual": plot_manual, "edit_kind": "vod",
                      "genre": info.get("genre") or "",
                      "year": (info.get("releasedate") or info.get("release_date") or "")[:4],
                      "duration": to_int(info.get("duration_secs")) or None,
@@ -1853,7 +1950,11 @@ class Luciole:
                  "ext": _ext(ep.get("container_extension")),
                  "progress": self._prog(prog.get(to_int(ep.get("id"))))} for ep in eps]})
         item = self._series_items([s])[0]
-        item.update({"plot": s["plot"], "backdrop": self.img(s["backdrop"] or s["poster"], 1920),
+        sinfo = data.get("info") or {}
+        plot, plot_manual = self._best_plot("series", sid, s["name"], s["orig_plot"] or sinfo.get("plot") or "",
+                                            to_int(sinfo.get("tmdb") or sinfo.get("tmdb_id")), wait=True)
+        item.update({"plot": plot, "plot_manual": plot_manual, "edit_kind": "series",
+                     "backdrop": self.img(s["backdrop"] or s["poster"], 1920),
                      "seasons": seasons, "resume": self._series_resume(sid),
                      "trailer": _youtube_id((data.get("info") or {}).get("youtube_trailer")),
                      "director": (data.get("info") or {}).get("director") or "",
@@ -3043,8 +3144,9 @@ class Luciole:
             title, year = library.clean_title(row["orig_name"] or row["name"])
             try:
                 res = tm.search_movie(title, year) if kind == "movie" else tm.search_tv(title, year)
-                if res and res[0].get("genre_ids"):
-                    return [int(g) for g in res[0]["genre_ids"]]
+                found = medias.best_match(res, title, year)
+                if found and found.get("genre_ids"):
+                    return [int(g) for g in found["genre_ids"]]
             except medias.TmdbError as e:
                 log.info("bibliothèque : TMDB ne répond pas (%s), genre du fournisseur", e)
         text = row["genre"] if kind == "series" else ""

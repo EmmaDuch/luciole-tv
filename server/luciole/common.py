@@ -92,6 +92,8 @@ CREATE TABLE IF NOT EXISTS locked(kind TEXT, ref TEXT, PRIMARY KEY(kind, ref));
 -- logo du titre trouvé sur TMDB ('' : aucun), redemandé de temps en temps
 CREATE TABLE IF NOT EXISTS tmdb_logo(kind TEXT, tmdb INT, url TEXT, ts INT, PRIMARY KEY(kind, tmdb));
 -- fond en grand du carrousel de l'accueil, pris sur TMDB (kind : vod ou series, id : celui de l'abonnement)
+-- Résumé TMDB d'un titre du fournisseur (dans la langue de l'interface, sinon en anglais)
+CREATE TABLE IF NOT EXISTS tmdb_plot(kind TEXT, id INT, tmdb INT, plot TEXT, lang TEXT, ts INT, PRIMARY KEY(kind, id));
 CREATE TABLE IF NOT EXISTS tmdb_back(kind TEXT, id INT, tmdb INT, url TEXT, ts INT, PRIMARY KEY(kind, id));
 -- réalisation et distribution prises sur TMDB quand le fournisseur n'en donne pas
 CREATE TABLE IF NOT EXISTS tmdb_people(kind TEXT, tmdb INT, director TEXT, cast_ TEXT, ts INT, PRIMARY KEY(kind, tmdb));
@@ -250,6 +252,11 @@ def migrate(db):
     db.execute("UPDATE live SET orig_name = name, orig_num = num WHERE orig_name IS NULL")
     db.execute("UPDATE live SET epg_key = epg_id WHERE epg_key IS NULL")
     db.execute("UPDATE bouquets SET kind = 'live' WHERE kind IS NULL OR kind = ''")
+    # remix 60 : les fonds TMDB trouvés en prenant le premier résultat de la recherche sont recherchés à nouveau
+    # (« Secrets » donnait Harry Potter) ; ceux choisis à la main ne sont pas dans cette table
+    if not db.execute("SELECT 1 FROM meta WHERE k='tmdb_match_v2'").fetchone():
+        db.execute("DELETE FROM tmdb_back")
+        db.execute("INSERT OR REPLACE INTO meta VALUES ('tmdb_match_v2', '1')")
     # tri par année : les titres déjà en base reçoivent l'année lue dans leur nom (la synchro fera mieux)
     for table in ("vod", "series"):
         rows = db.execute(f"SELECT id, name FROM {table} WHERE year IS NULL").fetchall()

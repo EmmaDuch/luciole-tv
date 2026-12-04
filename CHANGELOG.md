@@ -1,5 +1,19 @@
 # Changements
 
+## Remix 60 (branche remix, serveur seul) — résumés en français, bon titre sur TMDB, résumé corrigeable
+
+- Résumés : quand celui du fournisseur n'est pas en français (séries et films en VOST), Luciole prend celui de
+  TMDB en français ; sans version française sur TMDB, le résumé anglais plutôt que rien. Partout : fiche TV et
+  web, carrousel des nouveautés, économiseur. Gardé en base (relu au bout de 30 jours).
+- TMDB : la recherche ne prend plus le premier résultat les yeux fermés (« Secrets » donnait « Harry Potter et la
+  Chambre des secrets ») : le titre ou le titre original doit correspondre, l'année départage. Les fonds trouvés
+  avant sont recherchés à nouveau une fois ; ceux choisis à la main ne bougent pas. Même règle pour la
+  médiathèque (sauf même année) et, dans le gestionnaire de fichiers, le bon titre est proposé en premier.
+- Fiche web d'un film ou d'une série : un crayon à côté du résumé permet de le corriger ; « Résumé automatique »
+  revient à celui du fournisseur ou de TMDB.
+- Réglages › Modifier la fiche : le résumé affiché (éventuellement celui de TMDB) n'est enregistré comme
+  « corrigé à la main » que si on l'a changé.
+
 ## Remix 59 (branche remix, serveur seul) — bouquets fusionnés
 
 - Mes bouquets : **Fusionner** réunit des catégories de un ou plusieurs fournisseurs (direct, films ou séries) dans

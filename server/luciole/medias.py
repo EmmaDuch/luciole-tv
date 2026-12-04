@@ -5,6 +5,7 @@ fichier, va chercher la fiche sur TMDB, puis publie le résultat dans les mêmes
 tables que le catalogue du fournisseur. L'application TV n'a rien à savoir de tout
 cela : pour elle, ce sont des films et des séries comme les autres.
 """
+import difflib
 import json
 import logging
 import os
@@ -460,11 +461,80 @@ class Tmdb:
     def season(self, tid, n):
         return self._get("/tv/%d/season/%d" % (tid, n))
 
+    def overview(self, kind, tid, lang=None):
+        """Le résumé d'un titre (kind : movie ou tv) dans une langue donnée ('' s'il n'existe pas)."""
+        d = self._get("/%s/%d" % (kind, tid), language=lang or self.lang)
+        return (d.get("overview") or "").strip()
+
     def images(self, kind, tid):
         """Toutes les jaquettes et tous les fonds d'un titre (kind : movie ou tv)."""
         # sans « language », TMDB renvoie toutes les langues retenues ici ; null = image sans texte
         return self._get("/%s/%d/images" % (kind, tid), language="",
                          include_image_language="%s,en,null" % (self.lang or "fr")[:2])
+
+
+def _cmp(text):
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", norm(text or "")).split())
+
+
+def best_match(results, title, year=None):
+    """Le bon titre parmi les résultats d'une recherche TMDB, ou None s'il n'y en a pas de crédible.
+    Le premier résultat ne suffit pas : chercher « Secrets » renvoie d'abord « Harry Potter et la Chambre des
+    secrets ». Le titre (ou le titre original) doit être le même, ou très proche ; l'année départage."""
+    want = _cmp(title)
+    if not want:
+        return None
+    best, score_best = None, 0.0
+    for i, r in enumerate(results or []):
+        names = {_cmp(r.get("title") or r.get("name")), _cmp(r.get("original_title") or r.get("original_name"))} - {""}
+        score = 0.0
+        for n in names:
+            if n == want:
+                sc = 3.0
+            else:
+                ratio = difflib.SequenceMatcher(None, want, n).ratio()
+                sc = 2.0 * ratio if ratio >= 0.82 else 0.0
+                # « Dune » / « Dune : Deuxième partie » : un début commun ne compte que s'il fait l'essentiel du titre
+                if not sc and (n.startswith(want + " ") or want.startswith(n + " ")):
+                    short, long_ = sorted((len(n), len(want)))
+                    sc = 1.6 if short / long_ >= 0.6 else 0.0
+            score = max(score, sc)
+        if not score:
+            continue
+        ry = to_int((r.get("release_date") or r.get("first_air_date") or "")[:4])
+        if year and ry:
+            score += 1.0 if ry == year else (0.5 if abs(ry - year) == 1 else -1.0)
+        score -= i * 0.01                               # à égalité, l'ordre de TMDB (popularité)
+        if score > score_best:
+            best, score_best = r, score
+    return best if score_best >= 1.6 else None
+
+
+def match_or_year(results, title, year=None):
+    """Médiathèque : le bon titre ; sinon le premier résultat s'il est de la même année que le fichier
+    (un nom de fichier mal orthographié reste reconnu, « Secrets » ne devient plus « Harry Potter »)."""
+    found = best_match(results, title, year)
+    if found or not results or not year:
+        return found
+    first = results[0]
+    return first if to_int((first.get("release_date") or first.get("first_air_date") or "")[:4]) == year else None
+
+
+_WORDS = {
+    "fr": set("le la les des une est dans pour qui que sur avec son ses aux elle ils mais pas leur cette entre".split()),
+    "en": set("the and of to is in his her with for on that who by from their an are when after".split()),
+}
+
+
+def looks_lang(text, lang="fr"):
+    """Le texte semble-t-il écrit dans cette langue ? (petits mots les plus courants, sans dictionnaire)"""
+    words = re.findall(r"[a-zà-ÿ]+", (text or "").lower())
+    if len(words) < 4:
+        return True                                     # trop court pour juger : on ne le remplace pas
+    lang = (lang or "fr")[:2]
+    mine = sum(w in _WORDS.get(lang, set()) for w in words)
+    other = max((sum(w in ws for w in words) for k, ws in _WORDS.items() if k != lang), default=0)
+    return mine >= other
 
 
 def pick_logo(data, lang="fr"):
@@ -704,10 +774,11 @@ def _movie_data(db, f, tmdb, nfo):
     if tid:
         return tmdb.movie(tid), tid
     res = tmdb.search_movie(f["title"], f["year"])
-    if not res:
+    found = match_or_year(res, f["title"], f["year"])
+    if not found:
         return None, None
-    d = tmdb.movie(to_int(res[0].get("id")))
-    return d, to_int(res[0].get("id"))
+    d = tmdb.movie(to_int(found.get("id")))
+    return d, to_int(found.get("id"))
 
 
 # ---------------------------------------------------------------- versions d'un même film
@@ -986,8 +1057,9 @@ def publish_shows(db, tmdb, force=False):
                 data = tmdb.tv(tid)
             elif tmdb.ready():
                 res = tmdb.search_tv(show["name"], show["year"])
-                if res:
-                    tid = to_int(res[0].get("id"))
+                found = match_or_year(res, show["name"], show["year"])
+                if found:
+                    tid = to_int(found.get("id"))
                     data = tmdb.tv(tid)
         except TmdbError as e:
             log.warning("TMDB (%s) : %s", show["name"], e)

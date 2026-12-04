@@ -83,6 +83,9 @@ class Scraper:
         kind = kind if kind in ("movie", "tv") else detect(folder)
         title, year = library.clean_title(query or os.path.basename(folder.rstrip("/")))
         res = tm.search_movie(title, year) if kind == "movie" else tm.search_tv(title, year)
+        best = medias.best_match(res, title, year)          # le titre qui correspond vraiment, en premier
+        if best:
+            res = [best] + [r for r in res if r is not best]
         small = tm.img.rsplit("/", 1)[0] + "/w185"
         out = []
         for r in res[:12]:

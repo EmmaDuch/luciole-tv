@@ -1584,9 +1584,10 @@
         box.append(trailer, mk('p', 'help', tr('Vide : celle du fournisseur ou de TMDB.')));
         return { name: name, plot: plot, trailer: trailer };
       }, function (c) {
-        return api('POST', '/api/items/edit', {
-          kind: iKind, id: it.id, name: c.name.value.trim(), plot: c.plot.value.trim(), trailer: c.trailer.value.trim()
-        }).then(loadItems);
+        var body = { kind: iKind, id: it.id, name: c.name.value.trim(), trailer: c.trailer.value.trim() };
+        // le résumé affiché peut venir de TMDB : il ne devient « corrigé à la main » que si on l'a changé
+        if (c.plot.value.trim() !== (d.plot || '').trim() || d.manual.plot) body.plot = c.plot.value.trim();
+        return api('POST', '/api/items/edit', body).then(loadItems);
       }, tr('Enregistrer'));
     }).catch(fail('isummary'));
   }
