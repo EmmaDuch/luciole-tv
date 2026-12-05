@@ -1,5 +1,13 @@
 # Changements
 
+## Remix 68 (serveur seul) — affiches TMDB dès qu'un bouquet change
+
+- Créer un bouquet de films ou de séries (fusionné ou non), modifier sa règle, y ajouter des titres ou une
+  catégorie, remettre un titre retiré : la recherche des affiches TMDB démarre quelques secondes après, même pour
+  des titres venus d'une catégorie masquée.
+- Ce qui arrive pendant une recherche déjà en cours est pris au passage suivant, sans attendre la synchronisation
+  (chaque titre n'est tenté qu'une fois par recherche).
+
 ## Remix 67 (serveur seul) — affiches TMDB : seulement ce qu'on voit
 
 - Les affiches TMDB ne sont cherchées que pour les films et séries des catégories affichées (non masquées dans

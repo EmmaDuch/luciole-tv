@@ -739,7 +739,19 @@ class Luciole:
                 recent = now() - 60 * 86400
                 n = errors = 0
                 self._post_err = ""
-                for kind, item_id, mine in posters.queue(db, medias.BASE):
+                # passages successifs : ce qui arrive pendant un passage (bouquet créé, catégorie réaffichée,
+                # synchro) est pris au passage suivant, sans attendre ; chaque titre n'est tenté qu'une fois
+                attempted = set()
+
+                def pending():
+                    while posters.enabled(db):
+                        batch = [x for x in posters.queue(db, medias.BASE) if (x[0], x[1]) not in attempted]
+                        if not batch:
+                            return
+                        for x in batch:
+                            attempted.add((x[0], x[1]))
+                            yield x
+                for kind, item_id, mine in pending():
                     if not posters.enabled(db):
                         break
                     try:
@@ -1009,6 +1021,7 @@ class Luciole:
                 bid = bouquets.create(self.db, body.get("name"), kind)
         except ValueError as e:
             raise ApiError(400, str(e))
+        self._bq_posters(kind=kind)
         return {"id": bid, "cat": bouquets.cat_id(bid), "kind": kind}
 
     # ---------- bouquets fusionnés ----------
@@ -1046,6 +1059,7 @@ class Luciole:
         n = fusion.rebuild(self.db, bid, kind)
         if rule:
             self._fusion_tmdb()
+            self._bq_posters(kind=kind)
         return {"count": n}
 
     def bouquet_preview(self, q, body):
@@ -1058,7 +1072,9 @@ class Luciole:
 
     def bouquet_restore(self, q, body):
         bid = self._bq(body)
-        return {"count": fusion.restore(self.db, bid, [str(k) for k in body.get("keys") or []])}
+        n = fusion.restore(self.db, bid, [str(k) for k in body.get("keys") or []])
+        self._bq_posters(bid)
+        return {"count": n}
 
     def bouquet_rename(self, q, body):
         try:
@@ -1076,8 +1092,17 @@ class Luciole:
         return {"ok": True}
 
     def bouquet_items(self, q, body):
-        n = bouquets.set_items(self.db, self._bq(body), body.get("channels") or [])
+        bid = self._bq(body)
+        n = bouquets.set_items(self.db, bid, body.get("channels") or [])
+        self._bq_posters(bid)
         return {"count": n}
+
+    def _bq_posters(self, bid=None, kind=None):
+        """Films et séries ajoutés à un bouquet : leurs affiches TMDB sont cherchées tout de suite (même s'ils
+        viennent d'une catégorie masquée), sans attendre la prochaine synchronisation."""
+        kind = kind or (bouquets.kind_of(self.db, bid) if bid else None)
+        if kind in ("vod", "series"):
+            self._poster_worker(delay=3)
 
     def bouquet_add(self, q, body):
         bid = self._bq(body)
@@ -1087,7 +1112,9 @@ class Luciole:
             order = "num, name" if kind == "live" else "norm"
             ids += [r["id"] for r in self.db.execute(f"SELECT id FROM {kind} WHERE cat=? ORDER BY {order}",
                                                      (str(body["cat"]),))]
-        return {"added": bouquets.add(self.db, bid, ids)}
+        added = bouquets.add(self.db, bid, ids)
+        self._bq_posters(kind=kind)
+        return {"added": added}
 
     def bouquet_remove(self, q, body):
         bouquets.remove(self.db, self._bq(body), body.get("channels") or [])
