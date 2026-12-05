@@ -35,6 +35,35 @@ function posterHTML(it, idx, sub) {
     (pct > 0 ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') +
     '</div><div class="cap">' + esc(it.name) + '</div>' + (sub ? '<div class="cap2">' + esc(sub) + '</div>' : '') + '</div>';
 }
+/* résumé d'une fiche de programme plus long que sa place : ↑ depuis les boutons entre dans le résumé, puis ↑ / ↓ le
+   font défiler ; ↓ arrivé en bas revient aux boutons. Un dégradé et un rappel signalent qu'il y a une suite. */
+function plotKeys(ov) {
+  var plot = $('.pd-plot', ov.el);
+  if (!plot) return;
+  plot.classList.add('focusable');
+  plot.setAttribute('data-key', 'pd-plot');
+  var hint = el('<div class="pd-hint" hidden>' + tr('↑ ↓ : faire défiler le résumé') + '</div>');
+  plot.parentNode.insertBefore(hint, plot.nextSibling);
+  function upd() {
+    var more = plot.scrollHeight > plot.clientHeight + 4;
+    plot.classList.toggle('more', more && plot.scrollTop + plot.clientHeight < plot.scrollHeight - 4);
+    hint.hidden = !more;
+  }
+  ov._plotUpd = upd;
+  var prev = ov.onKey;
+  ov.onKey = function (k) {
+    if (Focus.current === plot && (k === KEY.UP || k === KEY.DOWN)) {
+      var max = plot.scrollHeight - plot.clientHeight;
+      if (k === KEY.UP) { plot.scrollTop = Math.max(0, plot.scrollTop - 110); upd(); return true; }
+      if (plot.scrollTop < max - 2) { plot.scrollTop = Math.min(max, plot.scrollTop + 110); upd(); return true; }
+      var b = $('.pd-actions .focusable', ov.el);
+      if (b) { Focus.set(b); return true; }
+      return true;
+    }
+    return prev ? prev(k) : false;
+  };
+  upd();
+}
 /* fiche d'un programme du guide : complétée par TMDB (films, séries) ou TheTVDB (émissions) quand le titre est
    reconnu à l'identique ; le résumé du guide (souvent propre à l'épisode) reste, celui de TMDB le complète */
 function enrichProg(ov, p) {
@@ -65,6 +94,7 @@ function enrichProg(ov, p) {
         plot.appendChild(el('<div class="pd-more">' + esc(c.overview) + '</div>'));
       }
     }
+    if (ov._plotUpd) ov._plotUpd();
   }).catch(function () {});
 }
 /* la version (VF, MULTI, VOST, 4K), quand l'affiche TMDB a remplacé celle du fournisseur et son bandeau */
@@ -1051,7 +1081,8 @@ function GuideScreen(o) {
       Router.closeOverlay();
     };
     Router.overlay(ov);
-    if ($('.pd-actions', ov.el)) Focus.first(ov.el);
+    plotKeys(ov);
+    if ($('.pd-actions', ov.el)) Focus.set($('.pd-actions .focusable', ov.el)); else Focus.first(ov.el);
     enrichProg(ov, p);
   }
   s.show = function (returning) {
@@ -2066,7 +2097,9 @@ function PlayerScreen(o) {
       Router.closeOverlay();
     };
     Router.overlay(ov);
-    if (actions) Focus.first(ov.el);
+    plotKeys(ov);
+    var dflt = $('.pd-actions [data-default]', ov.el) || $('.pd-actions .focusable', ov.el);
+    if (dflt) Focus.set(dflt); else Focus.first(ov.el);
     enrichProg(ov, p);
   }
   /* ----- mosaïque : toutes les chaînes en vignettes, la chaîne en cours continue en petit ----- */

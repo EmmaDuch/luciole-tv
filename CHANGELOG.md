@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 77 (TV seule, 1.0.124) — faire défiler le résumé d'une fiche de programme
+
+- Fiche d'un programme (lecteur, guide) : depuis les boutons, ↑ entre dans le résumé (encadré), puis ↑ / ↓ le font
+  défiler ; ↓ arrivé en bas revient aux boutons. Un dégradé signale qu'il y a une suite, et un rappel
+  « ↑ ↓ : faire défiler le résumé » s'affiche quand le texte dépasse.
+
 ## Remix 76 (TV seule, 1.0.123) — OK maintenu sur la télécommande Samsung
 
 - L'appui long sur OK (fiche du programme depuis la liste des chaînes du lecteur) se reconnaissait aux répétitions

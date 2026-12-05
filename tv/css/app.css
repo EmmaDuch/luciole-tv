@@ -1070,3 +1070,9 @@ body.theme-menthe { --grid: #233D37; --grid2: #20322D; }
 .pd-cast { font-size: 19px; color: var(--soft); line-height: 1.35; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 680px; }
 .pd-src { font-size: 15px; color: var(--muted); margin-top: 6px; letter-spacing: .04em; }
 .pd-more { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.1); }
+
+/* résumé d'une fiche de programme : on y entre avec ↑ pour le faire défiler */
+.pd-plot.focusable { border-radius: 12px; padding: 6px 10px; margin: 0 -10px; transition: background .15s; }
+.pd-plot.focused { background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 2px rgba(255,255,255,.22); }
+.pd-plot.more { -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent); mask-image: linear-gradient(180deg, #000 78%, transparent); }
+.pd-hint { font-size: 16px; color: var(--muted); margin: 8px 0 -10px; }
