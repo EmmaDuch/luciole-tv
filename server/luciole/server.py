@@ -174,10 +174,11 @@ class Luciole:
             return json.loads(row["json"])
         try:
             xt, raw, src = self._resolve(item_id)
+            # une fiche ouverte à la télécommande n'attend pas une minute : 15 s au plus
             if kind == "series":
-                data = xt.api("get_series_info", series_id=raw)
+                data = xt.api("get_series_info", series_id=raw, _timeout=15)
             else:
-                data = xt.api("get_vod_info", vod_id=raw)
+                data = xt.api("get_vod_info", vod_id=raw, _timeout=15)
         except XtreamError:
             if row:
                 return json.loads(row["json"])
@@ -209,6 +210,53 @@ class Luciole:
             hosts.discard("")
             merge_hosts(db, hosts)
 
+    # ---------- fiches du fournisseur lues en arrière-plan (remix 71) ----------
+    BG_GAP = 1.5            # secondes entre deux fiches demandées en arrière-plan à un même fournisseur
+    BG_DAY = 1500           # fiches au plus par jour et par fournisseur pour le travail de fond
+    BG_PAUSE = 15 * 60      # le fournisseur ne répond plus : le travail de fond le laisse tranquille 15 minutes
+
+    def _bg_info(self, db, kind, item_id):
+        """La fiche d'un titre demandée au fournisseur pour un travail de fond (numéro TMDB, année…), avec
+        ménagement : une fiche toutes les 1,5 s au plus, 1 500 par jour, et 15 minutes de pause dès qu'il ne
+        répond plus (sinon il finit par ne plus répondre à la TV non plus). None : pas demandée (pause, quota)."""
+        if item_id >= medias.BASE:
+            return None
+        try:
+            xt, raw, src = self.reg.resolve(item_id)
+        except Exception:
+            return None
+        lock_ = self.__dict__.setdefault("_bg_lock", threading.Lock())
+        st_all = self.__dict__.setdefault("_bg_state", {})
+        with lock_:
+            st = st_all.setdefault(src, {"next": 0.0, "pause": 0.0, "day": "", "n": 0})
+            day = time.strftime("%Y-%m-%d")
+            if st["day"] != day:
+                st["day"], st["n"] = day, 0
+            t = time.time()
+            if t < st["pause"] or st["n"] >= self.BG_DAY:
+                return None
+            wait = st["next"] - t
+            st["next"] = max(t, st["next"]) + self.BG_GAP
+            st["n"] += 1
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            data = xt.api("get_vod_info" if kind == "vod" else "get_series_info", _timeout=20,
+                          **({"vod_id": raw} if kind == "vod" else {"series_id": raw}))
+        except Exception as e:
+            with lock_:
+                st["pause"] = time.time() + self.BG_PAUSE
+            log.info("fournisseur %s : pas de réponse (%s), travail de fond en pause 15 min", src, e)
+            return None
+        if not isinstance(data, dict):
+            return {}
+        if kind == "vod":
+            try:
+                self._store_info(db, kind, item_id, data)       # la fiche servira aussi à l'ouverture du film
+            except Exception:
+                pass
+        return data.get("info") or {} if isinstance(data.get("info"), dict) else {}
+
     def _prefetch_info(self, kind, ids):
         """Fiches demandées au fournisseur en arrière-plan (l'accueil n'attend pas) : au passage suivant,
         leur vrai fond est connu."""
@@ -221,14 +269,9 @@ class Luciole:
             db = connect(self.cfg)
             try:
                 for item_id in todo:
-                    try:
-                        xt, raw, _ = self.reg.resolve(item_id)
-                        data = xt.api("get_vod_info" if kind == "vod" else "get_series_info",
-                                      **({"vod_id": raw} if kind == "vod" else {"series_id": raw}))
-                        if isinstance(data, dict) and kind == "vod":
-                            self._store_info(db, kind, item_id, data)
-                    except Exception:
-                        pass
+                    if db.execute("SELECT 1 FROM info_cache WHERE kind=? AND id=?", (kind, item_id)).fetchone():
+                        continue
+                    self._bg_info(db, kind, item_id)
             finally:
                 db.close()
                 self._prefetching.difference_update(todo)
@@ -399,13 +442,10 @@ class Luciole:
             if r:
                 return r["tmdb"]
         if item_id < medias.BASE:
-            try:
-                info = self._info(kind, item_id).get("info") or {}
-                tid = to_int(info.get("tmdb_id") or info.get("tmdb"))
-                if tid:
-                    return tid
-            except ApiError:
-                pass
+            # la fiche du fournisseur déjà en cache seulement (la redemander doublerait l'attente s'il ne répond pas)
+            tid = fusion.known_tmdb(self.db, kind, [item_id]).get(item_id, 0)
+            if tid:
+                return tid
         tm = medias.Tmdb(self.cfg)
         title, year = library.clean_title(name or "")
         if not tm.ready() or not title:
@@ -471,16 +511,13 @@ class Luciole:
         def provider_info(kind, item_id):
             """La fiche du fournisseur, lue sans attendre l'ouverture du titre : elle donne souvent le numéro TMDB
             (le bon « Alice », pas la série de 1976 du même nom) et l'année."""
-            try:
-                xt, raw, _ = self.reg.resolve(item_id)
-                data = xt.api("get_vod_info" if kind == "vod" else "get_series_info",
-                              **({"vod_id": raw} if kind == "vod" else {"series_id": raw}))
-                return (data.get("info") or {}) if isinstance(data, dict) else {}
-            except Exception:
-                return {}
+            return self._bg_info(db_ref[0], kind, item_id) or {}
+
+        db_ref = [None]
 
         def run():
             db = connect(self.cfg)
+            db_ref[0] = db
             tm = medias.Tmdb(self.cfg)
             lang = (tm.lang or "fr")[:2]
             try:
@@ -742,20 +779,14 @@ class Luciole:
                     fusion.rebuild_all(db, log)
                 todo, found = fusion.needs_tmdb(db), 0
                 for kind, item_id in todo:
-                    tid = 0
-                    try:
-                        xt, raw, _ = self.reg.resolve(item_id)
-                        data = xt.api("get_vod_info" if kind == "vod" else "get_series_info",
-                                      **({"vod_id": raw} if kind == "vod" else {"series_id": raw}))
-                        info = (data.get("info") or {}) if isinstance(data, dict) else {}
-                        tid = to_int(info.get("tmdb_id") or info.get("tmdb"))
-                    except Exception:
-                        pass
+                    info = self._bg_info(db, kind, item_id)
+                    if info is None:
+                        continue                # pause ou quota : ce titre sera repris plus tard
+                    tid = to_int(info.get("tmdb_id") or info.get("tmdb"))
                     with db:
                         db.execute("INSERT OR REPLACE INTO item_tmdb(kind, id, tmdb, ts) VALUES (?,?,?,?)",
                                    (kind, item_id, tid, now()))
                     found += 1 if tid else 0
-                    time.sleep(0.4)
                 if found:
                     fusion.rebuild_all(db, log)
                     log.info("bouquets fusionnés : %d numéros TMDB lus sur %d fiches", found, len(todo))
@@ -843,20 +874,16 @@ class Luciole:
             return 0
         k = "movie" if kind == "vod" else "tv"
         tid = fusion.known_tmdb(db, kind, [item_id]).get(item_id, 0)
-        if not tid and (mine or (r["d"] or 0) > recent):
-            # nouveauté ou titre d'un bouquet : la fiche du fournisseur donne le numéro TMDB
-            try:
-                xt, raw, _ = self.reg.resolve(item_id)
-                data = xt.api("get_vod_info" if kind == "vod" else "get_series_info",
-                              **({"vod_id": raw} if kind == "vod" else {"series_id": raw}))
-                info = (data.get("info") or {}) if isinstance(data, dict) else {}
+        if not tid and mine:
+            # titre d'un de vos bouquets : la fiche du fournisseur donne le numéro TMDB (avec ménagement)
+            info = self._bg_info(db, kind, item_id)
+            if info is None and not (library.clean_title(r["orig_name"] or r["name"])[1] or r["year"]):
+                return 0                        # pause ou quota, et pas d'année : repris au prochain passage
+            if info is not None:
                 tid = to_int(info.get("tmdb_id") or info.get("tmdb"))
                 with db:
                     db.execute("INSERT OR REPLACE INTO item_tmdb(kind, id, tmdb, ts) VALUES (?,?,?,?)",
                                (kind, item_id, tid, now()))
-            except Exception:
-                pass
-            time.sleep(0.3)
         if not tid:
             # sans numéro : recherche stricte, seulement avec l'année (sinon on ne devine pas)
             title, year = library.clean_title(r["orig_name"] or r["name"])
@@ -2167,7 +2194,13 @@ class Luciole:
         if not v:
             raise ApiError(404, "film inconnu")
         self._closed("vod", mid, v["cat"])
-        info = (self._info("vod", mid).get("info") or {})
+        try:
+            info = (self._info("vod", mid).get("info") or {})
+        except ApiError as e:
+            if e.status != 502:
+                raise
+            # le fournisseur ne répond pas : la fiche s'ouvre quand même (catalogue et TMDB), le film se lance
+            info = {}
         # ce qui a été corrigé à la main passe devant la fiche du fournisseur
         backdrop = (v["backdrop"] or (info.get("backdrop_path") or [None])[0]
                     or info.get("cover_big") or v["poster"])

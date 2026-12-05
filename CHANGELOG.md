@@ -1,5 +1,18 @@
 # Changements
 
+## Remix 71 (serveur seul) — ménager le fournisseur
+
+- Le travail de fond (numéros TMDB des bouquets fusionnés, affiches TMDB, fonds du carrousel, fiches lues
+  d'avance) demande les fiches au fournisseur avec ménagement : une toutes les 1,5 s au plus par fournisseur,
+  1 500 par jour, et 15 minutes de pause dès qu'il ne répond plus. Avant, ces demandes rapprochées pouvaient finir
+  par le faire ne plus répondre, y compris pour ouvrir un film.
+- Affiches TMDB : la fiche du fournisseur n'est plus demandée que pour les titres de vos bouquets (avant : aussi
+  pour toutes les nouveautés des 60 derniers jours).
+- Fiche d'un film : si le fournisseur ne répond pas, elle s'ouvre quand même au bout de 15 s (au lieu d'une
+  minute puis d'une erreur), avec le catalogue et TMDB, et le film peut être lancé. La fiche lue en arrière-plan
+  est gardée et sert à l'ouverture suivante.
+- Page web, fiche : la pastille du fournisseur est alignée avec le texte.
+
 ## Remix 70 (TV 1.0.122 + serveur) — accueil, économiseur, fiches des programmes
 
 - Accueil TV : direct récemment regardé, chaînes favorites, reprise de lecture, puis « Nouveaux films » et
