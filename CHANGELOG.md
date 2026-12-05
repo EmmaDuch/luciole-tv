@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 75 (serveur seul) — accueil web : rangées sans barre de défilement
+
+- « Nouveaux films » et « Nouvelles séries » : plus de barre de défilement ; des flèches ‹ › apparaissent au survol
+  (seulement s'il reste des affiches de ce côté), et la molette ou le glisser restent possibles. Le cadre de
+  l'affiche survolée n'est plus rogné en haut.
+
 ## Remix 74 (serveur seul) — plus d'affiches TMDB, sans rien demander de plus au fournisseur
 
 - Synchronisation : le numéro TMDB que beaucoup de fournisseurs donnent dans leurs listes de films et de séries est
