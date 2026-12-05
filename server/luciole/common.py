@@ -127,6 +127,8 @@ CREATE TABLE IF NOT EXISTS bouquet_rule(bouquet INT PRIMARY KEY, cats TEXT, dedu
                                         ord TEXT, backup INT DEFAULT 1, last INT, count INT, dups INT);
 CREATE TABLE IF NOT EXISTS bouquet_excl(bouquet INT, key TEXT, name TEXT, ts INT, PRIMARY KEY(bouquet, key));
 CREATE TABLE IF NOT EXISTS bouquet_pin(bouquet INT, chan INT, PRIMARY KEY(bouquet, chan));
+-- numéro TMDB d'un film ou d'une série du fournisseur, lu dans sa fiche (repère les doublons au nom différent)
+CREATE TABLE IF NOT EXISTS item_tmdb(kind TEXT, id INT, tmdb INT, ts INT, PRIMARY KEY(kind, id));
 CREATE INDEX IF NOT EXISTS bq_pos ON bouquet_items(bouquet, pos);
 -- Règles de nettoyage des noms de chaînes
 CREATE TABLE IF NOT EXISTS name_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, pattern TEXT, repl TEXT, pos INT,

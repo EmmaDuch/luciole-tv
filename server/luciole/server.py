@@ -598,6 +598,7 @@ class Luciole:
         ids = [r["id"] for r in rows]
         prog, wl = self._progress_map("movie", ids), self._watch_flags("movie", ids)
         return [{"kind": "movie", "id": r["id"], "name": r["name"], "poster": self.img(r["poster"], 240),
+                 "src": 0 if r["id"] >= medias.BASE else r["src"],
                  "rating": r["rating"], "added": r["added"], "progress": self._prog(prog.get(r["id"])),
                  "watchlist": r["id"] in wl, "fav": wl.get(r["id"], False)} for r in rows]
 
@@ -605,7 +606,7 @@ class Luciole:
         rows = list(rows)
         wl = self._watch_flags("series", [r["id"] for r in rows])
         return [{"kind": "series", "id": r["id"], "name": r["name"], "poster": self.img(r["poster"], 240),
-                 "genre": r["genre"], "rating": r["rating"], "watchlist": r["id"] in wl,
+                 "src": 0 if r["id"] >= medias.BASE else r["src"], "genre": r["genre"], "rating": r["rating"], "watchlist": r["id"] in wl,
                  "fav": wl.get(r["id"], False)} for r in rows]
 
     def _series_resume(self, series_id):
@@ -665,10 +666,54 @@ class Luciole:
             self._sync_thread.start()
         return {"syncing": True}
 
+    def _fusion_tmdb(self, delay=0):
+        """Bouquets fusionnés : lit en arrière-plan, dans la fiche du fournisseur, le numéro TMDB des titres qui
+        n'en ont pas encore. Deux titres au même numéro sont un doublon même si leurs noms diffèrent
+        (« Douce Nuit (MULTI) » et « Wśród nocnej ciszy / Douce Nuit »). Une fiche toutes les 0,4 s ; le bouquet
+        est refait à la fin si des numéros ont été trouvés."""
+        if getattr(self, "_ftm_busy", False):
+            return
+        self._ftm_busy = True
+
+        def run():
+            db = None
+            try:
+                if delay:
+                    time.sleep(delay)
+                db = connect(self.cfg)
+                todo, found = fusion.needs_tmdb(db), 0
+                for kind, item_id in todo:
+                    tid = 0
+                    try:
+                        xt, raw, _ = self.reg.resolve(item_id)
+                        data = xt.api("get_vod_info" if kind == "vod" else "get_series_info",
+                                      **({"vod_id": raw} if kind == "vod" else {"series_id": raw}))
+                        info = (data.get("info") or {}) if isinstance(data, dict) else {}
+                        tid = to_int(info.get("tmdb_id") or info.get("tmdb"))
+                    except Exception:
+                        pass
+                    with db:
+                        db.execute("INSERT OR REPLACE INTO item_tmdb(kind, id, tmdb, ts) VALUES (?,?,?,?)",
+                                   (kind, item_id, tid, now()))
+                    found += 1 if tid else 0
+                    time.sleep(0.4)
+                if found:
+                    fusion.rebuild_all(db, log)
+                    log.info("bouquets fusionnés : %d numéros TMDB lus sur %d fiches", found, len(todo))
+            except Exception as e:
+                log.info("numéros TMDB des bouquets fusionnés : %s", e)
+            finally:
+                if db:
+                    db.close()
+                self._ftm_busy = False
+
+        threading.Thread(target=run, name="fusion-tmdb", daemon=True).start()
+
     def _sync(self, only=None):
         try:
             sync.run(self.cfg, only)
         finally:
+            self._fusion_tmdb()
             self.reg.refresh(connect(self.cfg))
             try:                     # les nouveautés du carrousel : leurs fonds TMDB sont cherchés tout de suite
                 self._hero(); self._recent_movies()
@@ -843,6 +888,7 @@ class Luciole:
                 bid = bouquets.create(self.db, body.get("name") or "Nouveau bouquet", kind)
                 fusion.set_rule(self.db, bid, rule)
                 fusion.rebuild(self.db, bid, kind)
+                self._fusion_tmdb()
             elif body.get("cats"):
                 bid = bouquets.from_category(self.db, body.get("name") or "Nouveau bouquet", body["cats"], kind)
             else:
@@ -883,7 +929,10 @@ class Luciole:
                 self.db.execute("INSERT OR IGNORE INTO bouquet_pin(bouquet, chan) "
                                 "SELECT bouquet, chan FROM bouquet_items WHERE bouquet=?", (bid,))
         fusion.set_rule(self.db, bid, rule)
-        return {"count": fusion.rebuild(self.db, bid, kind)}
+        n = fusion.rebuild(self.db, bid, kind)
+        if rule:
+            self._fusion_tmdb()
+        return {"count": n}
 
     def bouquet_preview(self, q, body):
         kind = body.get("kind") or "live"
@@ -1845,16 +1894,23 @@ class Luciole:
         if len(key) < 2:
             return []
         y = year or year_of(name)
-        word = max(key.split(), key=len)       # tri rapide d'abord (le mot le plus long), le nettoyage ensuite
-        rows = self.db.execute(f"SELECT * FROM {table} WHERE id != ? AND norm LIKE ? AND simp(norm) LIKE ? AND {lock.sql(table)} LIMIT 300",
-                               (item_id, "%" + word + "%", "%" + key + "%")).fetchall()
+        # un nom à deux titres (« Wśród nocnej ciszy / Douce Nuit ») est cherché sous chacun d'eux
+        keys = fusion._parts(name) | {key}
+        rows, got = [], set()
+        for k in keys:
+            word = max(k.split(), key=len)     # tri rapide d'abord (le mot le plus long), le nettoyage ensuite
+            for r in self.db.execute(f"SELECT * FROM {table} WHERE id != ? AND norm LIKE ? AND simp(norm) LIKE ? AND {lock.sql(table)} LIMIT 300",
+                                     (item_id, "%" + word + "%", "%" + k + "%")):
+                if r["id"] not in got:
+                    got.add(r["id"])
+                    rows.append(r)
         provs = {r["src"]: r["name"] for r in self.db.execute("SELECT src, name FROM provider")}
         ckind = "vod" if kind == "vod" else "series"
         cats = {r["id"]: r["name"] or r["orig_name"] or "" for r in
                 self.db.execute("SELECT id, name, orig_name FROM categories WHERE kind=?", (ckind,))}
         out = []
         for r in rows:
-            if title_key(r["name"]) != key:
+            if not ((fusion._parts(r["name"]) | {title_key(r["name"])}) & keys):
                 continue
             y2 = (r["year"] if "year" in r.keys() else 0) or year_of(r["name"])
             if y and y2 and abs(y - y2) > 1:
@@ -1910,6 +1966,7 @@ class Luciole:
         plot, plot_manual = self._best_plot("vod", mid, v["name"], info.get("plot") or info.get("description") or "",
                                             to_int(info.get("tmdb_id") or info.get("tmdb")), wait=True)
         item.update({"plot": plot, "plot_manual": plot_manual, "edit_kind": "vod",
+                     "src": 0 if mid >= medias.BASE else v["src"],
                      "genre": info.get("genre") or "",
                      "year": (info.get("releasedate") or info.get("release_date") or "")[:4],
                      "duration": to_int(info.get("duration_secs")) or None,
@@ -1982,6 +2039,7 @@ class Luciole:
         plot, plot_manual = self._best_plot("series", sid, s["name"], s["orig_plot"] or sinfo.get("plot") or "",
                                             to_int(sinfo.get("tmdb") or sinfo.get("tmdb_id")), wait=True)
         item.update({"plot": plot, "plot_manual": plot_manual, "edit_kind": "series",
+                     "src": 0 if sid >= medias.BASE else s["src"],
                      "backdrop": self.img(s["backdrop"] or s["poster"], 1920),
                      "seasons": seasons, "resume": self._series_resume(sid),
                      "trailer": _youtube_id((data.get("info") or {}).get("youtube_trailer")),
@@ -4001,6 +4059,8 @@ def main():
     if not app.status({})["catalog_sync"]:
         log.info("première mise en route : synchronisation du catalogue")
         app.start_sync({}, {})
+    else:
+        app._fusion_tmdb(delay=60)             # bouquets fusionnés : numéros TMDB manquants, une minute après
     srv.serve_forever()
 
 

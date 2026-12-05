@@ -511,6 +511,10 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 .srcb.inline { width: 24px; height: 24px; font-size: 14px; margin-right: 10px; position: relative; top: -2px; }
 .srcb.big { width: 40px; height: 40px; font-size: 21px; }
 .srcb.tl { position: absolute; right: 10px; top: 10px; }
+/* affiches : l'abonnement d'où vient le titre, en haut à gauche (la qualité est souvent écrite en haut au milieu) */
+.srcb.pl { position: absolute; left: 8px; top: 8px; width: 28px; height: 28px; font-size: 15px; z-index: 2;
+  box-shadow: 0 2px 8px rgba(0,0,0,.55); }
+.detail .meta .prov { display: inline-flex; align-items: center; }
 .g-ch .srcb { width: 20px; height: 20px; font-size: 12px; box-shadow: none; }
 .cat.srcsel { border: 2px dashed rgba(255,255,255,.18); margin-bottom: 12px; }
 .cat.srcsel .nm { display: inline-flex; align-items: center; }

@@ -118,9 +118,59 @@ def item_key(kind, r, dedupe=True):
     return "t:%s|%s" % (title_key(r["orig_name"] or r["name"]) or norm(r["name"]), _year(r) or "")
 
 
-def _groups(kind, rows):
+def _parts(name):
+    """Les titres d'un nom : le nom entier et, s'il en porte plusieurs (« Wśród nocnej ciszy / Douce Nuit »),
+    chacun d'eux."""
+    keys = {title_key(name)}
+    if " / " in (name or ""):
+        keys |= {title_key(p) for p in name.split(" / ")}
+    return {k for k in keys if k and len(k) >= 3}
+
+
+def known_tmdb(db, kind, ids):
+    """Le numéro TMDB connu de chaque titre (fiche du fournisseur, ou déjà trouvé pour son fond ou son résumé)."""
+    out = {}
+    ids = list(ids)
+    for i in range(0, len(ids), 500):
+        chunk = ids[i:i + 500]
+        ph = ",".join("?" * len(chunk))
+        for r in db.execute(f"SELECT id, json FROM info_cache WHERE kind=? AND id IN ({ph})", [kind] + chunk):
+            try:
+                info = json.loads(r["json"]).get("info") or {}
+                t = int(str(info.get("tmdb_id") or info.get("tmdb") or 0).strip() or 0)
+            except (ValueError, AttributeError, TypeError):
+                t = 0
+            if t > 0:
+                out[r["id"]] = t
+        for t in ("item_tmdb", "tmdb_back", "tmdb_plot"):
+            for r in db.execute(f"SELECT id, tmdb FROM {t} WHERE kind=? AND tmdb > 0 AND id IN ({ph})", [kind] + chunk):
+                out.setdefault(r["id"], r["tmdb"])
+    return out
+
+
+def needs_tmdb(db, limit=400):
+    """Les titres des bouquets fusionnés (films, séries) dont on ne connaît pas encore le numéro TMDB."""
+    todo = []
+    for r in db.execute("SELECT r.bouquet, b.kind FROM bouquet_rule r JOIN bouquets b ON b.id=r.bouquet "
+                        "WHERE b.kind IN ('vod', 'series')").fetchall():
+        rule = get_rule(db, r["bouquet"])
+        if not rule or not rule["dedupe"] or not rule["cats"]:
+            continue
+        kind = r["kind"]
+        ids = [x["id"] for x in db.execute(f"SELECT id FROM {kind} WHERE cat IN ({','.join('?' * len(rule['cats']))})",
+                                          rule["cats"])]
+        known = known_tmdb(db, kind, ids)
+        tried = {x["id"] for x in db.execute("SELECT id FROM item_tmdb WHERE kind=? AND ts > ?", (kind, now() - 7 * 86400))}
+        todo += [(kind, i) for i in ids if i not in known and i not in tried and (kind, i) not in todo]
+        if len(todo) >= limit:
+            break
+    return todo[:limit]
+
+
+def _groups(kind, rows, tmdb=None):
     """Regroupe les doublons. Films et séries : même titre ; deux années différentes donnent deux titres
-    (« Dune » 1984 et 2021), un titre sans année rejoint celui qui en a une."""
+    (« Dune » 1984 et 2021), un titre sans année rejoint celui qui en a une. Sont aussi réunis : un nom qui porte
+    deux titres (« Wśród nocnej ciszy / Douce Nuit » et « Douce Nuit »), et deux titres au même numéro TMDB."""
     groups, order = {}, []
     if kind == "live":
         for r in rows:
@@ -145,13 +195,48 @@ def _groups(kind, rows):
             if y and y not in years:
                 years.append(y)
         if len(years) <= 1:
-            out.append(("t:%s|%s" % (t, years[0] if years else ""), rs))
+            out.append(("t:%s|%s" % (t, years[0] if years else ""), rs, years[0] if years else None))
             continue
         sub = {y: [] for y in years}
         for r in rs:
             sub[_year(r) or years[0]].append(r)
-        out += [("t:%s|%s" % (t, y), sub[y]) for y in years]
-    return out
+        out += [("t:%s|%s" % (t, y), sub[y], y) for y in years]
+
+    # rapprochements : titres alternatifs (années compatibles) et numéro TMDB
+    tmdb = tmdb or {}
+    parent = list(range(len(out)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    seen_alias, seen_tmdb = {}, {}
+    for gi, (_k, rs, y) in enumerate(out):
+        for r in rs:
+            tid = tmdb.get(r["id"])
+            if tid:
+                if tid in seen_tmdb:
+                    parent[find(gi)] = find(seen_tmdb[tid])
+                else:
+                    seen_tmdb[tid] = gi
+            for a in _parts(r["orig_name"] or r["name"]) | _parts(r["name"]):
+                for gj in seen_alias.get(a, []):
+                    yj = out[gj][2]
+                    if not y or not yj or abs(y - yj) <= 1:
+                        parent[find(gi)] = find(gj)
+                seen_alias.setdefault(a, [])
+                if gi not in seen_alias[a]:
+                    seen_alias[a].append(gi)
+    merged, korder = {}, []
+    for gi, (k, rs, _y) in enumerate(out):
+        root = find(gi)
+        if root not in merged:
+            merged[root] = (out[root][0], [], set())
+            korder.append(root)
+        merged[root][1].extend(rs)
+        merged[root][2].add(k)
+    return [(merged[r][0], merged[r][1], merged[r][2]) for r in korder]
 
 
 def _best(kind, rs, prefer, ppos):
@@ -166,7 +251,8 @@ def _best(kind, rs, prefer, ppos):
         recent = (r[col] or 0) if kind != "live" else 0
         if kind != "live":
             # entre la version française et la VOST d'un même titre, la française d'abord
-            q = (1 if is_vost(r) else 0, q)
+            # puis le nom le plus simple (« Douce Nuit » plutôt que « Wśród nocnej ciszy / Douce Nuit »)
+            q = (1 if is_vost(r) else 0, q, 1 if " / " in (r["name"] or "") else 0)
         if first is not None:
             return (0 if r["src"] == first else 1, q, ppos.get(r["src"], 99), -recent)
         if prefer == "provider":
@@ -197,8 +283,11 @@ def compute(db, kind, rule, bid=None, old=()):
 
     kept, dups, alts = [], 0, {}
     if rule["dedupe"]:
-        for k, rs in _groups(kind, rows):
-            if k in excl or (kind != "live" and k.rsplit("|", 1)[0] + "|" in excl):
+        tmdb = known_tmdb(db, kind, [r["id"] for r in rows]) if kind != "live" else {}
+        for g in _groups(kind, rows, tmdb):
+            k, rs = g[0], g[1]
+            keys = g[2] if len(g) > 2 else {k}
+            if any(x in excl or (kind != "live" and x.rsplit("|", 1)[0] + "|" in excl) for x in keys):
                 continue
             best = _best(kind, rs, rule["prefer"], ppos)
             kept.append(best[0])

@@ -1,5 +1,18 @@
 # Changements
 
+## Remix 63 (TV 1.0.120 + serveur) — d'où vient un titre, et moins de doublons
+
+- TV et page web : quand il y a plusieurs abonnements, chaque affiche de film ou de série porte la pastille de son
+  fournisseur (en haut à gauche), et la fiche affiche son nom.
+- Bouquets fusionnés, doublons mieux reconnus :
+  - un nom qui porte deux titres (« Wśród nocnej ciszy / Douce Nuit (2026) ») rejoint chacun d'eux
+    (« Douce Nuit (MULTI) ») ;
+  - deux titres au même numéro TMDB sont un doublon même si leurs noms n'ont rien à voir (« Le Bureau des
+    légendes » et « The Bureau »). Ce numéro est lu en arrière-plan dans la fiche du fournisseur (une toutes les
+    0,4 s, après chaque synchronisation et une minute après le démarrage), puis le bouquet est refait ;
+  - entre deux copies, la plus simple à lire est gardée (sans « / »), après la version française et la qualité.
+- Fiche, bouton « Sources » : les copies dont le nom porte un titre alternatif sont aussi trouvées.
+
 ## Remix 62 (branche remix, serveur seul) — séparer les versions françaises des VOST
 
 - Bouquets fusionnés de films et de séries : nouveau choix **Versions** : toutes, **françaises seulement (sans les

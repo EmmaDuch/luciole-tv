@@ -213,6 +213,8 @@ fournisseur ajoute arrive, ce qu'il retire disparaît.
 - **Sans doublon** (case cochée par défaut) : un même titre présent chez les deux fournisseurs, ou en plusieurs
   qualités, n'apparaît qu'une fois. Films et séries : même titre et même année (« Dune » 1984 et 2021 restent deux
   films). Chaînes : même nom une fois le pays et la qualité retirés (« FR | TF1 FHD » et « TF1 HD »).
+- Un doublon est aussi reconnu quand un nom porte deux titres (« Wśród nocnej ciszy / Douce Nuit ») ou quand deux
+  titres ont le même numéro TMDB (lu en arrière-plan dans la fiche du fournisseur), même si leurs noms diffèrent.
 - **En cas de doublon, garder** : la meilleure qualité (FHD d'abord, puis 4K, HD, sans mention, SD), ou un
   fournisseur en priorité.
 - **Versions** (films et séries) : toutes, françaises seulement (sans les VOST) ou VOST seulement, d'après le nom
