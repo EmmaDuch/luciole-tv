@@ -97,16 +97,20 @@ def apply(db):
     # films et séries : mêmes règles pour le nom, et les corrections manuelles l'emportent
     # sur le fournisseur pour la jaquette, le fond et le résumé
     items = {}
+    from . import posters
+    use_tmdb = posters.enabled(db)
     for kind in ("vod", "series"):
         man = {r["id"]: r for r in db.execute(
             "SELECT id, name, plot, poster, backdrop FROM item_override WHERE kind=?", (kind,))}
+        tposters = posters.poster_map(db, kind) if use_tmdb else {}
         cols = ("id, name, orig_name, poster, orig_poster, backdrop, plot, "
                 + ("orig_backdrop, orig_plot" if kind == "series" else "NULL AS orig_backdrop, NULL AS orig_plot"))
         rows = []
         for r in db.execute(f"SELECT {cols} FROM {kind}"):
             o = man.get(r["id"])
             name = (o["name"] if o and o["name"] else None) or clean(r["orig_name"], compiled)
-            poster = (o["poster"] if o and o["poster"] else None) or r["orig_poster"]
+            # affiche : choisie à la main, sinon celle de TMDB (sans bandeau), sinon celle du fournisseur
+            poster = (o["poster"] if o and o["poster"] else None) or tposters.get(r["id"]) or r["orig_poster"]
             backdrop = (o["backdrop"] if o and o["backdrop"] else None) or r["orig_backdrop"]
             plot = (o["plot"] if o and o["plot"] else None) or r["orig_plot"]
             if (name != r["name"] or poster != r["poster"] or backdrop != r["backdrop"]

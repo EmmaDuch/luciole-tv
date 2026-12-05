@@ -2165,6 +2165,7 @@
     $('cf-tmdb').value = ''; $('cf-tmdb').placeholder = d.medias.tmdb_key_set ? tr('●●●●●● enregistrée : vide pour la garder') : tr('aucune');
     $('cf-tmdbclear').checked = false; $('cf-tmdbclear').parentNode.hidden = !d.medias.tmdb_key_set;
     $('cf-langue').value = d.medias.langue; $('cf-mtimeout').value = d.medias.timeout;
+    loadPosters();
     $('cf-epg').value = d.sync.epg_hours; $('cf-stimeout').value = d.sync.timeout;
     $('cfadmin').textContent = d.admin ? tr('Un mot de passe protège cet onglet.') :
       tr('Facultatif : sans lui, tout appareil de votre réseau peut ouvrir cet onglet et modifier les abonnements.');
@@ -2365,6 +2366,23 @@
     }).catch(function () {});
   }
   $('sync').onclick = function () { api('POST', '/api/sync', {}).then(status); };
+
+  /* ---------- affiches TMDB (s'applique tout de suite, sans redémarrer) ---------- */
+  var postT = null;
+  function showPosters(d) {
+    $('cf-posters').checked = d.enabled;
+    var st = !d.tmdb ? tr('Il faut une clé TMDB.')
+      : !d.enabled ? tr('Les affiches des fournisseurs sont utilisées.')
+      : tr('{f} affiches TMDB sur {t} titres · {p} % du catalogue parcouru{r}', { f: d.found, t: d.total, p: d.total ? Math.floor(d.tried * 100 / d.total) : 0,
+                                                         r: d.running ? tr(' · recherche en cours, nouveautés d’abord') : '' });
+    $('cf-posters-st').textContent = st;
+    clearTimeout(postT);
+    if (d.running && !$('t-conf').hidden) postT = setTimeout(loadPosters, 5000);
+  }
+  function loadPosters() { return api('GET', '/api/posters').then(showPosters).catch(function () {}); }
+  $('cf-posters').onchange = function () {
+    api('POST', '/api/posters', { enabled: this.checked }).then(showPosters).catch(fail('cf-posters-st'));
+  };
 
   /* ---------- thème et langue de la page (indépendants de ceux du téléviseur) ---------- */
   $('pref-theme').value = (document.documentElement.className.match(/theme-(\w+)/) || [0, 'luciole'])[1];

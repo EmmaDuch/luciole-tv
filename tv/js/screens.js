@@ -31,8 +31,16 @@ function posterHTML(it, idx, sub) {
     (it.fav ? '<span class="badge">' + ICON.starFill + '</span>' : '') +
     (p && p.done ? '<span class="badge">' + ICON.check + '</span>' : '') +
     (it.src ? srcBadge(it.src, 'pl') : '') +
+    vtagsHTML(it.vtags) +
     (pct > 0 ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') +
     '</div><div class="cap">' + esc(it.name) + '</div>' + (sub ? '<div class="cap2">' + esc(sub) + '</div>' : '') + '</div>';
+}
+/* la version (VF, MULTI, VOST, 4K), quand l'affiche TMDB a remplacé celle du fournisseur et son bandeau */
+function vtagsHTML(tags, cls) {
+  if (!tags || !tags.length) return '';
+  return '<span class="vtags' + (cls ? ' ' + cls : '') + '">' + tags.map(function (t) {
+    return '<i class="vt-' + esc(t.toLowerCase()) + '">' + esc(t) + '</i>';
+  }).join('') + '</span>';
 }
 /* fiche d'un film ou d'une série : de quel abonnement il vient (rien s'il n'y en a qu'un) */
 function provLabel(src) {
@@ -2516,7 +2524,7 @@ function MovieScreen(id) {
     var p = m.progress, resumable = p && !p.done && p.position > 30;
     $('.backdrop', s.el).style.backgroundImage = m.backdrop ? 'url("' + API.img(m.backdrop) + '")' : '';
     var meta = provLabel(m.src) + [m.year, m.genre, dur(m.duration), fmtRating(m.rating) ? '★ ' + fmtRating(m.rating) : ''].filter(Boolean)
-      .map(esc).join(' <span class="sep">|</span> ') + qualityHTML(m.quality);
+      .map(esc).join(' <span class="sep">|</span> ') + vtagsHTML(m.vtags, 'inl') + qualityHTML(m.quality);
     var people = m.people || [];
     box.innerHTML = (m.logo ? '<h1 class="has-logo"><img class="title-logo" src="' + esc(API.img(m.logo)) + '" alt="' + esc(m.name) +
         '" onerror="var h=this.parentNode;h.classList.remove(\'has-logo\');h.textContent=this.alt"></h1>' : '<h1>' + esc(m.name) + '</h1>') +
@@ -2594,7 +2602,7 @@ function SeriesScreen(id) {
     $('.backdrop', s.el).style.backgroundImage = d.backdrop ? 'url("' + API.img(d.backdrop) + '")' : '';
     var r = d.resume, label = r ? tr('{l} S{s} · É{e}', { l: tr(r.next ? 'Regarder' : 'Reprendre'), s: r.season, e: r.episode }) : tr('Regarder');
     var meta = provLabel(d.src) + [d.seasons.length ? tr(d.seasons.length > 1 ? '{n} saisons' : '{n} saison', { n: d.seasons.length }) : '', d.genre,
-      fmtRating(d.rating) ? '★ ' + fmtRating(d.rating) : ''].filter(Boolean).map(esc).join(' <span class="sep">|</span> ') + qualityHTML(d.quality);
+      fmtRating(d.rating) ? '★ ' + fmtRating(d.rating) : ''].filter(Boolean).map(esc).join(' <span class="sep">|</span> ') + vtagsHTML(d.vtags, 'inl') + qualityHTML(d.quality);
     box.innerHTML = (d.logo ? '<h1 class="has-logo"><img class="title-logo sm" src="' + esc(API.img(d.logo)) + '" alt="' + esc(d.name) +
         '" onerror="var h=this.parentNode;h.classList.remove(\'has-logo\');h.style.fontSize=\'64px\';h.textContent=this.alt"></h1>'
         : '<h1 style="font-size:64px">' + esc(d.name) + '</h1>') + '<div class="meta">' + meta + '</div>' +

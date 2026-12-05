@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import UA, __version__, relay, artwork, backups, downloads, files, fusion, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
+from . import UA, __version__, relay, artwork, backups, downloads, files, fusion, posters, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
 from .common import CONFIG_PATH, connect, load_config, merge_hosts, norm, now, simp, title_key, to_float, to_int, year_of
 from .filters import visible
 from .images import ImageCache
@@ -599,6 +599,7 @@ class Luciole:
         prog, wl = self._progress_map("movie", ids), self._watch_flags("movie", ids)
         return [{"kind": "movie", "id": r["id"], "name": r["name"], "poster": self.img(r["poster"], 240),
                  "src": 0 if r["id"] >= medias.BASE else r["src"],
+                 "vtags": self._vtags(r),
                  "rating": r["rating"], "added": r["added"], "progress": self._prog(prog.get(r["id"])),
                  "watchlist": r["id"] in wl, "fav": wl.get(r["id"], False)} for r in rows]
 
@@ -606,8 +607,16 @@ class Luciole:
         rows = list(rows)
         wl = self._watch_flags("series", [r["id"] for r in rows])
         return [{"kind": "series", "id": r["id"], "name": r["name"], "poster": self.img(r["poster"], 240),
-                 "src": 0 if r["id"] >= medias.BASE else r["src"], "genre": r["genre"], "rating": r["rating"], "watchlist": r["id"] in wl,
+                 "src": 0 if r["id"] >= medias.BASE else r["src"], "vtags": self._vtags(r), "genre": r["genre"], "rating": r["rating"], "watchlist": r["id"] in wl,
                  "fav": wl.get(r["id"], False)} for r in rows]
+
+    @staticmethod
+    def _vtags(r):
+        """La version (VF, MULTI, VOST, 4K), quand l'affiche affichée n'est plus celle du fournisseur et son
+        bandeau : lue dans le nom d'origine."""
+        if r["id"] >= medias.BASE or not r["poster"] or r["poster"] == r["orig_poster"]:
+            return []
+        return posters.vtags(r["orig_name"], r["name"])
 
     def _series_resume(self, series_id):
         """Épisode à reprendre : le dernier commencé, ou le suivant s'il est fini."""
@@ -711,11 +720,98 @@ class Luciole:
 
         threading.Thread(target=run, name="fusion-tmdb", daemon=True).start()
 
+    def _poster_worker(self, delay=0):
+        """Affiches TMDB en arrière-plan : bouquets personnels et nouveautés d'abord, puis tout le catalogue,
+        une seule fois par titre (TMDB limite à quelques demandes par seconde)."""
+        if getattr(self, "_post_busy", False):
+            return
+        self._post_busy = True
+
+        def run():
+            db = None
+            try:
+                if delay:
+                    time.sleep(delay)
+                db = connect(self.cfg)
+                tm = medias.Tmdb(self.cfg)
+                if not tm.ready():
+                    return
+                recent = now() - 60 * 86400
+                n = 0
+                while posters.enabled(db):
+                    batch = posters.todo(db, 100, medias.BASE)
+                    if not batch:
+                        break
+                    for kind, r in batch:
+                        if not posters.enabled(db):
+                            break
+                        k = "movie" if kind == "vod" else "tv"
+                        tid = fusion.known_tmdb(db, kind, [r["id"]]).get(r["id"], 0)
+                        if not tid and (r["mine"] or (r["d"] or 0) > recent):
+                            # nouveauté ou titre d'un bouquet : la fiche du fournisseur donne le numéro TMDB
+                            try:
+                                xt, raw, _ = self.reg.resolve(r["id"])
+                                data = xt.api("get_vod_info" if kind == "vod" else "get_series_info",
+                                              **({"vod_id": raw} if kind == "vod" else {"series_id": raw}))
+                                info = (data.get("info") or {}) if isinstance(data, dict) else {}
+                                tid = to_int(info.get("tmdb_id") or info.get("tmdb"))
+                                with db:
+                                    db.execute("INSERT OR REPLACE INTO item_tmdb(kind, id, tmdb, ts) VALUES (?,?,?,?)",
+                                               (kind, r["id"], tid, now()))
+                            except Exception:
+                                pass
+                            time.sleep(0.3)
+                        url = ""
+                        try:
+                            if not tid:
+                                # sans numéro : recherche stricte, seulement avec l'année (sinon on ne devine pas)
+                                title, year = library.clean_title(r["orig_name"] or r["name"])
+                                year = year or r["year"] or year_of(r["orig_name"] or "")
+                                if title and year:
+                                    res = tm.search_movie(title, year) if k == "movie" else tm.search_tv(title, year)
+                                    found = medias.best_match(res, title, year)
+                                    ry = to_int(((found or {}).get("release_date") or (found or {}).get("first_air_date") or "")[:4])
+                                    tid = to_int(found.get("id")) if found and abs(ry - year) <= 1 else 0
+                            if tid:
+                                d = tm._get("/%s/%d" % (k, tid))
+                                if d.get("poster_path"):
+                                    url = posters.size_url(tm.img, d["poster_path"])
+                        except medias.TmdbError as e:
+                            log.info("affiche TMDB %s : %s", r["name"], e)
+                            if "401" in str(e):
+                                return                      # clé refusée : inutile d'insister
+                            time.sleep(5)
+                            continue
+                        posters.store(db, kind, r["id"], tid, url)
+                        n += 1
+                if n:
+                    log.info("affiches TMDB : %d titres traités", n)
+            except Exception as e:
+                log.info("affiches TMDB : %s", e)
+            finally:
+                if db:
+                    db.close()
+                self._post_busy = False
+
+        threading.Thread(target=run, name="affiches-tmdb", daemon=True).start()
+
+    def posters_state(self, q):
+        return dict(posters.counts(self.db, medias.BASE), enabled=posters.enabled(self.db),
+                    running=bool(getattr(self, "_post_busy", False)), tmdb=medias.Tmdb(self.cfg).ready())
+
+    def posters_set(self, q, body):
+        posters.set_enabled(self.db, bool(body.get("enabled")))
+        custom.apply(self.db)                       # affiches TMDB ou affiches du fournisseur, partout
+        if posters.enabled(self.db):
+            self._poster_worker()
+        return self.posters_state(q)
+
     def _sync(self, only=None):
         try:
             sync.run(self.cfg, only)
         finally:
             self._fusion_tmdb()
+            self._poster_worker(delay=30)
             self.reg.refresh(connect(self.cfg))
             try:                     # les nouveautés du carrousel : leurs fonds TMDB sont cherchés tout de suite
                 self._hero(); self._recent_movies()
@@ -1968,7 +2064,7 @@ class Luciole:
         plot, plot_manual = self._best_plot("vod", mid, v["name"], info.get("plot") or info.get("description") or "",
                                             to_int(info.get("tmdb_id") or info.get("tmdb")), wait=True)
         item.update({"plot": plot, "plot_manual": plot_manual, "edit_kind": "vod",
-                     "src": 0 if mid >= medias.BASE else v["src"],
+                     "src": 0 if mid >= medias.BASE else v["src"], "vtags": self._vtags(v),
                      "genre": info.get("genre") or "",
                      "year": (info.get("releasedate") or info.get("release_date") or "")[:4],
                      "duration": to_int(info.get("duration_secs")) or None,
@@ -2041,7 +2137,7 @@ class Luciole:
         plot, plot_manual = self._best_plot("series", sid, s["name"], s["orig_plot"] or sinfo.get("plot") or "",
                                             to_int(sinfo.get("tmdb") or sinfo.get("tmdb_id")), wait=True)
         item.update({"plot": plot, "plot_manual": plot_manual, "edit_kind": "series",
-                     "src": 0 if sid >= medias.BASE else s["src"],
+                     "src": 0 if sid >= medias.BASE else s["src"], "vtags": self._vtags(s),
                      "backdrop": self.img(s["backdrop"] or s["poster"], 1920),
                      "seasons": seasons, "resume": self._series_resume(sid),
                      "trailer": _youtube_id((data.get("info") or {}).get("youtube_trailer")),
@@ -3477,6 +3573,8 @@ ROUTES = {
     ("POST", "/api/bouquets/renumber"): "bouquet_renumber",
     ("POST", "/api/bouquets/number"): "bouquet_number",
     ("GET", "/api/bouquets/rule"): "bouquet_rule",
+    ("GET", "/api/posters"): "posters_state",
+    ("POST", "/api/posters"): "posters_set",
     ("POST", "/api/bouquets/rule"): "bouquet_rule_set",
     ("POST", "/api/bouquets/preview"): "bouquet_preview",
     ("POST", "/api/bouquets/restore"): "bouquet_restore",
@@ -4069,6 +4167,7 @@ def main():
         except Exception as e:
             log.info("règles de noms : %s", e)
         app._fusion_tmdb(delay=20)             # bouquets fusionnés : refaits, puis numéros TMDB manquants
+        app._poster_worker(delay=45)           # affiches TMDB des titres qui n'en ont pas encore
     srv.serve_forever()
 
 

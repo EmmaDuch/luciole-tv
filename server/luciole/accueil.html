@@ -251,6 +251,12 @@
     display:flex; align-items:flex-end; padding:10px; font-weight:700; color:var(--soft); transition:transform .15s, box-shadow .15s; }
   .pc .art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .pc .art .srcb.pl { position:absolute; left:6px; top:6px; z-index:2; width:22px; height:22px; font-size:12px; box-shadow:0 2px 6px rgba(0,0,0,.5); }
+  .vtags { position:absolute; left:6px; bottom:6px; display:flex; gap:4px; z-index:2; }
+  .vtags i { font-style:normal; font-size:10.5px; font-weight:800; letter-spacing:.04em; line-height:1; padding:4px 5px; border-radius:5px;
+    color:#fff; background:rgba(12,14,18,.8); box-shadow:0 1px 4px rgba(0,0,0,.5); }
+  .vtags .vt-vost { background:rgba(196,120,20,.92); } .vtags .vt-multi { background:rgba(48,102,190,.92); }
+  .vtags .vt-4k { background:rgba(255,255,255,.92); color:#111; }
+  .vtags.inl { position:static; display:inline-flex; vertical-align:middle; margin-left:8px; }
   .srcb.inl { width:20px; height:20px; font-size:11px; margin-right:6px; vertical-align:-4px; }
   .pc:hover .art { transform:translateY(-3px); box-shadow:0 0 0 2px var(--accent), 0 12px 30px rgba(0,0,0,.4); }
   .pc .pg { position:absolute; left:0; right:0; bottom:0; height:4px; background:rgba(0,0,0,.5); }
@@ -1337,10 +1343,16 @@
     var p = PROVN > 1 && PROV[src];
     return p ? '<span class="srcb ' + (cls || '') + '" style="background:' + esc(p.color) + '" title="' + esc(p.name) + '">' + esc(p.letter) + '</span>' : '';
   }
+  /* la version (VF, MULTI, VOST, 4K) quand l'affiche TMDB a remplacé celle du fournisseur et son bandeau */
+  function vtagsHTML(t, cls) {
+    return t && t.length ? '<span class="vtags ' + (cls || '') + '">' + t.map(function (x) {
+      return '<i class="vt-' + esc(x.toLowerCase()) + '">' + esc(x) + '</i>'; }).join('') + '</span>' : '';
+  }
   function posterCard(it) {
     var p = it.progress;
     return '<div class="pc" data-kind="' + it.kind + '" data-id="' + it.id + '"><div class="art">' + esc(it.name) +
       provBadge(it.src, 'pl') +
+      vtagsHTML(it.vtags) +
       (it.poster ? '<img loading="lazy" src="' + esc(img(it.poster)) + '" alt="" onerror="this.remove()">' : '') +
       (p && p.pct ? '<span class="pg"><i style="width:' + p.pct + '%"></i></span>' : '') + '</div>' +
       '<div class="t">' + esc(it.name) + '</div>' + (it.year ? '<div class="s">' + esc(it.year) + '</div>' : '') + '</div>';
@@ -1488,7 +1500,7 @@
         '<div class="sh-txt">' + (m.logo ? '<img class="sh-logo" src="' + esc(img(m.logo)) + '" alt="' + esc(m.name) + '">' : '<h2>' + esc(m.name) + '</h2>') +
         (meta || m.quality || provBadge(m.src) ? '<div class="sh-meta">' +
           (provBadge(m.src) ? provBadge(m.src, 'inl') + esc(PROV[m.src].name) + (meta ? ' · ' : '') : '') +
-          esc(meta) + qualityBadge(m.quality) + '</div>' : '') +
+          esc(meta) + vtagsHTML(m.vtags, 'inl') + qualityBadge(m.quality) + '</div>' : '') +
         // le résumé, corrigeable ici (crayon) ; vide : un lien pour en écrire un
         (m.edit_kind ? '<div class="sh-plotw" id="shplotw">' + (m.plot ? '<p class="sh-plot">' + esc(m.plot) + '</p>' : '') +
           '<button class="sh-pedit' + (m.plot ? '' : ' add') + '" id="shpedit" title="' + esc(tr('Corriger le résumé')) + '">' +

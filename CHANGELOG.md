@@ -1,5 +1,20 @@
 # Changements
 
+## Remix 65 (TV 1.0.121 + serveur) — affiches TMDB, sans bandeau
+
+- Films et séries : l'affiche du fournisseur (souvent barrée d'un bandeau « MULTI VFF », « VOSTFR »…) est remplacée
+  par celle de TMDB, en français quand elle existe (500 px). Une affiche choisie à la main l'emporte toujours ;
+  sans affiche TMDB, celle du fournisseur reste.
+- Le titre est reconnu par son numéro TMDB (fiche du fournisseur, lue pour les nouveautés et les bouquets
+  personnels), sinon par une recherche stricte (même titre, même année) ; sans année ni numéro, rien n'est deviné.
+- En arrière-plan : titres des bouquets personnels d'abord, puis les plus récents, puis tout le catalogue ; une
+  seule fois par titre (un titre sans affiche est réessayé au bout de deux semaines). Démarre 45 s après le serveur
+  et 30 s après chaque synchronisation.
+- La version disparue avec le bandeau est affichée par Luciole : petites étiquettes VF, MULTI, VOST, VFQ et 4K en bas
+  à gauche de l'affiche (TV et web) et sur la fiche, lues dans le nom d'origine du fournisseur.
+- Réglages › Serveur › TMDB : « Affiches TMDB » (activé par défaut), avec l'avancement ; le décocher remet tout de
+  suite les affiches des fournisseurs.
+
 ## Remix 64 (serveur seul) — noms de films et séries nettoyés, bouquets refaits au démarrage
 
 - Trois nouvelles règles de nettoyage des noms, livrées et activées (Réglages › Noms, désactivables) :

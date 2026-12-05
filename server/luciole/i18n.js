@@ -408,6 +408,12 @@ var EN = {
   'Enlever (MULTI) (VFF) (VFQ) … : la version française est déjà dans le bouquet': 'Remove (MULTI) (VFF) (VFQ) …: the French version is already in the bouquet',
   'Enlever MULTI, VFF … à la fin': 'Remove MULTI, VFF … at the end',
   'Titre double « Titre original / Titre français » : garder le second': 'Double title “Original title / French title”: keep the second',
+  // affiches TMDB (remix 65)
+  'Il faut une clé TMDB.': 'A TMDB key is needed.',
+  'Les affiches des fournisseurs sont utilisées.': 'Provider posters are used.',
+  '{f} affiches TMDB sur {t} titres · {p} % du catalogue parcouru{r}': '{f} TMDB posters for {t} titles · {p} % of the catalogue checked{r}',
+  ' · recherche en cours, nouveautés d’abord': ' · searching, new arrivals first',
+  'Affiches TMDB pour les films et séries (sans le bandeau « MULTI VFF » du fournisseur)': 'TMDB posters for movies and series (without the provider’s “MULTI VFF” banner)',
   // bouquets fusionnés (remix 59)
   'Versions': 'Versions',
   'Toutes (françaises et VOST)': 'All (French and subtitled originals)',

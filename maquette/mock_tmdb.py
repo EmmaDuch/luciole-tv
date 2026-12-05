@@ -69,7 +69,7 @@ class H(BaseHTTPRequestHandler):
             lang = (q.get("language") or "fr-FR")[:2]
             ov = ("Résumé en français de la fiche TMDB n° %d : une histoire pleine de rebondissements." % tid if tid % 2
                   else ("" if lang == "fr" else "English overview of TMDB entry %d: a story full of twists." % tid))
-            return self.send("application/json", json.dumps({"overview": ov,
+            return self.send("application/json", json.dumps({"overview": ov, "poster_path": "/p%d.jpg" % tid,
                 "credits": {"cast": cast, "crew": [{"name": "Claire Vidal", "job": "Director"}]}}).encode())
         self.send("application/json", b"{}")
 
