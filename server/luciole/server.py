@@ -767,8 +767,12 @@ class Luciole:
                         errors += 1
                         time.sleep(min(60, 5 * errors))   # TMDB débordé ou réseau coupé : on ralentit
                     except Exception as e:              # un titre en erreur (base occupée…) n'arrête pas le reste
-                        self._post_err = str(e)
-                        log.info("affiche TMDB %s : %s", item_id, e)
+                        import traceback
+                        tb = traceback.extract_tb(e.__traceback__)
+                        where = ("%s:%s" % (os.path.basename(tb[-1].filename), tb[-1].lineno)) if tb else ""
+                        self._post_err = "%s (titre %s, %s)" % (e, item_id, where)
+                        if errors < 3:                  # le détail complet dans le journal, sans l'inonder
+                            log.exception("affiche TMDB %s", item_id)
                         errors += 1
                         time.sleep(min(60, 2 * errors))
                 if n:
@@ -808,7 +812,7 @@ class Luciole:
         if not tid:
             # sans numéro : recherche stricte, seulement avec l'année (sinon on ne devine pas)
             title, year = library.clean_title(r["orig_name"] or r["name"])
-            year = year or r["year"] or year_of(r["orig_name"] or "")
+            year = to_int(year) or to_int(str(r["year"] or "")[:4]) or year_of(r["orig_name"] or "") or None
             if title and year:
                 res = tm.search_movie(title, year) if k == "movie" else tm.search_tv(title, year)
                 found = medias.best_match(res, title, year)

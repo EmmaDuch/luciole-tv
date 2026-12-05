@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 69 (serveur seul) — affiches TMDB : erreur localisée
+
+- Une erreur sur un titre indique maintenant le titre et l'endroit exact du code (Réglages › Serveur › TMDB), et
+  le détail complet va dans le journal (trois fois au plus d'affilée).
+- L'année d'un titre est relue plus prudemment (champ « year » du fournisseur parfois vide ou en date complète).
+
 ## Remix 68 (serveur seul) — affiches TMDB dès qu'un bouquet change
 
 - Créer un bouquet de films ou de séries (fusionné ou non), modifier sa règle, y ajouter des titres ou une
