@@ -86,16 +86,21 @@ def genres_from_text(text):
     return out
 
 
-_YEAR = re.compile(r"\s*[\(\[]((?:19|20)\d\d)[\)\]]\s*$")
+# l'année en fin de titre, entre parenthèses ou crochets (« Drive (2011) ») ; un autre motif _ANY_YEAR plus bas sert
+# aux années écrites ailleurs (ils portaient le même nom : le second remplaçait le premier, et « 1917 » plantait ici)
+_TAIL_YEAR = re.compile(r"\s*[\(\[]((?:19|20)\d\d)[\)\]]\s*$")
 
 
 def clean_title(name):
-    """Titre du fournisseur sans préfixe de langue ni année, pour interroger TMDB."""
+    """Titre du fournisseur sans préfixe de langue, étiquettes (4K, MULTI…) ni année, pour interroger TMDB."""
     t = re.sub(r"^\s*(?:\|?\s*[A-Z]{2,3}\s*[|:\-]\s*)", "", name or "")
-    m = _YEAR.search(t)
+    # les étiquettes d'abord : « Dune (2021) [4K MULTI] » garde ainsi son année en fin de titre
+    t = re.sub(r"\s*\b(?:4K|UHD|FHD|HD|SD|MULTI|VOSTFR|VOST|VFF|VFQ|VF|VO)\b\s*", " ", t, flags=re.I)
+    t = re.sub(r"[\(\[][\s/+-]*[\)\]]", " ", t)          # « Les Tuche 4 (UHD) » : la parenthèse vidée s'en va
+    t = re.sub(r"\s{2,}", " ", t).strip()
+    m = _TAIL_YEAR.search(t)
     year = int(m.group(1)) if m else None
-    t = _YEAR.sub("", t)
-    t = re.sub(r"\s*\b(?:4K|UHD|FHD|HD|SD|MULTI|VOSTFR|VF|VO)\b\s*", " ", t, flags=re.I)
+    t = _TAIL_YEAR.sub("", t)
     return re.sub(r"\s{2,}", " ", t).strip(), year
 
 
@@ -245,14 +250,14 @@ def items(db, cat=None, kind=None, sort="added"):
     return out
 
 
-_YEAR = re.compile(r"\((19\d\d|20\d\d)\)|\b(19[2-9]\d|20[0-4]\d)\b")
+_ANY_YEAR = re.compile(r"\((19\d\d|20\d\d)\)|\b(19[2-9]\d|20[0-4]\d)\b")
 
 
 def _years(db, rows):
     """Année de sortie : dans le titre (« Titan (2018) »), sinon dans la fiche déjà téléchargée."""
     out = {}
     for k, r in rows:
-        m = _YEAR.search(r["name"] or "")
+        m = _ANY_YEAR.search(r["name"] or "")
         y = int(m.group(1) or m.group(2)) if m else 0
         if not y:
             c = db.execute("SELECT json FROM info_cache WHERE kind=? AND id=?", ("vod" if k == "movie" else "series", r["id"])).fetchone()

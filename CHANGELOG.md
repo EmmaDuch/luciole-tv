@@ -1,5 +1,14 @@
 # Changements
 
+## Remix 73 (serveur seul) — titres lus correctement pour TMDB
+
+- Correction d'un vieux défaut : deux motifs d'année portaient le même nom et le second remplaçait le premier.
+  Un titre contenant une année hors parenthèses (« 1917 », « Blade Runner 2049 »…) faisait échouer la recherche
+  TMDB (« int() argument must be… », library.py:96) : ces titres sont maintenant traités (affiches, fonds,
+  résumés), et l'année d'un titre n'est plus cherchée que dans les parenthèses ou crochets à la fin.
+- Titre envoyé à TMDB plus propre : « Les Tuche 4 (UHD) » → « Les Tuche 4 » (plus de parenthèse vide),
+  « Dune (2021) [4K MULTI] » → « Dune », 2021.
+
 ## Remix 72 (serveur seul) — affiches TMDB : compteur juste, numéros TMDB inexistants
 
 - Le pourcentage « du catalogue parcouru » ne compte plus que les titres concernés (catégories affichées et
