@@ -1,5 +1,13 @@
 # Changements
 
+## Remix 66 (serveur seul) — affiches TMDB sur un gros catalogue
+
+- La liste des titres à traiter est calculée une seule fois par passage (0,1 s pour 160 000 titres) au lieu d'une
+  requête très lente à chaque lot ; index ajouté sur le contenu des bouquets.
+- Une erreur sur un titre (base occupée pendant une synchro, TMDB qui sature, réseau coupé) n'arrête plus tout :
+  le titre est passé, le rythme ralentit puis reprend. La dernière erreur s'affiche dans Réglages › Serveur › TMDB.
+- Avancement noté dans le journal tous les 1 000 titres.
+
 ## Remix 65 (TV 1.0.121 + serveur) — affiches TMDB, sans bandeau
 
 - Films et séries : l'affiche du fournisseur (souvent barrée d'un bandeau « MULTI VFF », « VOSTFR »…) est remplacée

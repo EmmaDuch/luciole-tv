@@ -737,56 +737,32 @@ class Luciole:
                 if not tm.ready():
                     return
                 recent = now() - 60 * 86400
-                n = 0
-                while posters.enabled(db):
-                    batch = posters.todo(db, 100, medias.BASE)
-                    if not batch:
+                n = errors = 0
+                self._post_err = ""
+                for kind, item_id, mine in posters.queue(db, medias.BASE):
+                    if not posters.enabled(db):
                         break
-                    for kind, r in batch:
-                        if not posters.enabled(db):
-                            break
-                        k = "movie" if kind == "vod" else "tv"
-                        tid = fusion.known_tmdb(db, kind, [r["id"]]).get(r["id"], 0)
-                        if not tid and (r["mine"] or (r["d"] or 0) > recent):
-                            # nouveauté ou titre d'un bouquet : la fiche du fournisseur donne le numéro TMDB
-                            try:
-                                xt, raw, _ = self.reg.resolve(r["id"])
-                                data = xt.api("get_vod_info" if kind == "vod" else "get_series_info",
-                                              **({"vod_id": raw} if kind == "vod" else {"series_id": raw}))
-                                info = (data.get("info") or {}) if isinstance(data, dict) else {}
-                                tid = to_int(info.get("tmdb_id") or info.get("tmdb"))
-                                with db:
-                                    db.execute("INSERT OR REPLACE INTO item_tmdb(kind, id, tmdb, ts) VALUES (?,?,?,?)",
-                                               (kind, r["id"], tid, now()))
-                            except Exception:
-                                pass
-                            time.sleep(0.3)
-                        url = ""
-                        try:
-                            if not tid:
-                                # sans numéro : recherche stricte, seulement avec l'année (sinon on ne devine pas)
-                                title, year = library.clean_title(r["orig_name"] or r["name"])
-                                year = year or r["year"] or year_of(r["orig_name"] or "")
-                                if title and year:
-                                    res = tm.search_movie(title, year) if k == "movie" else tm.search_tv(title, year)
-                                    found = medias.best_match(res, title, year)
-                                    ry = to_int(((found or {}).get("release_date") or (found or {}).get("first_air_date") or "")[:4])
-                                    tid = to_int(found.get("id")) if found and abs(ry - year) <= 1 else 0
-                            if tid:
-                                d = tm._get("/%s/%d" % (k, tid))
-                                if d.get("poster_path"):
-                                    url = posters.size_url(tm.img, d["poster_path"])
-                        except medias.TmdbError as e:
-                            log.info("affiche TMDB %s : %s", r["name"], e)
-                            if "401" in str(e):
-                                return                      # clé refusée : inutile d'insister
-                            time.sleep(5)
-                            continue
-                        posters.store(db, kind, r["id"], tid, url)
-                        n += 1
+                    try:
+                        n += self._poster_one(db, tm, kind, item_id, mine, recent)
+                        errors = 0
+                        if n and n % 1000 == 0:
+                            log.info("affiches TMDB : %d titres traités", n)
+                    except medias.TmdbError as e:
+                        self._post_err = str(e)
+                        if "401" in str(e):
+                            log.info("affiches TMDB : clé refusée")
+                            return                      # clé refusée : inutile d'insister
+                        errors += 1
+                        time.sleep(min(60, 5 * errors))   # TMDB débordé ou réseau coupé : on ralentit
+                    except Exception as e:              # un titre en erreur (base occupée…) n'arrête pas le reste
+                        self._post_err = str(e)
+                        log.info("affiche TMDB %s : %s", item_id, e)
+                        errors += 1
+                        time.sleep(min(60, 2 * errors))
                 if n:
                     log.info("affiches TMDB : %d titres traités", n)
             except Exception as e:
+                self._post_err = str(e)
                 log.info("affiches TMDB : %s", e)
             finally:
                 if db:
@@ -795,9 +771,49 @@ class Luciole:
 
         threading.Thread(target=run, name="affiches-tmdb", daemon=True).start()
 
+    def _poster_one(self, db, tm, kind, item_id, mine, recent):
+        """Cherche l'affiche TMDB d'un titre ; renvoie 1 si le titre a été traité."""
+        col = "added" if kind == "vod" else "updated"
+        r = db.execute(f"SELECT id, name, orig_name, year, {col} AS d FROM {kind} WHERE id=?", (item_id,)).fetchone()
+        if not r:
+            return 0
+        k = "movie" if kind == "vod" else "tv"
+        tid = fusion.known_tmdb(db, kind, [item_id]).get(item_id, 0)
+        if not tid and (mine or (r["d"] or 0) > recent):
+            # nouveauté ou titre d'un bouquet : la fiche du fournisseur donne le numéro TMDB
+            try:
+                xt, raw, _ = self.reg.resolve(item_id)
+                data = xt.api("get_vod_info" if kind == "vod" else "get_series_info",
+                              **({"vod_id": raw} if kind == "vod" else {"series_id": raw}))
+                info = (data.get("info") or {}) if isinstance(data, dict) else {}
+                tid = to_int(info.get("tmdb_id") or info.get("tmdb"))
+                with db:
+                    db.execute("INSERT OR REPLACE INTO item_tmdb(kind, id, tmdb, ts) VALUES (?,?,?,?)",
+                               (kind, item_id, tid, now()))
+            except Exception:
+                pass
+            time.sleep(0.3)
+        if not tid:
+            # sans numéro : recherche stricte, seulement avec l'année (sinon on ne devine pas)
+            title, year = library.clean_title(r["orig_name"] or r["name"])
+            year = year or r["year"] or year_of(r["orig_name"] or "")
+            if title and year:
+                res = tm.search_movie(title, year) if k == "movie" else tm.search_tv(title, year)
+                found = medias.best_match(res, title, year)
+                ry = to_int(((found or {}).get("release_date") or (found or {}).get("first_air_date") or "")[:4])
+                tid = to_int(found.get("id")) if found and abs(ry - year) <= 1 else 0
+        url = ""
+        if tid:
+            d = tm._get("/%s/%d" % (k, tid))
+            if d.get("poster_path"):
+                url = posters.size_url(tm.img, d["poster_path"])
+        posters.store(db, kind, item_id, tid, url)
+        return 1
+
     def posters_state(self, q):
         return dict(posters.counts(self.db, medias.BASE), enabled=posters.enabled(self.db),
-                    running=bool(getattr(self, "_post_busy", False)), tmdb=medias.Tmdb(self.cfg).ready())
+                    running=bool(getattr(self, "_post_busy", False)), tmdb=medias.Tmdb(self.cfg).ready(),
+                    error=getattr(self, "_post_err", ""))
 
     def posters_set(self, q, body):
         posters.set_enabled(self.db, bool(body.get("enabled")))

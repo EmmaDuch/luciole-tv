@@ -132,6 +132,7 @@ CREATE TABLE IF NOT EXISTS bouquet_pin(bouquet INT, chan INT, PRIMARY KEY(bouque
 CREATE TABLE IF NOT EXISTS tmdb_poster(kind TEXT, id INT, tmdb INT, url TEXT, ts INT, PRIMARY KEY(kind, id));
 CREATE TABLE IF NOT EXISTS item_tmdb(kind TEXT, id INT, tmdb INT, ts INT, PRIMARY KEY(kind, id));
 CREATE INDEX IF NOT EXISTS bq_pos ON bouquet_items(bouquet, pos);
+CREATE INDEX IF NOT EXISTS bq_chan ON bouquet_items(chan);
 -- Règles de nettoyage des noms de chaînes
 CREATE TABLE IF NOT EXISTS name_rules(id INTEGER PRIMARY KEY AUTOINCREMENT, pattern TEXT, repl TEXT, pos INT,
                                       enabled INT DEFAULT 1, builtin INT DEFAULT 0);

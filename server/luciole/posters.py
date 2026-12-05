@@ -37,25 +37,30 @@ def size_url(img_base, path):
     return base + path
 
 
-def todo(db, limit=200, base=None):
-    """Les titres sans affiche TMDB encore cherchée : ceux des bouquets personnels, puis les plus récents."""
-    out, seen = [], set()
+def queue(db, base=None):
+    """Tous les titres dont l'affiche TMDB reste à chercher, dans l'ordre : ceux des bouquets personnels, puis du
+    plus récent au plus ancien. Calculée une fois par passage (le catalogue peut compter 150 000 titres)."""
+    base = base or 9 * 10 ** 15
     cut = now() - RETRY
+    out = []
+    mine = set()
+    for r in db.execute("SELECT DISTINCT b.kind, i.chan FROM bouquet_items i JOIN bouquets b ON b.id=i.bouquet "
+                        "WHERE b.kind IN ('vod', 'series')"):
+        mine.add((r["kind"], r["chan"]))
+    done = {(r["kind"], r["id"]) for r in db.execute(
+        "SELECT kind, id FROM tmdb_poster WHERE url != '' OR ts > ?", (cut,))}
+    rest = []
     for kind, col in (("vod", "added"), ("series", "updated")):
-        done = {r["id"] for r in db.execute("SELECT id FROM tmdb_poster WHERE kind=? AND (url != '' OR ts > ?)", (kind, cut))}
-        q = (f"SELECT t.id, t.name, t.orig_name, t.year, t.{col} AS d, "
-             f"EXISTS(SELECT 1 FROM bouquet_items i JOIN bouquets b ON b.id=i.bouquet WHERE i.chan=t.id AND b.kind=?) AS mine "
-             f"FROM {kind} t WHERE t.id < ? ORDER BY mine DESC, t.{col} DESC")
-        for r in db.execute(q, (kind, base or 9 * 10 ** 15)):
-            if r["id"] in done or (kind, r["id"]) in seen:
+        for r in db.execute(f"SELECT id, {col} AS d FROM {kind} WHERE id < ?", (base,)):
+            k = (kind, r["id"])
+            if k in done:
                 continue
-            seen.add((kind, r["id"]))
-            out.append((kind, r))
-            if len(out) >= limit * 2:
-                break
-    # entrelace films et séries, les bouquets d'abord
-    out.sort(key=lambda x: (-x[1]["mine"], -(x[1]["d"] or 0)))
-    return out[:limit]
+            if k in mine:
+                out.append((kind, r["id"], True))
+            else:
+                rest.append((r["d"] or 0, kind, r["id"]))
+    rest.sort(reverse=True)
+    return out + [(k, i, False) for _d, k, i in rest]
 
 
 def counts(db, base=None):

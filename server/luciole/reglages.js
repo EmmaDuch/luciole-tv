@@ -2375,6 +2375,7 @@
       : !d.enabled ? tr('Les affiches des fournisseurs sont utilisées.')
       : tr('{f} affiches TMDB sur {t} titres · {p} % du catalogue parcouru{r}', { f: d.found, t: d.total, p: d.total ? Math.floor(d.tried * 100 / d.total) : 0,
                                                          r: d.running ? tr(' · recherche en cours, nouveautés d’abord') : '' });
+    if (d.enabled && d.error) st += ' · ' + tr('dernière erreur : {m}', { m: d.error });
     $('cf-posters-st').textContent = st;
     clearTimeout(postT);
     if (d.running && !$('t-conf').hidden) postT = setTimeout(loadPosters, 5000);
