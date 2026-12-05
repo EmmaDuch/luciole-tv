@@ -1,5 +1,12 @@
 # Changements
 
+## Remix 76 (TV seule, 1.0.123) — OK maintenu sur la télécommande Samsung
+
+- L'appui long sur OK (fiche du programme depuis la liste des chaînes du lecteur) se reconnaissait aux répétitions
+  de la touche ; la télécommande Samsung n'en envoie pas (un appui, puis un relâchement). Un OK encore tenu au bout
+  de 0,6 s est maintenant un appui long. Si la télécommande n'a jamais envoyé de relâchement, seules les
+  répétitions comptent, pour ne jamais prendre un appui court pour un long.
+
 ## Remix 75 (serveur seul) — accueil web : rangées sans barre de défilement
 
 - « Nouveaux films » et « Nouvelles séries » : plus de barre de défilement ; des flèches ‹ › apparaissent au survol

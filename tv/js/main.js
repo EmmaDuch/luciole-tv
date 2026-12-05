@@ -21,19 +21,23 @@
     if (top && top.onEnter) top.onEnter(node);
   }
 
-  /* appui long sur OK : seulement là où l'écran le prévoit (top.onLongEnter). La touche tenue se répète
-     (plusieurs keydown) : c'est ce qui distingue l'appui long d'un appui court dont le keyup serait perdu. */
-  var held = null;                                   // { node, top, repeats, timer }
+  /* appui long sur OK : seulement là où l'écran le prévoit (top.onLongEnter).
+     La télécommande Samsung envoie un keydown à l'appui et un keyup au relâchement, sans répétition : un OK encore
+     tenu au bout de 0,6 s est un appui long. Si la télécommande n'a encore jamais envoyé de keyup (certaines ne le
+     font pas), on ne se fie qu'aux répétitions de la touche, pour ne jamais prendre un appui court pour un long. */
+  var held = null, sawKeyup = false;                 // held : { node, top, repeats, timer }
   function heldEnd(longPress) {
     var h = held; held = null;
     if (!h) return;
     clearTimeout(h.timer);
     if (Router.top() !== h.top) return;
-    if (longPress && h.repeats > 0 && h.top.onLongEnter && h.top.onLongEnter(h.node)) return;
+    if (longPress && h.top.onLongEnter && h.top.onLongEnter(h.node)) return;
     enter(h.node);
   }
   document.addEventListener('keyup', function (e) {
-    if (held && normalizeKey(e) === KEY.ENTER) { e.preventDefault(); heldEnd(false); }
+    if (normalizeKey(e) !== KEY.ENTER) return;
+    sawKeyup = true;
+    if (held) { e.preventDefault(); heldEnd(false); }   // relâché avant 0,6 s : appui court
   });
 
   document.addEventListener('keydown', function (e) {
@@ -64,7 +68,10 @@
       case KEY.ENTER:
         if (!Focus.valid()) Focus.first();
         else if (top.onLongEnter && (!top.longFor || top.longFor(Focus.current))) {
-          held = { node: Focus.current, top: top, repeats: 0, timer: setTimeout(function () { heldEnd(true); }, 650) };
+          held = { node: Focus.current, top: top, repeats: 0, timer: setTimeout(function () {
+            // toujours tenu au bout de 0,6 s : appui long (keyup pas encore reçu, ou la touche se répète)
+            heldEnd(!!held && (sawKeyup || held.repeats > 0));
+          }, 600) };
         } else enter(Focus.current);
         break;
       case KEY.BACK:
