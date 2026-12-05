@@ -893,6 +893,12 @@ class Luciole:
                 found = medias.best_match(res, title, year)
                 ry = to_int(((found or {}).get("release_date") or (found or {}).get("first_air_date") or "")[:4])
                 tid = to_int(found.get("id")) if found and abs(ry - year) <= 1 else 0
+            elif title and len(title) >= 3:
+                # sans année : seulement si TMDB n'a qu'un seul titre de ce nom exact (sinon on ne devine pas)
+                res = tm.search_movie(title) if k == "movie" else tm.search_tv(title)
+                same = [x for x in res if progs._same(x.get("title") or x.get("name"), title)
+                        or progs._same(x.get("original_title") or x.get("original_name"), title)]
+                tid = to_int(same[0].get("id")) if len(same) == 1 else 0
         url = ""
         if tid:
             try:

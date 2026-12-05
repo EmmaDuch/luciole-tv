@@ -60,11 +60,15 @@ def sync_catalog(db, xt, p):
                      archive, to_int(s.get("tv_archive_duration")) if archive else 0,
                      s.get("name") or "", num, logo, src))
 
+    tmdb_ids = []      # numéros TMDB donnés dans les listes : affiches, doublons, fonds sans aucune demande de plus
     vod = []
     # pos : l'ordre du fournisseur (son numéro, sinon l'ordre de la liste) ; year : pour le tri par année
     for i, s in enumerate(xt.api("get_vod_streams") or []):
         poster = s.get("stream_icon") or ""
         hosts.add(_host(poster))
+        t = to_int(s.get("tmdb") or s.get("tmdb_id"))
+        if t > 0:
+            tmdb_ids.append(("vod", providers.gid(src, to_int(s.get("stream_id"))), t, now()))
         vod.append((providers.gid(src, to_int(s.get("stream_id"))), s.get("name") or "", norm(s.get("name")), poster,
                     cat(s), to_float(s.get("rating")), to_int(s.get("added")),
                     s.get("container_extension") or "mp4", s.get("name") or "", poster, src,
@@ -74,6 +78,9 @@ def sync_catalog(db, xt, p):
     for i, s in enumerate(xt.api("get_series") or []):
         poster = s.get("cover") or ""
         backdrop = _first(s.get("backdrop_path"))
+        t = to_int(s.get("tmdb") or s.get("tmdb_id"))
+        if t > 0:
+            tmdb_ids.append(("series", providers.gid(src, to_int(s.get("series_id"))), t, now()))
         hosts.update((_host(poster), _host(backdrop)))
         series.append((providers.gid(src, to_int(s.get("series_id"))), s.get("name") or "", norm(s.get("name")),
                        poster, backdrop, cat(s), s.get("plot") or "", s.get("genre") or "",
@@ -92,6 +99,7 @@ def sync_catalog(db, xt, p):
         db.execute("DELETE FROM vod WHERE src=?", (src,))
         db.executemany("INSERT OR REPLACE INTO vod(id, name, norm, poster, cat, rating, added, ext, orig_name, "
                        "orig_poster, src, pos, year) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", vod)
+        db.executemany("INSERT OR REPLACE INTO item_tmdb(kind, id, tmdb, ts) VALUES (?,?,?,?)", tmdb_ids)
         db.execute("DELETE FROM series WHERE src=?", (src,))
         db.executemany("INSERT OR REPLACE INTO series(id, name, norm, poster, backdrop, cat, plot, genre, rating, "
                        "updated, orig_name, orig_poster, orig_backdrop, orig_plot, src, pos, year) "

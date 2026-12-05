@@ -1,5 +1,14 @@
 # Changements
 
+## Remix 74 (serveur seul) — plus d'affiches TMDB, sans rien demander de plus au fournisseur
+
+- Synchronisation : le numéro TMDB que beaucoup de fournisseurs donnent dans leurs listes de films et de séries est
+  gardé. Il sert aux affiches, aux fonds, aux résumés et aux doublons des bouquets fusionnés, sans aucune demande
+  de plus au fournisseur.
+- Affiches TMDB d'un titre sans année ni numéro : retenues seulement si TMDB n'a qu'un seul titre de ce nom exact
+  (« Challengers (4K) ») ; s'il y en a plusieurs, on ne devine toujours pas.
+- Les titres restés sans affiche TMDB sont repris une fois.
+
 ## Remix 73 (serveur seul) — titres lus correctement pour TMDB
 
 - Correction d'un vieux défaut : deux motifs d'année portaient le même nom et le second remplaçait le premier.

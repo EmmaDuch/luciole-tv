@@ -264,6 +264,10 @@ def migrate(db):
     db.execute("UPDATE bouquets SET kind = 'live' WHERE kind IS NULL OR kind = ''")
     # remix 60 : les fonds TMDB trouvés en prenant le premier résultat de la recherche sont recherchés à nouveau
     # (« Secrets » donnait Harry Potter) ; ceux choisis à la main ne sont pas dans cette table
+    # remix 74 : les titres restés sans affiche TMDB sont repris (numéros des listes, titre unique sans année)
+    if not db.execute("SELECT 1 FROM meta WHERE k='posters_v74'").fetchone():
+        db.execute("DELETE FROM tmdb_poster WHERE url = ''")
+        db.execute("INSERT OR REPLACE INTO meta VALUES ('posters_v74', '1')")
     if not db.execute("SELECT 1 FROM meta WHERE k='tmdb_match_v3'").fetchone():
         db.execute("DELETE FROM tmdb_back")
         db.execute("DELETE FROM tmdb_plot")
