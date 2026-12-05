@@ -24,9 +24,9 @@ from .common import DEFAULTS, XTREAM_DEFAULTS, is_example, load_config, to_int
 FIELDS = {
     "server": ("listen", "port"),
     "sync": ("epg_hours", "timeout"),
-    "medias": ("tmdb_key", "langue", "timeout"),
+    "medias": ("tmdb_key", "langue", "timeout", "tvdb_key", "tvdb_pin"),
 }
-SECRETS = {("medias", "tmdb_key")}
+SECRETS = {("medias", "tmdb_key"), ("medias", "tvdb_key"), ("medias", "tvdb_pin")}
 XT_FIELDS = ("nom", "id", "server", "username", "password", "live_format", "epg_url", "replay_format",
              "replay_timezone", "decalage", "lettre", "couleur")
 ADMIN_KEY = "admin_pw"

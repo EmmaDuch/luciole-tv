@@ -18,7 +18,8 @@ XTREAM_DEFAULTS = {"nom": "", "id": "", "server": "", "username": "", "password"
 DEFAULTS = {
     "server": {"listen": "0.0.0.0", "port": 8765, "token": "", "data_dir": "/var/lib/luciole"},
     "sync": {"epg_hours": 36, "timeout": 60},
-    "medias": {"tmdb_key": "", "langue": "fr-FR", "timeout": 20, "tmdb_api": "", "tmdb_img": ""},
+    "medias": {"tmdb_key": "", "langue": "fr-FR", "timeout": 20, "tmdb_api": "", "tmdb_img": "",
+               "tvdb_key": "", "tvdb_pin": "", "tvdb_api": ""},
     "tv": {"host": "", "app": "LucioleApp.Luciole", "demarrage_auto": False, "delai": 6,
            "essais": 6, "nom": "Luciole", "timeout": 8},
     "filtres": {k: [] for k in ("direct_garder", "direct_masquer", "films_garder",
@@ -130,6 +131,8 @@ CREATE TABLE IF NOT EXISTS bouquet_pin(bouquet INT, chan INT, PRIMARY KEY(bouque
 -- numéro TMDB d'un film ou d'une série du fournisseur, lu dans sa fiche (repère les doublons au nom différent)
 -- affiche TMDB d'un film ou d'une série du fournisseur (sans le bandeau « MULTI VFF » collé dessus) ; '' : aucune
 CREATE TABLE IF NOT EXISTS tmdb_poster(kind TEXT, id INT, tmdb INT, url TEXT, ts INT, PRIMARY KEY(kind, id));
+-- fiche TMDB / TheTVDB d'un programme du guide (titre nettoyé) ; json vide : rien trouvé
+CREATE TABLE IF NOT EXISTS epg_info(key TEXT PRIMARY KEY, json TEXT, ts INT);
 CREATE TABLE IF NOT EXISTS item_tmdb(kind TEXT, id INT, tmdb INT, ts INT, PRIMARY KEY(kind, id));
 CREATE INDEX IF NOT EXISTS bq_pos ON bouquet_items(bouquet, pos);
 CREATE INDEX IF NOT EXISTS bq_chan ON bouquet_items(chan);
@@ -237,6 +240,7 @@ def migrate(db):
                              ("media_file", "owner", "TEXT"), ("media_file", "vlabel", "TEXT"),
                              ("bouquet_items", "num", "INT"), ("chan_backup", "auto", "INT DEFAULT 0"),
                              ("bouquet_rule", "lang", "TEXT DEFAULT 'all'"),
+                             ("tmdb_plot", "genre", "TEXT"),
                              ("vod", "pos", "INT"), ("vod", "year", "INT"),
                              ("series", "pos", "INT"), ("series", "year", "INT"),
                              # téléchargements : reprise d'un replay (secondes reçues), passe-droit sur la plage horaire,

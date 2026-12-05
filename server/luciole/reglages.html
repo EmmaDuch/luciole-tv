@@ -634,6 +634,23 @@
           <p class="help" id="cf-posters-st"></p>
         </div>
         <div class="panel">
+          <h2>TheTVDB <small style="font-weight:400;color:var(--muted)">facultatif</small></h2>
+          <label class="row"><span>Clé API (v4)</span><input id="cf-tvdb" type="password" autocomplete="new-password"></label>
+          <label class="row"><span>Code PIN</span><input id="cf-tvdbpin" type="password" autocomplete="new-password" placeholder="seulement pour une clé personnelle"></label>
+          <label class="check"><input id="cf-tvdbclear" type="checkbox"> Retirer la clé enregistrée</label>
+          <p class="help">Les fiches des programmes du guide viennent de TMDB pour les films et les séries. Pour les
+            émissions (magazines, jeux, documentaires…), souvent absentes de TMDB, Luciole demande aussi à TheTVDB
+            si une clé est renseignée (thetvdb.com › API).</p>
+        </div>
+        <div class="panel">
+          <h2>Accueil</h2>
+          <label class="row"><span>Nouveautés</span><select id="cf-homelang">
+            <option value="fr">Versions françaises seulement (sans VOST)</option>
+            <option value="all">Toutes les versions</option></select></label>
+          <p class="help">Bandeau, rangées « Nouveaux films » et « Nouvelles séries » de l'accueil (TV et page web) et
+            économiseur. S'applique tout de suite.</p>
+        </div>
+        <div class="panel">
           <h2>Synchronisation</h2>
           <label class="row"><span>Guide</span><input id="cf-epg" type="number" min="6" max="240"> <small>heures</small></label>
           <label class="row"><span>Délai d'attente</span><input id="cf-stimeout" type="number" min="10" max="600"> <small>secondes</small></label>

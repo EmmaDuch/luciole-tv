@@ -22,6 +22,11 @@ function tr(s, p) {
 function trRec() { return LANG === 'en' ? 'Record' : 'Enregistrer'; }
 
 var EN = {
+  // remix 70
+  'TV en direct récemment regardée': 'Recently watched live TV',
+  'Nouveaux films': 'New movies',
+  'Nouvelles séries': 'New series',
+  'OK : regarder · OK maintenu ou INFO : le programme': 'OK: watch · hold OK or INFO: the programme',
   /* communs */
   'Chargement…': 'Loading…', 'Réessayer': 'Try again', 'Annuler': 'Cancel', 'Enregistrer': 'Save',
   'Accueil': 'Home', 'En direct': 'Live', 'Films': 'Movies', 'Séries': 'Series', 'Bibliothèque': 'Library',

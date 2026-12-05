@@ -44,6 +44,20 @@ function translatePage(root) {
 function trRec() { return LANG === 'en' ? 'Record' : 'Enregistrer'; }
 
 var EN = {
+  // remix 70
+  'Nouveaux films': 'New movies',
+  'Nouvelles séries': 'New series',
+  'Avec {n}': 'With {n}',
+  'TV en direct récemment regardée': 'Recently watched live TV',
+  'Versions françaises seulement (sans VOST)': 'French versions only (no subtitled originals)',
+  'Toutes les versions': 'All versions',
+  'Nouveautés': 'New arrivals',
+  'Code PIN': 'PIN',
+  'Clé API (v4)': 'API key (v4)',
+  'facultatif': 'optional',
+  'seulement pour une clé personnelle': 'only for a personal key',
+  'Bandeau, rangées « Nouveaux films » et « Nouvelles séries » de l\'accueil (TV et page web) et économiseur. S\'applique tout de suite.': 'Banner, “New movies” and “New series” rows on the home screen (TV and web page) and screen saver. Applies immediately.',
+  'Les fiches des programmes du guide viennent de TMDB pour les films et les séries. Pour les émissions (magazines, jeux, documentaires…), souvent absentes de TMDB, Luciole demande aussi à TheTVDB si une clé est renseignée (thetvdb.com › API).': 'Guide programme details come from TMDB for movies and series. For shows (magazines, game shows, documentaries…), often missing from TMDB, Luciole also asks TheTVDB if a key is set (thetvdb.com › API).',
   'Configuration': 'Configuration',
   'Le fichier': 'The server\'s',
   'du serveur, sans terminal. Les mots de passe et la clé TMDB ne sont jamais renvoyés à cette page : laissez le champ vide pour garder celui enregistré.': 'file, without a terminal. Passwords and the TMDB key are never sent back to this page: leave the field empty to keep the saved one.',

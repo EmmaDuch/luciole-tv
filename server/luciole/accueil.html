@@ -138,6 +138,12 @@
   .sec-h h2 { margin:0; font-size:20px; font-weight:700; }
   .sec-h a { margin-left:auto; color:var(--soft); text-decoration:none; font-size:14px; }
   .sec-h a:hover { color:var(--accent); }
+  .gd-card { display:flex; gap:14px; align-items:flex-start; margin:2px 0 12px; font-size:14px; color:var(--soft); }
+  .gd-card img { width:70px; height:105px; object-fit:cover; border-radius:6px; flex:none; }
+  .gd-card b { display:block; color:var(--text); margin-bottom:3px; } .gd-card small { display:block; color:var(--muted); margin-top:4px; }
+  .gd-more { display:block; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+  .prow { display:grid; grid-auto-flow:column; grid-auto-columns:150px; gap:16px; overflow-x:auto; padding-bottom:10px;
+    scrollbar-width:thin; }
   .rcards { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px; }
   .rc { display:flex; flex-direction:column; gap:10px; padding:14px 14px 12px; border-radius:12px; background:var(--card);
     border:1px solid var(--line); cursor:pointer; text-align:left; color:inherit; font:inherit; }
@@ -494,6 +500,16 @@
     <section class="sec">
       <div class="sec-h"><h2>Chaînes favorites</h2><span class="badge-n" id="n-fav">0</span><a href="#fav">Voir tout ›</a></div>
       <div class="rcards" id="favs"></div>
+    </section>
+
+    <section class="sec" id="s-newm" hidden>
+      <div class="sec-h"><h2>Nouveaux films</h2><a href="#films">Voir tout ›</a></div>
+      <div class="prow" id="newm"></div>
+    </section>
+
+    <section class="sec" id="s-news" hidden>
+      <div class="sec-h"><h2>Nouvelles séries</h2><a href="#series">Voir tout ›</a></div>
+      <div class="prow" id="news"></div>
     </section>
 
     <section class="sec">
@@ -860,6 +876,10 @@
       $('n-recent').textContent = rc.length; $('n-fav').textContent = d.channels.length;
       cards($('recent'), rc.slice(0, 8), tr('Aucune chaîne regardée pour l’instant.'));
       cards($('favs'), d.channels.slice(0, 8), tr('Aucune chaîne favorite. Cliquez sur le cœur d’une chaîne pour l’ajouter.'));
+      // puis les nouveaux films et les nouvelles séries (en version française, selon le réglage de l'accueil)
+      var nm = (d.recent_movies || []).slice(0, 14), ns = (d.recent_series || []).slice(0, 14);
+      $('s-newm').hidden = !nm.length; $('newm').innerHTML = nm.map(posterCard).join('');
+      $('s-news').hidden = !ns.length; $('news').innerHTML = ns.map(posterCard).join('');
     }).catch(function (e) { $('hero').innerHTML = '<div class="dh-txt"><div class="bad">' + esc(tr('Erreur : {m}', { m: e.message })) + '</div></div>'; });
   }
 
@@ -1908,6 +1928,7 @@
     var c = G.data.channels[+b.getAttribute('data-c')], p = c.programmes[+b.getAttribute('data-p')];
     gdSheet(c, p);
   };
+  function el(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
   function gdSheet(ch, p) {
     var t = Date.now() / 1000, past = p.stop <= t, air = p.start <= t && !past, mk = G.marks[ch.id + ':' + p.start];
     var box = $('sheet'), acts = '';
@@ -1923,9 +1944,33 @@
       (p.image ? '<img class="gd-img" src="' + esc(img(p.image)) + '" alt="">' : '') +
       '<div class="gd-body"><div class="muted">' + esc(ch.name) + ' · ' + esc(new Date(p.start * 1000).toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' })) +
       ' · ' + hm(p.start) + ' – ' + hm(p.stop) + (p.categ ? ' · ' + esc(p.categ) : '') + '</div>' +
-      '<h2>' + esc(p.title || tr('Sans titre')) + '</h2>' + (p.desc ? '<p class="muted" style="margin:0">' + esc(p.desc) + '</p>' : '') +
+      '<h2>' + esc(p.title || tr('Sans titre')) + '</h2><div class="gd-card" hidden></div>' +
+      (p.desc ? '<p class="muted gd-desc" style="margin:0">' + esc(p.desc) + '</p>' : '<p class="muted gd-desc" style="margin:0"></p>') +
       '<div class="gd-acts">' + acts + '</div></div></div>';
     box.hidden = false;
+    // fiche TMDB (films, séries) ou TheTVDB (émissions), quand le titre est reconnu à l'identique
+    var sheetEl = box.firstChild;
+    api('GET', '/api/epg/info?title=' + encodeURIComponent(p.title || '') + '&categ=' + encodeURIComponent(p.categ || '') +
+        '&desc=' + encodeURIComponent((p.desc || '').slice(0, 300))).then(function (c) {
+      if (!c || !c.found || box.firstChild !== sheetEl) return;
+      if (!sheetEl.querySelector('.gd-img') && (c.backdrop || c.poster)) {
+        sheetEl.insertBefore(el('<img class="gd-img" src="' + esc(img(c.backdrop || c.poster)) + '" alt="">'), sheetEl.children[1]);
+      }
+      var facts = [c.year, (c.genres || []).join(', '), c.rating ? '★ ' + c.rating : ''].filter(Boolean).join(' · ');
+      var who = c.director ? tr(c.kind === 'movie' ? 'Réalisation : {n}' : 'Création : {n}', { n: c.director }) : '';
+      var gc = sheetEl.querySelector('.gd-card');
+      gc.innerHTML = (c.poster ? '<img src="' + esc(img(c.poster)) + '" alt="">' : '') + '<div>' +
+        (facts ? '<b>' + esc(facts) + '</b>' : '') +
+        (c.cast && c.cast.length ? '<div>' + esc(tr('Avec {n}', { n: c.cast.slice(0, 5).join(', ') })) + '</div>' : '') +
+        (who ? '<div>' + esc(who) + '</div>' : '') +
+        '<small>' + esc(c.source === 'tvdb' ? 'TheTVDB' : (c.source === 'tmdb+tvdb' ? 'TMDB · TheTVDB' : 'TMDB')) + '</small></div>';
+      gc.hidden = false;
+      var d = sheetEl.querySelector('.gd-desc'), mine = (p.desc || '').trim();
+      if (c.overview && !mine) d.textContent = c.overview;
+      else if (c.overview && mine.length < 160 && c.overview.indexOf(mine.slice(0, 40)) < 0) {
+        d.appendChild(el('<span class="gd-more">' + esc(c.overview) + '</span>'));
+      }
+    }).catch(function () {});
     box.querySelector('.sh-close').onclick = closeSheet;
     box.onclick = function (e) { if (e.target === box) closeSheet(); };
     box.querySelector('.gd-acts').onclick = function (e) {

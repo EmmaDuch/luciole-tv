@@ -70,8 +70,30 @@ class H(BaseHTTPRequestHandler):
             ov = ("Résumé en français de la fiche TMDB n° %d : une histoire pleine de rebondissements." % tid if tid % 2
                   else ("" if lang == "fr" else "English overview of TMDB entry %d: a story full of twists." % tid))
             return self.send("application/json", json.dumps({"overview": ov, "poster_path": "/p%d.jpg" % tid,
+                "backdrop_path": "/b%d.jpg" % tid, "vote_average": 7.3,
+                "genres": [{"id": 18, "name": "Drame"}, {"id": 80, "name": "Policier"}],
                 "credits": {"cast": cast, "crew": [{"name": "Claire Vidal", "job": "Director"}]}}).encode())
+        # faux TheTVDB (v4) : tvdb_api = "http://127.0.0.1:9201/tvdb"
+        if u.path == "/tvdb/search":
+            if self.headers.get("Authorization") != "Bearer jeton-demo":
+                self.send_response(401); self.end_headers(); return
+            term = (q.get("query") or "").strip()
+            return self.send("application/json", json.dumps({"data": [
+                {"tvdb_id": "4242", "name": term + " (UK)", "year": "2001", "overview": "Wrong one."},
+                {"tvdb_id": "4243", "name": term, "year": "2010", "overview": "An English overview.",
+                 "overviews": {"fra": "Le magazine « %s » en français, d'après TheTVDB." % term},
+                 "translations": {"fra": term}, "image_url": "http://127.0.0.1:9201/img/tv%d.jpg" % len(term),
+                 "genres": ["Documentaire", "Voyage"]}]}).encode())
         self.send("application/json", b"{}")
+
+    def do_POST(self):
+        if self.path == "/tvdb/login":
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+            if body.get("apikey") != "tvdb-demo":
+                self.send_response(401); self.end_headers(); return
+            return self.send("application/json", json.dumps({"data": {"token": "jeton-demo"}}).encode())
+        self.send_response(404); self.end_headers()
 
 
 if __name__ == "__main__":

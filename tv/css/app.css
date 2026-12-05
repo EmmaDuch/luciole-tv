@@ -1056,3 +1056,17 @@ body.theme-menthe { --grid: #233D37; --grid2: #20322D; }
 /* titres sur deux lignes au plus : la coupe cachait le bas des lettres (g, j, p, q, y) ; un peu d'air en dessous,
    repris par la marge pour ne rien décaler */
 .hero h1, .hero2-txt h1, .detail h1:not(.has-logo) { padding-bottom: .14em; margin-bottom: -.14em; }
+
+/* liste des chaînes du lecteur : rappel de l'appui long */
+.zap .zhint { font-size: 17px; color: var(--muted); margin: -4px 0 12px; }
+
+/* fiche d'un programme complétée par TMDB / TheTVDB */
+.panel.pd.rich .pd-art { height: 230px; }
+.panel.pd.rich .pd-plot { max-height: 200px; }
+.pd-card { display: flex; gap: 18px; align-items: flex-start; margin: -6px 0 16px; }
+.pd-card img { width: 84px; height: 126px; object-fit: cover; border-radius: 8px; flex: none; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.pd-ctx { min-width: 0; }
+.pd-facts { font-size: 21px; color: var(--text); font-weight: 600; margin-bottom: 6px; }
+.pd-cast { font-size: 19px; color: var(--soft); line-height: 1.35; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 680px; }
+.pd-src { font-size: 15px; color: var(--muted); margin-top: 6px; letter-spacing: .04em; }
+.pd-more { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.1); }

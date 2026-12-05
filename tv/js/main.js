@@ -21,8 +21,27 @@
     if (top && top.onEnter) top.onEnter(node);
   }
 
+  /* appui long sur OK : seulement là où l'écran le prévoit (top.onLongEnter). La touche tenue se répète
+     (plusieurs keydown) : c'est ce qui distingue l'appui long d'un appui court dont le keyup serait perdu. */
+  var held = null;                                   // { node, top, repeats, timer }
+  function heldEnd(longPress) {
+    var h = held; held = null;
+    if (!h) return;
+    clearTimeout(h.timer);
+    if (Router.top() !== h.top) return;
+    if (longPress && h.repeats > 0 && h.top.onLongEnter && h.top.onLongEnter(h.node)) return;
+    enter(h.node);
+  }
+  document.addEventListener('keyup', function (e) {
+    if (held && normalizeKey(e) === KEY.ENTER) { e.preventDefault(); heldEnd(false); }
+  });
+
   document.addEventListener('keydown', function (e) {
     var k = normalizeKey(e), top = Router.top();
+    if (held) {
+      if (k === KEY.ENTER) { held.repeats++; e.preventDefault(); return; }   // la touche OK est toujours tenue
+      heldEnd(false);
+    }
     if (Saver.key(k)) { e.preventDefault(); return; }       // l'économiseur s'en va, la touche ne fait rien d'autre
     var input = document.activeElement && document.activeElement.tagName === 'INPUT' ? document.activeElement : null;
 
@@ -43,7 +62,10 @@
       case KEY.UP: Focus.move('up'); moved = 'up'; break;
       case KEY.DOWN: Focus.move('down'); moved = 'down'; break;
       case KEY.ENTER:
-        if (!Focus.valid()) Focus.first(); else enter(Focus.current);
+        if (!Focus.valid()) Focus.first();
+        else if (top.onLongEnter && (!top.longFor || top.longFor(Focus.current))) {
+          held = { node: Focus.current, top: top, repeats: 0, timer: setTimeout(function () { heldEnd(true); }, 650) };
+        } else enter(Focus.current);
         break;
       case KEY.BACK:
         if (!Router.back()) App.rootBack();
@@ -68,6 +90,11 @@
     Focus.set(n, true);
     if (n.tagName === 'INPUT') { n.focus(); return; }
     enter(n);
+  });
+  app.addEventListener('contextmenu', function (e) {
+    var n = e.target.closest && e.target.closest('.focusable'), top = Router.top();
+    if (!n || !top || !top.onLongEnter) return;
+    e.preventDefault(); Focus.set(n, true); top.onLongEnter(n);
   });
   app.addEventListener('wheel', function (e) {
     Focus.move(e.deltaY > 0 ? 'down' : 'up');

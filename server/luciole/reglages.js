@@ -2165,7 +2165,11 @@
     $('cf-tmdb').value = ''; $('cf-tmdb').placeholder = d.medias.tmdb_key_set ? tr('●●●●●● enregistrée : vide pour la garder') : tr('aucune');
     $('cf-tmdbclear').checked = false; $('cf-tmdbclear').parentNode.hidden = !d.medias.tmdb_key_set;
     $('cf-langue').value = d.medias.langue; $('cf-mtimeout').value = d.medias.timeout;
+    $('cf-tvdb').value = ''; $('cf-tvdb').placeholder = d.medias.tvdb_key_set ? tr('●●●●●● enregistrée : vide pour la garder') : tr('aucune');
+    $('cf-tvdbpin').value = ''; if (d.medias.tvdb_pin_set) $('cf-tvdbpin').placeholder = tr('●●●●●● enregistré : vide pour le garder');
+    $('cf-tvdbclear').checked = false; $('cf-tvdbclear').parentNode.hidden = !d.medias.tvdb_key_set;
     loadPosters();
+    api('GET', '/api/home/prefs').then(function (h) { $('cf-homelang').value = h.lang; }).catch(function () {});
     $('cf-epg').value = d.sync.epg_hours; $('cf-stimeout').value = d.sync.timeout;
     $('cfadmin').textContent = d.admin ? tr('Un mot de passe protège cet onglet.') :
       tr('Facultatif : sans lui, tout appareil de votre réseau peut ouvrir cet onglet et modifier les abonnements.');
@@ -2201,7 +2205,9 @@
       xtream: subs,
       server: { listen: $('cf-listen').value.trim(), port: $('cf-port').value },
       medias: { langue: $('cf-langue').value.trim(), timeout: $('cf-mtimeout').value,
-                tmdb_key: $('cf-tmdbclear').checked ? '' : ($('cf-tmdb').value.trim() || null) },
+                tmdb_key: $('cf-tmdbclear').checked ? '' : ($('cf-tmdb').value.trim() || null),
+                tvdb_key: $('cf-tvdbclear').checked ? '' : ($('cf-tvdb').value.trim() || null),
+                tvdb_pin: $('cf-tvdbclear').checked ? '' : ($('cf-tvdbpin').value.trim() || null) },
       sync: { epg_hours: $('cf-epg').value, timeout: $('cf-stimeout').value }
     };
     var oldPort = String(cf.data.server.port), newPort = String(conf.server.port);
@@ -2381,6 +2387,9 @@
     if (d.running && !$('t-conf').hidden) postT = setTimeout(loadPosters, 5000);
   }
   function loadPosters() { return api('GET', '/api/posters').then(showPosters).catch(function () {}); }
+  $('cf-homelang').onchange = function () {
+    api('POST', '/api/home/prefs', { lang: this.value }).catch(fail('cf-posters-st'));
+  };
   $('cf-posters').onchange = function () {
     api('POST', '/api/posters', { enabled: this.checked }).then(showPosters).catch(fail('cf-posters-st'));
   };

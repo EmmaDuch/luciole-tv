@@ -35,6 +35,38 @@ function posterHTML(it, idx, sub) {
     (pct > 0 ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') +
     '</div><div class="cap">' + esc(it.name) + '</div>' + (sub ? '<div class="cap2">' + esc(sub) + '</div>' : '') + '</div>';
 }
+/* fiche d'un programme du guide : complétée par TMDB (films, séries) ou TheTVDB (émissions) quand le titre est
+   reconnu à l'identique ; le résumé du guide (souvent propre à l'épisode) reste, celui de TMDB le complète */
+function enrichProg(ov, p) {
+  if (!p || !p.title) return;
+  API.get('/api/epg/info?title=' + encodeURIComponent(p.title) + '&categ=' + encodeURIComponent(p.categ || '') +
+          '&desc=' + encodeURIComponent((p.desc || '').slice(0, 300))).then(function (c) {
+    if (!c || !c.found || Router.overlays.indexOf(ov) < 0) return;
+    var box = ov.el, meta = $('.pd-meta', box), plot = $('.pd-plot', box);
+    if (!meta) return;
+    if (!$('.pd-art', box) && (c.backdrop || c.poster)) {
+      var art = el('<div class="pd-art"><img alt="" src="' + esc(API.img(c.backdrop || c.poster)) + '" onerror="this.parentNode.remove()"></div>');
+      box.insertBefore(art, box.firstChild);
+    }
+    box.classList.add('rich');
+    var facts = [c.year, (c.genres || []).join(', '), c.rating ? '★ ' + String(c.rating).replace('.', LANG === 'en' ? '.' : ',') : '']
+      .filter(Boolean).map(function (x) { return esc(String(x)); }).join(' <span style="opacity:.45">|</span> ');
+    var who = c.director ? tr(c.kind === 'movie' ? 'Réalisation : {n}' : 'Création : {n}', { n: c.director }) : '';
+    var card = el('<div class="pd-card">' + (c.poster ? '<img alt="" src="' + esc(API.img(c.poster)) + '" onerror="this.remove()">' : '') +
+      '<div class="pd-ctx">' + (facts ? '<div class="pd-facts">' + facts + '</div>' : '') +
+      (c.cast && c.cast.length ? '<div class="pd-cast">' + esc(tr('Avec {n}', { n: c.cast.slice(0, 4).join(', ') })) + '</div>' : '') +
+      (who ? '<div class="pd-cast">' + esc(who) + '</div>' : '') +
+      '<div class="pd-src">' + esc(c.source === 'tvdb' ? 'TheTVDB' : (c.source === 'tmdb+tvdb' ? 'TMDB · TheTVDB' : 'TMDB')) + '</div></div></div>');
+    meta.parentNode.insertBefore(card, meta.nextSibling);
+    if (plot && c.overview) {
+      var mine = (p.desc || '').trim();
+      if (!mine) plot.textContent = c.overview;
+      else if (mine.length < 160 && c.overview.indexOf(mine.slice(0, 40)) < 0) {
+        plot.appendChild(el('<div class="pd-more">' + esc(c.overview) + '</div>'));
+      }
+    }
+  }).catch(function () {});
+}
 /* la version (VF, MULTI, VOST, 4K), quand l'affiche TMDB a remplacé celle du fournisseur et son bandeau */
 function vtagsHTML(tags, cls) {
   if (!tags || !tags.length) return '';
@@ -239,7 +271,7 @@ function HomeScreen() {
 
   function load(quiet) {
     if (!quiet) { state.innerHTML = loadingHTML(); state.classList.remove('hidden'); }
-    API.get('/api/home').then(function (d) { data = d; state.classList.add('hidden'); keepFocus(s.el, render); })
+    API.get('/api/home').then(function (d) { data = d; Saver.feed(d.hero); state.classList.add('hidden'); keepFocus(s.el, render); })
       .catch(function (e) {
         if (quiet && data) return;
         hero.innerHTML = ''; rows.innerHTML = '';
@@ -364,8 +396,15 @@ function HomeScreen() {
     var shown = art.getAttribute('data-shown'), cur = heroList[heroIdx];
     if (!cur || shown !== cur.kind + ':' + cur.id) renderHero();
     rotate();
+    // ordre : direct récemment regardé, chaînes favorites, reprise, nouveaux films, nouvelles séries
     var out = '', rc = data.recent_channels || [];
-    if (rc.length) out += section(tr('Chaînes récentes'), 'recent', rc.map(function (c, i) { return chanCardHTML(c, i, 'rc'); }).join(''));
+    if (rc.length) out += section(tr('TV en direct récemment regardée'), 'recent', rc.map(function (c, i) { return chanCardHTML(c, i, 'rc'); }).join(''));
+    if (data.channels.length) {
+      out += section(tr('Chaînes favorites'), 'fav', data.channels.map(function (c, i) { return chanCardHTML(c, i, 'fc'); }).join(''));
+    } else {
+      out += '<div class="section"><h2>' + tr('Chaînes favorites') + '</h2>' +
+        '<div class="empty-card focusable" data-nav="live">' + tr('Aucune chaîne favorite. Dans le guide, placez-vous sur une chaîne et appuyez sur la touche jaune.') + '</div></div>';
+    }
     if (data.continue.length) {
       out += section(tr('Reprendre la lecture'), 'cont', data.continue.map(function (it, i) {
         var sub = it.kind === 'series' && it.resume ? tr('S{s} · É{e}', { s: it.resume.season, e: it.resume.episode }) : remainingLabel(it.progress);
@@ -373,16 +412,10 @@ function HomeScreen() {
       }).join(''));
     }
     if (data.recent_movies.length) {
-      out += section(tr('Films ajoutés récemment'), 'movies', data.recent_movies.map(function (it, i) { return posterHTML(it, i); }).join(''));
+      out += section(tr('Nouveaux films'), 'movies', data.recent_movies.map(function (it, i) { return posterHTML(it, i); }).join(''));
     }
     if (data.recent_series.length) {
-      out += section(tr('Séries mises à jour'), 'series', data.recent_series.map(function (it, i) { return posterHTML(it, i); }).join(''));
-    }
-    if (data.channels.length) {
-      out += section(tr('Chaînes favorites'), 'fav', data.channels.map(function (c, i) { return chanCardHTML(c, i, 'fc'); }).join(''));
-    } else {
-      out += '<div class="section"><h2>' + tr('Chaînes favorites') + '</h2>' +
-        '<div class="empty-card focusable" data-nav="live">' + tr('Aucune chaîne favorite. Dans le guide, placez-vous sur une chaîne et appuyez sur la touche jaune.') + '</div></div>';
+      out += section(tr('Nouvelles séries'), 'series', data.recent_series.map(function (it, i) { return posterHTML(it, i); }).join(''));
     }
     rows.innerHTML = out;
     chainRows();
@@ -1019,6 +1052,7 @@ function GuideScreen(o) {
     };
     Router.overlay(ov);
     if ($('.pd-actions', ov.el)) Focus.first(ov.el);
+    enrichProg(ov, p);
   }
   s.show = function (returning) {
     if (!returning) { whenLabel(); load(true); } else { renderTime(); showInfo(); }
@@ -1909,7 +1943,19 @@ function PlayerScreen(o) {
         list.map(function (c, k) { return rowHTML(c, start + k); }).join('');
     }
     ov = { el: el('<div class="panel left zap float"><div class="lbl">' + tr('Chaînes') + '</div>' +
+      '<div class="zhint">' + tr('OK : regarder · OK maintenu ou INFO : le programme') + '</div>' +
       '<div class="scroll-y" data-pad="120"></div></div>') };
+    /* OK maintenu (ou INFO) sur une chaîne : la fiche du programme en cours, sans changer de chaîne */
+    function progOf(n) {
+      var i = n && n.getAttribute('data-ci');
+      if (i === null || i === undefined) return false;
+      var c = o.channels[Number(i)], p = nowOf(c);
+      if (!p) { Toast.show(tr('Pas de guide pour cette chaîne')); return true; }
+      progDetail(c, p);           // la liste reste ouverte derrière (elle attend pour se fermer seule)
+      return true;
+    }
+    ov.longFor = function (n) { return n && n.hasAttribute('data-ci'); };
+    ov.onLongEnter = progOf;
     ov.onEnter = function (n) {
       if (n && n.getAttribute('data-act') === 'bq') {
         // la liste se ferme le temps du choix, puis se rouvre sur le nouveau bouquet
@@ -1924,6 +1970,7 @@ function PlayerScreen(o) {
     ov.onKey = function (k) {
       if (idle) idle.reset();
       var n = Focus.current, ci = n && n.getAttribute('data-ci');
+      if (k === KEY.INFO && progOf(n)) return true;
       // ← dans la liste : on remonte d'un coup au choix du bouquet
       if (k === KEY.LEFT && ci !== null && ci !== undefined) {
         if (start > 0) render(0);
@@ -2020,6 +2067,7 @@ function PlayerScreen(o) {
     };
     Router.overlay(ov);
     if (actions) Focus.first(ov.el);
+    enrichProg(ov, p);
   }
   /* ----- mosaïque : toutes les chaînes en vignettes, la chaîne en cours continue en petit ----- */
   function mosaic() {
@@ -3989,16 +4037,23 @@ var Saver = (function () {
     var top = Router.top();
     return delay() && !document.hidden && top && top.name !== 'player' && !Router.overlays.length && !Player.url;
   }
+  /* les nouveautés : celles que l'accueil vient de recevoir (Saver.feed), sinon redemandées au serveur ;
+     relues à chaque tour complet si elles datent de plus de 3 minutes, comme l'accueil */
   function load(done) {
-    if (Date.now() - fetched < 10 * 60000) return done();
-    API.get('/api/home').then(function (d) { list = (d && d.hero) || []; fetched = Date.now(); done(); }).catch(function () { done(); });
+    if (Date.now() - fetched < 3 * 60000) return done();
+    API.get('/api/home').then(function (d) { if (d && d.hero) { list = d.hero; fetched = Date.now(); } done(); }).catch(function () { done(); });
   }
+  function feed(hero) { if (hero && hero.length) { list = hero; fetched = Date.now(); } }
   function cleanName(h) {
     return (h.year ? String(h.name).replace(/\s*[(\[-]\s*(19|20)\d\d\s*[)\]]?\s*$/, '') : String(h.name))
       .replace(/^\s*(?:\|[^|]{1,6}\|\s*|\[[^\]]{1,6}\]\s*|[A-Z]{2,3}\s*[|:]\s*)+/, '');
   }
   function show(i) {
     if (!on || !list.length) return;
+    if (i >= list.length && Date.now() - fetched >= 3 * 60000) {
+      // tour terminé : la liste est relue (nouveautés du jour, résumés et genres arrivés depuis)
+      return load(function () { if (on) show(0); });
+    }
     idx = (i + list.length) % list.length;
     var h = list[idx], url = API.img(h.poster_only ? h.poster_big : (h.backdrop || h.poster_big || h.poster));
     var pic = new Image();
@@ -4057,6 +4112,7 @@ var Saver = (function () {
       return true;
     },
     active: function () { return !!on; },
+    feed: feed,
     start: start
   };
 })();

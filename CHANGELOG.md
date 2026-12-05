@@ -1,5 +1,23 @@
 # Changements
 
+## Remix 70 (TV 1.0.122 + serveur) — accueil, économiseur, fiches des programmes
+
+- Accueil TV : direct récemment regardé, chaînes favorites, reprise de lecture, puis « Nouveaux films » et
+  « Nouvelles séries ». Page web : mêmes rangées, « Nouveaux films » et « Nouvelles séries » ajoutées sous les
+  favoris.
+- Nouveautés de l'accueil (bandeau, rangées, économiseur) en version française seulement, sans les VOST ; réglage
+  « Accueil › Nouveautés » (Réglages › Serveur) pour revenir à toutes les versions (d'autres langues ou pays plus
+  tard).
+- Économiseur : suit l'accueil (il reçoit ses nouveautés à chaque rafraîchissement, et relit la liste à chaque tour
+  si elle date de plus de 3 minutes) ; le genre s'affiche aussi pour les films (fiche du fournisseur, sinon TMDB).
+- Fiches des programmes du guide (TV : lecteur et guide ; web : grille) complétées par TMDB pour les films et les
+  séries : affiche, fond, année, genres, note, distribution, réalisation ou création, résumé (celui du guide reste,
+  celui de TMDB le complète). Titre identique seulement, sinon rien. Gardé 30 jours.
+- TheTVDB (facultatif, Réglages › Serveur) : clé API v4 (et PIN pour une clé personnelle) ; les émissions absentes
+  de TMDB (magazines, jeux, documentaires…) y sont cherchées, résumé dans la langue choisie.
+- Lecteur, liste des chaînes (touche ←) : OK maintenu (ou INFO) sur une chaîne ouvre la fiche de son programme en
+  cours sans changer de chaîne ; OK court change de chaîne comme avant. L'appui long n'est actif que là où il sert.
+
 ## Remix 69 (serveur seul) — affiches TMDB : erreur localisée
 
 - Une erreur sur un titre indique maintenant le titre et l'endroit exact du code (Réglages › Serveur › TMDB), et

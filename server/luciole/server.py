@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import UA, __version__, relay, artwork, backups, downloads, files, fusion, posters, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
+from . import UA, __version__, relay, artwork, backups, downloads, files, fusion, posters, progs, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
 from .common import CONFIG_PATH, connect, load_config, merge_hosts, norm, now, simp, title_key, to_float, to_int, year_of
 from .filters import visible
 from .images import ImageCache
@@ -347,24 +347,46 @@ class Luciole:
 
     # ---------- résumé en français (remix 60) ----------
     def _plot_fresh(self, db, kind, item_id):
-        r = db.execute("SELECT plot, ts FROM tmdb_plot WHERE kind=? AND id=?", (kind, item_id)).fetchone()
+        r = db.execute("SELECT plot, ts, tmdb, genre FROM tmdb_plot WHERE kind=? AND id=?", (kind, item_id)).fetchone()
+        # une fiche lue avant le remix 70 n'a pas ses genres : elle est relue une fois
+        if r and r["tmdb"] and r["genre"] is None:
+            return False
         return bool(r and (now() - r["ts"] < (30 if r["plot"] else 7) * 86400))
 
+    def _hero_genre(self, kind, row):
+        """Le genre du bandeau et de l'économiseur : celui du fournisseur (séries), sinon celui de sa fiche,
+        sinon ceux de TMDB."""
+        if "genre" in row.keys() and row["genre"]:
+            return row["genre"]
+        c = self.db.execute("SELECT json FROM info_cache WHERE kind=? AND id=?", (kind, row["id"])).fetchone()
+        if c:
+            try:
+                g = (json.loads(c["json"]).get("info") or {}).get("genre")
+                if g:
+                    return str(g)
+            except (ValueError, AttributeError):
+                pass
+        r = self.db.execute("SELECT genre FROM tmdb_plot WHERE kind=? AND id=?", (kind, row["id"])).fetchone()
+        return (r["genre"] or "") if r else ""
+
     def _store_plot(self, db, tm, kind, item_id, tid):
-        """Lit sur TMDB le résumé dans la langue de l'interface, sinon en anglais, et le garde en base."""
+        """Lit sur TMDB le résumé et les genres dans la langue de l'interface (le résumé en anglais s'il n'existe
+        pas dans cette langue), et les garde en base."""
         k = "movie" if kind == "vod" else "tv"
         lang = (tm.lang or "fr")[:2]
-        plot, plang, ts = "", "", now()
+        plot, plang, genre, ts = "", "", "", now()
         try:
-            plot, plang = tm.overview(k, tid), lang
+            d = tm._get("/%s/%d" % (k, tid))
+            plot, plang = (d.get("overview") or "").strip(), lang
+            genre = ", ".join(g.get("name") for g in (d.get("genres") or [])[:3] if g.get("name"))
             if not plot and lang != "en":
                 plot, plang = tm.overview(k, tid, "en-US"), "en"
         except Exception as e:                      # TMDB injoignable : on réessaiera demain
             log.info("résumé TMDB %s %s : %s", kind, item_id, e)
-            plot, plang, ts = "", "", now() - 6 * 86400
+            plot, plang, genre, ts = "", "", None, now() - 6 * 86400
         with db:
-            db.execute("INSERT OR REPLACE INTO tmdb_plot(kind, id, tmdb, plot, lang, ts) VALUES (?,?,?,?,?,?)",
-                       (kind, item_id, tid, plot, plang, ts))
+            db.execute("INSERT OR REPLACE INTO tmdb_plot(kind, id, tmdb, plot, lang, ts, genre) VALUES (?,?,?,?,?,?,?)",
+                       (kind, item_id, tid, plot, plang, ts, genre))
         return plot, plang
 
     def _tmdb_match(self, kind, item_id, name, tid=0):
@@ -507,10 +529,36 @@ class Luciole:
 
         threading.Thread(target=run, name="fonds-tmdb", daemon=True).start()
 
+    # ---------- langue des nouveautés de l'accueil (remix 70) ----------
+    HOME_LANGS = ("fr", "all")
+
+    def _home_lang(self):
+        r = self.db.execute("SELECT v FROM meta WHERE k='home_lang'").fetchone()
+        return r["v"] if r and r["v"] in self.HOME_LANGS else "fr"
+
+    def _home_ok(self, r):
+        """Nouveautés de l'accueil (bandeau, rangées, économiseur) : en version française seulement, sans les
+        VOST, sauf si « toutes les versions » est choisi. (Plus tard : d'autres langues ou pays.)"""
+        if getattr(self, "_hl_cache", None) is None or self._hl_cache[1] < now() - 30:
+            self._hl_cache = (self._home_lang(), now())
+        return self._hl_cache[0] == "all" or not fusion.is_vost(r)
+
+    def home_prefs(self, q):
+        return {"lang": self._home_lang()}
+
+    def home_prefs_set(self, q, body):
+        lang = body.get("lang")
+        if lang not in self.HOME_LANGS:
+            raise ApiError(400, "langue inconnue")
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES ('home_lang', ?)", (lang,))
+        self._hl_cache = None
+        return {"lang": lang}
+
     def _recent_movies(self):
         # les abonnements seulement : la médiathèque a sa propre entrée (Bibliothèque)
-        rows = list(self.db.execute(f"SELECT * FROM vod WHERE {visible('vod')} AND id < ? ORDER BY added DESC LIMIT 20",
-                                    (medias.BASE,)))
+        rows = [r for r in self.db.execute(f"SELECT * FROM vod WHERE {visible('vod')} AND id < ? ORDER BY added DESC LIMIT 120",
+                                           (medias.BASE,)) if self._home_ok(r)][:20]
         items = self._vod_items(rows)
         for it, r in zip(items[:4], rows[:4]):          # les quatre premiers passent en grand à l'accueil
             it["backdrop"] = self._hero_backdrop("vod", r, tmdb=True)
@@ -567,9 +615,9 @@ class Luciole:
                                 (base, [medias.BASE])):
                 if not where or len(rows) >= n:
                     continue
-                for r in self.db.execute(f"SELECT * FROM {table} WHERE {where} ORDER BY {col} DESC LIMIT ?", args + [n * 4]):
+                for r in self.db.execute(f"SELECT * FROM {table} WHERE {where} ORDER BY {col} DESC LIMIT ?", args + [n * 8]):
                     k = title_key(r["name"])
-                    if k in seen:
+                    if k in seen or not self._home_ok(r):
                         continue
                     seen.add(k); rows.append(r)
                     if len(rows) >= n:
@@ -589,7 +637,7 @@ class Luciole:
                                 "poster_big": self.img(r["poster"], 780),
                                 "plot": self._hero_plot("vod" if kind == "movie" else "series", r),
                                 "rating": r["rating"] or 0, "year": year_of(r["name"]) or None,
-                                "genre": (r["genre"] if kind == "series" else "") or "",
+                                "genre": self._hero_genre("vod" if kind == "movie" else "series", r),
                                 "added": r[col] or 0, "local": False})
         return out
 
@@ -1801,8 +1849,8 @@ class Luciole:
                 "hero": self._hero(),
                 "recent_movies": self._recent_movies(),
                 "recent_series": self._series_items(
-                    self.db.execute(f"SELECT * FROM series WHERE {visible('series')} AND id < ? "
-                                    "ORDER BY updated DESC LIMIT 20", (medias.BASE,)))}
+                    [r for r in self.db.execute(f"SELECT * FROM series WHERE {visible('series')} AND id < ? "
+                                                "ORDER BY updated DESC LIMIT 120", (medias.BASE,)) if self._home_ok(r)][:20])}
 
     def _live_sql(self, cat, src=0):
         """Requête des chaînes d'une catégorie, d'un bouquet personnel ou de tout le direct.
@@ -1904,6 +1952,20 @@ class Luciole:
         return {"now": now(), "programmes": [{"start": r["start"], "stop": r["stop"], "title": r["title"],
                                               "desc": r["descr"], "image": self.img(r["icon"], 480),
                                               "categ": r["categ"] or ""} for r in rows]}
+
+    def epg_info(self, q):
+        """La fiche d'un programme du guide (film, série, émission) : TMDB, et TheTVDB pour les émissions si une
+        clé est renseignée. {found: false} si rien de sûr n'est trouvé (titre exact seulement)."""
+        title = (q.get("title") or "").strip()
+        if not title:
+            raise ApiError(400, "title est requis")
+        card = progs.lookup(self.db, self.cfg, title, q.get("categ") or "", q.get("desc") or "")
+        if not card:
+            return {"found": False}
+        out = dict(card, found=True)
+        out["poster"] = self.img(card.get("poster"), 500) if card.get("poster") else ""
+        out["backdrop"] = self.img(card.get("backdrop"), 1280) if card.get("backdrop") else ""
+        return out
 
     def _paged(self, q, table, recent_col):
         cat = q.get("cat", "all")
@@ -3623,6 +3685,9 @@ ROUTES = {
     ("POST", "/api/bouquets/number"): "bouquet_number",
     ("GET", "/api/bouquets/rule"): "bouquet_rule",
     ("GET", "/api/posters"): "posters_state",
+    ("GET", "/api/home/prefs"): "home_prefs",
+    ("GET", "/api/epg/info"): "epg_info",
+    ("POST", "/api/home/prefs"): "home_prefs_set",
     ("POST", "/api/posters"): "posters_set",
     ("POST", "/api/bouquets/rule"): "bouquet_rule_set",
     ("POST", "/api/bouquets/preview"): "bouquet_preview",
