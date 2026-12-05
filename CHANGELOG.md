@@ -1,5 +1,15 @@
 # Changements
 
+## Remix 64 (serveur seul) — noms de films et séries nettoyés, bouquets refaits au démarrage
+
+- Trois nouvelles règles de nettoyage des noms, livrées et activées (Réglages › Noms, désactivables) :
+  « (MULTI) », « (VFF) », « (VFQ) »… enlevés ; « MULTI », « VFF »… en fin de nom enlevés ; un titre double
+  « Titre original / Titre français » garde le second (« Wśród nocnej ciszy / Douce Nuit (2026) » → « Douce Nuit
+  (2026) »). « (VOST) » reste affiché. Le nom du fournisseur est gardé à part : doublons, VOST et qualité
+  continuent d'être lus dessus.
+- Les bouquets fusionnés sont refaits au démarrage du serveur (donc juste après une mise à jour), sans attendre la
+  prochaine synchronisation.
+
 ## Remix 63 (TV 1.0.120 + serveur) — d'où vient un titre, et moins de doublons
 
 - TV et page web : quand il y a plusieurs abonnements, chaque affiche de film ou de série porte la pastille de son

@@ -404,6 +404,10 @@ var EN = {
   'Écrire un résumé': 'Write a summary',
   'Résumé automatique': 'Automatic summary',
   'Celui du fournisseur, ou celui de TMDB en français': 'The provider’s, or TMDB’s in your language',
+  // règles de noms (remix 64)
+  'Enlever (MULTI) (VFF) (VFQ) … : la version française est déjà dans le bouquet': 'Remove (MULTI) (VFF) (VFQ) …: the French version is already in the bouquet',
+  'Enlever MULTI, VFF … à la fin': 'Remove MULTI, VFF … at the end',
+  'Titre double « Titre original / Titre français » : garder le second': 'Double title “Original title / French title”: keep the second',
   // bouquets fusionnés (remix 59)
   'Versions': 'Versions',
   'Toutes (françaises et VOST)': 'All (French and subtitled originals)',

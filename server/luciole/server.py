@@ -681,6 +681,8 @@ class Luciole:
                 if delay:
                     time.sleep(delay)
                 db = connect(self.cfg)
+                if delay:                       # démarrage (et mise à jour) : les bouquets sont refaits tout de suite
+                    fusion.rebuild_all(db, log)
                 todo, found = fusion.needs_tmdb(db), 0
                 for kind, item_id in todo:
                     tid = 0
@@ -1910,7 +1912,7 @@ class Luciole:
                 self.db.execute("SELECT id, name, orig_name FROM categories WHERE kind=?", (ckind,))}
         out = []
         for r in rows:
-            if not ((fusion._parts(r["name"]) | {title_key(r["name"])}) & keys):
+            if not ((fusion._parts(r["name"]) | fusion._parts(r["orig_name"] or "") | {title_key(r["name"])}) & keys):
                 continue
             y2 = (r["year"] if "year" in r.keys() else 0) or year_of(r["name"])
             if y and y2 and abs(y - y2) > 1:
@@ -4060,7 +4062,13 @@ def main():
         log.info("première mise en route : synchronisation du catalogue")
         app.start_sync({}, {})
     else:
-        app._fusion_tmdb(delay=60)             # bouquets fusionnés : numéros TMDB manquants, une minute après
+        try:                                   # règles de noms livrées depuis la dernière version
+            if custom.add_new_rules(app.db):
+                custom.apply(app.db)
+                log.info("nouvelles règles de nettoyage des noms appliquées")
+        except Exception as e:
+            log.info("règles de noms : %s", e)
+        app._fusion_tmdb(delay=20)             # bouquets fusionnés : refaits, puis numéros TMDB manquants
     srv.serve_forever()
 
 

@@ -20,7 +20,13 @@ BUILTIN_RULES = [
     (r"\s*\[[^\]]*\]\s*", " ", 0, "Enlever ce qui est entre crochets"),
     (r"\s+(FHD|UHD|4K|HD|SD|HEVC|H265|H\.265)\s*$", "", 0, "Enlever HD, FHD, 4K … à la fin"),
     (r"\s*\|\s*", " ", 0, "Remplacer les barres | par une espace"),
+    # remix 64 : films et séries (sans effet sur les chaînes, qui n'ont pas ces étiquettes)
+    (r"\s*[(\[]\s*(?:MULTI|VFF|VFQ|VFI|VF|TRUEFRENCH|FRENCH)(?:\s*[-/+ ]\s*(?:MULTI|VFF|VFQ|VFI|VF|TRUEFRENCH|FRENCH))*\s*[)\]]",
+     "", 1, "Enlever (MULTI) (VFF) (VFQ) … : la version française est déjà dans le bouquet"),
+    (r"\s+(?:MULTI|VFF|VFQ|TRUEFRENCH)\s*$", "", 1, "Enlever MULTI, VFF … à la fin"),
+    (r"^[^/]*[^/\s]\s+/\s+(?=\S)", "", 1, "Titre double « Titre original / Titre français » : garder le second"),
 ]
+NEW_IN_64 = 3          # les dernières règles ci-dessus, ajoutées aux installations existantes
 _TRIM = re.compile(r"^[\s|:,\-–—]+|[\s|:,\-–—]+$")
 _SPACES = re.compile(r"\s{2,}")
 
@@ -32,6 +38,24 @@ def seed_rules(db):
     with db:
         db.executemany("INSERT INTO name_rules(pattern, repl, pos, enabled, builtin) VALUES (?,?,?,?,1)",
                        [(p, r, i, e) for i, (p, r, e, _) in enumerate(BUILTIN_RULES)])
+
+
+def add_new_rules(db):
+    """Une installation existante reçoit une seule fois les règles livrées depuis (activées). Renvoie True si
+    des règles ont été ajoutées (les noms sont alors à recalculer)."""
+    if db.execute("SELECT 1 FROM meta WHERE k='rules_v64'").fetchone():
+        return False
+    have = {r["pattern"] for r in db.execute("SELECT pattern FROM name_rules")}
+    pos = db.execute("SELECT COALESCE(MAX(pos), -1) + 1 FROM name_rules").fetchone()[0]
+    added = 0
+    with db:
+        for p, r, e, _ in BUILTIN_RULES[-NEW_IN_64:]:
+            if p not in have:
+                db.execute("INSERT INTO name_rules(pattern, repl, pos, enabled, builtin) VALUES (?,?,?,?,1)", (p, r, pos, e))
+                pos += 1
+                added += 1
+        db.execute("INSERT OR REPLACE INTO meta VALUES ('rules_v64', '1')")
+    return bool(added)
 
 
 def rules(db):
