@@ -51,12 +51,17 @@ def queue(db, base=None):
         "SELECT kind, id FROM tmdb_poster WHERE url != '' OR ts > ?", (cut,))}
     rest = []
     for kind, col in (("vod", "added"), ("series", "updated")):
-        for r in db.execute(f"SELECT id, {col} AS d FROM {kind} WHERE id < ?", (base,)):
+        # seulement ce qu'on voit : les catégories non masquées (Réglages › Éditeur IPTV) ; les titres de vos
+        # bouquets passent en plus, même pris dans une catégorie masquée
+        for r in db.execute(f"SELECT t.id, t.{col} AS d, COALESCE(c.hidden, 0) AS hidden FROM {kind} t "
+                            f"LEFT JOIN categories c ON c.id = t.cat AND c.kind = ? WHERE t.id < ?", (kind, base)):
             k = (kind, r["id"])
             if k in done:
                 continue
             if k in mine:
                 out.append((kind, r["id"], True))
+            elif r["hidden"]:
+                continue
             else:
                 rest.append((r["d"] or 0, kind, r["id"]))
     rest.sort(reverse=True)
@@ -64,8 +69,13 @@ def queue(db, base=None):
 
 
 def counts(db, base=None):
-    total = sum(db.execute(f"SELECT COUNT(*) FROM {t} WHERE id < ?", (base or 9 * 10 ** 15,)).fetchone()[0]
-                for t in ("vod", "series"))
+    """Les titres concernés (catégories non masquées et bouquets personnels), les affiches trouvées."""
+    total = 0
+    for t in ("vod", "series"):
+        total += db.execute(
+            f"SELECT COUNT(*) FROM {t} x LEFT JOIN categories c ON c.id = x.cat AND c.kind = ? "
+            f"WHERE x.id < ? AND (COALESCE(c.hidden, 0) = 0 OR x.id IN (SELECT i.chan FROM bouquet_items i "
+            f"JOIN bouquets b ON b.id = i.bouquet WHERE b.kind = ?))", (t, base or 9 * 10 ** 15, t)).fetchone()[0]
     found = db.execute("SELECT COUNT(*) FROM tmdb_poster WHERE url != ''").fetchone()[0]
     tried = db.execute("SELECT COUNT(*) FROM tmdb_poster").fetchone()[0]
     return {"total": total, "found": found, "tried": tried}

@@ -1,5 +1,12 @@
 # Changements
 
+## Remix 67 (serveur seul) — affiches TMDB : seulement ce qu'on voit
+
+- Les affiches TMDB ne sont cherchées que pour les films et séries des catégories affichées (non masquées dans
+  l'Éditeur IPTV), plus les titres de vos bouquets personnels même s'ils viennent d'une catégorie masquée. Le
+  compteur de Réglages › Serveur › TMDB ne compte plus que ces titres.
+- Réafficher une catégorie lance la recherche de ses affiches quelques secondes après.
+
 ## Remix 66 (serveur seul) — affiches TMDB sur un gros catalogue
 
 - La liste des titres à traiter est calculée une seule fois par passage (0,1 s pour 160 000 titres) au lieu d'une

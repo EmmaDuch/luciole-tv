@@ -1739,6 +1739,8 @@ class Luciole:
                 self.db.executemany("INSERT OR REPLACE INTO cat_override VALUES (?,?,?)",
                                     [(kind, i, 1 if hidden else 0) for i in ids])
         filters.apply(self.db, self.cfg)
+        if kind in ("vod", "series") and hidden is not True:
+            self._poster_worker(delay=5)        # une catégorie réaffichée : ses affiches TMDB sont cherchées
         return {"ok": True}
 
     def home(self, q):
