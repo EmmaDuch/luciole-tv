@@ -895,7 +895,14 @@ class Luciole:
                 tid = to_int(found.get("id")) if found and abs(ry - year) <= 1 else 0
         url = ""
         if tid:
-            d = tm._get("/%s/%d" % (k, tid))
+            try:
+                d = tm._get("/%s/%d" % (k, tid))
+            except medias.TmdbError as e:
+                if "404" not in str(e):
+                    raise
+                # numéro TMDB du fournisseur inexistant (ou celui d'un film donné pour une série) : pas d'affiche,
+                # ce n'est pas une panne ; le titre garde l'affiche du fournisseur
+                d = {}
             if d.get("poster_path"):
                 url = posters.size_url(tm.img, d["poster_path"])
         posters.store(db, kind, item_id, tid, url)

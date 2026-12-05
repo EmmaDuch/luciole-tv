@@ -1,5 +1,12 @@
 # Changements
 
+## Remix 72 (serveur seul) — affiches TMDB : compteur juste, numéros TMDB inexistants
+
+- Le pourcentage « du catalogue parcouru » ne compte plus que les titres concernés (catégories affichées et
+  bouquets personnels) : il ne dépasse plus 100 % après avoir masqué des catégories.
+- Un numéro TMDB donné par le fournisseur qui n'existe pas sur TMDB (réponse 404) n'est plus traité comme une
+  panne : le titre est noté « sans affiche » (il garde celle du fournisseur) au lieu d'être réessayé à chaque passage.
+
 ## Remix 71 (serveur seul) — ménager le fournisseur
 
 - Le travail de fond (numéros TMDB des bouquets fusionnés, affiches TMDB, fonds du carrousel, fiches lues

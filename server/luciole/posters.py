@@ -69,15 +69,20 @@ def queue(db, base=None):
 
 
 def counts(db, base=None):
-    """Les titres concernés (catégories non masquées et bouquets personnels), les affiches trouvées."""
-    total = 0
+    """Les titres concernés (catégories non masquées et bouquets personnels), et parmi eux ceux déjà parcourus et
+    ceux qui ont une affiche TMDB."""
+    base = base or 9 * 10 ** 15
+    total = found = tried = 0
     for t in ("vod", "series"):
-        total += db.execute(
-            f"SELECT COUNT(*) FROM {t} x LEFT JOIN categories c ON c.id = x.cat AND c.kind = ? "
+        r = db.execute(
+            f"SELECT COUNT(*) AS n, COUNT(p.id) AS tried, SUM(CASE WHEN p.url != '' THEN 1 ELSE 0 END) AS found "
+            f"FROM {t} x LEFT JOIN categories c ON c.id = x.cat AND c.kind = ? "
+            f"LEFT JOIN tmdb_poster p ON p.kind = ? AND p.id = x.id "
             f"WHERE x.id < ? AND (COALESCE(c.hidden, 0) = 0 OR x.id IN (SELECT i.chan FROM bouquet_items i "
-            f"JOIN bouquets b ON b.id = i.bouquet WHERE b.kind = ?))", (t, base or 9 * 10 ** 15, t)).fetchone()[0]
-    found = db.execute("SELECT COUNT(*) FROM tmdb_poster WHERE url != ''").fetchone()[0]
-    tried = db.execute("SELECT COUNT(*) FROM tmdb_poster").fetchone()[0]
+            f"JOIN bouquets b ON b.id = i.bouquet WHERE b.kind = ?))", (t, t, base, t)).fetchone()
+        total += r["n"] or 0
+        tried += r["tried"] or 0
+        found += r["found"] or 0
     return {"total": total, "found": found, "tried": tried}
 
 
