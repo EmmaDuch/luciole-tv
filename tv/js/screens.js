@@ -1801,14 +1801,38 @@ function PlayerScreen(o) {
   function ended() {
     save(true);
     if (o.mode === 'episode' && o.episodes[idx + 1]) {
-      var nxt = o.episodes[idx + 1], left = 10;
-      nextUp = el('<div class="next-up"><div class="kicker">' + tr('Épisode suivant dans {n} s', { n: '<span id="nu-s">10</span>' }) + '</div>' +
-        '<div style="font-size:28px;font-weight:600">' + tr('S{s} · É{e}', { s: nxt.season, e: nxt.episode }) + (nxt.title ? ' · ' + esc(nxt.title) : '') + '</div>' +
-        '<div class="actions" style="margin-top:4px"><button class="btn focusable" data-act="nextep" data-default>' + ICON.play + tr('Regarder') + '</button>' +
-        '<button class="btn focusable" data-act="quit">' + tr('Arrêter') + '</button></div></div>');
-      s.el.appendChild(nextUp); showUI(true); Focus.first(nextUp);
+      /* écran « épisode suivant » en plein écran : le fond de la série, la vignette de l'épisode avec un compte à
+         rebours en anneau, son titre et son résumé ; la barre du lecteur s'efface */
+      var nxt = o.episodes[idx + 1], left = 10, ser = o.series || {};
+      var art = nxt.thumb || ser.backdrop || ser.poster || '', bg = ser.backdrop || nxt.thumb || '';
+      clearTimeout(hideTimer);
+      ui.classList.add('faded'); document.body.classList.remove('overlay-up');
+      if (Focus.current && ui.contains(Focus.current)) { Focus.current.classList.remove('focused'); Focus.current = null; }
+      var R = 46, C = Math.round(2 * Math.PI * R);
+      var meta = [tr('S{s} · É{e}', { s: nxt.season, e: nxt.episode }), nxt.duration ? dur(nxt.duration) : ''].filter(Boolean).join('  ·  ');
+      nextUp = el('<div class="next-up nu-full">' +
+        (bg ? '<div class="nu-bg" style="background-image:url(\'' + esc(API.img(bg)) + '\')"></div>' : '') +
+        '<div class="nu-shade"></div>' +
+        '<div class="nu-box">' +
+          '<div class="nu-art">' + (art ? '<img alt="" src="' + esc(API.img(art)) + '" onerror="this.remove()">' : '') +
+            '<div class="nu-ring"><svg viewBox="0 0 100 100"><circle class="nu-track" cx="50" cy="50" r="' + R + '"/>' +
+            '<circle class="nu-prog" cx="50" cy="50" r="' + R + '" style="stroke-dasharray:' + C + ';stroke-dashoffset:0"/></svg>' +
+            '<span id="nu-s">' + left + '</span></div></div>' +
+          '<div class="nu-txt"><div class="kicker">' + tr('Épisode suivant') + '</div>' +
+            (ser.name ? '<div class="nu-series">' + esc(ser.name) + '</div>' : '') +
+            '<h1>' + esc(nxt.title || tr('Épisode {n}', { n: nxt.episode })) + '</h1>' +
+            '<div class="nu-meta">' + esc(meta) + '</div>' +
+            (nxt.plot ? '<p class="nu-plot">' + esc(nxt.plot) + '</p>' : '') +
+            '<div class="actions"><button class="btn focusable" data-act="nextep" data-default>' + ICON.play + tr('Regarder maintenant') + '</button>' +
+            '<button class="btn focusable" data-act="quit">' + tr('Revenir à la série') + '</button></div></div>' +
+        '</div></div>');
+      s.el.appendChild(nextUp); Focus.first(nextUp);
+      var ring = $('.nu-prog', nextUp);
+      // l'anneau se vide en 10 s (une transition par seconde, sans animation continue : léger pour la TV)
+      setTimeout(function () { if (ring) ring.style.strokeDashoffset = String(Math.round(C / 10)); }, 30);
       var t = function () {
         left--; var n = $('#nu-s', s.el); if (n) n.textContent = left;
+        if (ring) ring.style.strokeDashoffset = String(Math.round(C * (10 - left + 1) / 10));
         if (left <= 0) advance(); else endTimer = setTimeout(t, 1000);
       };
       endTimer = setTimeout(t, 1000);
@@ -2789,7 +2813,7 @@ function SeriesScreen(id) {
       }
     }
   });
-  function series() { return { id: d.id, name: d.name, backdrop: d.backdrop }; }
+  function series() { return { id: d.id, name: d.name, backdrop: d.backdrop, poster: d.poster }; }
   s.onEnter = function (n) {
     var act = n.getAttribute('data-act');
     if (act === 'retry') return load();

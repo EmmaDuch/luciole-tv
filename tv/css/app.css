@@ -1088,3 +1088,34 @@ body.theme-menthe { --grid: #233D37; --grid2: #20322D; }
 .pd-plot.focused { background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 2px rgba(255,255,255,.22); }
 .pd-plot.more { -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent); mask-image: linear-gradient(180deg, #000 78%, transparent); }
 .pd-hint { font-size: 16px; color: var(--muted); margin: 8px 0 -10px; }
+
+/* écran « épisode suivant » en plein écran */
+.next-up.nu-full { position: fixed; left: 0; top: 0; right: 0; bottom: 0; width: auto; height: auto; padding: 0;
+  border-radius: 0; background: #07090d; display: block; z-index: 50; gap: 0; }
+.nu-bg { position: absolute; inset: -40px; background-size: cover; background-position: center 25%; opacity: .55;
+  filter: blur(18px); }
+.nu-shade { position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(7,9,13,.92) 0%, rgba(7,9,13,.72) 55%, rgba(7,9,13,.55) 100%),
+              linear-gradient(0deg, rgba(7,9,13,.9) 0%, transparent 45%); }
+.nu-box { position: absolute; left: 140px; right: 140px; top: 50%; transform: translateY(-50%); display: flex; gap: 64px;
+  align-items: center; }
+.nu-art { position: relative; flex: none; width: 760px; height: 428px; border-radius: 22px; overflow: hidden;
+  background: var(--card2); box-shadow: 0 24px 70px rgba(0,0,0,.6); }
+.nu-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
+.nu-ring { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%;
+  background: rgba(0,0,0,.5); }
+.nu-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.nu-ring circle { fill: none; stroke-width: 6; }
+.nu-ring .nu-track { stroke: rgba(255,255,255,.22); }
+.nu-ring .nu-prog { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.nu-ring span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 56px;
+  font-weight: 800; color: #fff; }
+.nu-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.nu-txt .kicker { color: var(--accent); font-size: 24px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.nu-series { font-size: 30px; color: var(--soft); font-weight: 600; }
+.nu-txt h1 { font-size: 58px; line-height: 1.15; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; }
+.nu-meta { font-size: 24px; color: var(--soft); }
+.nu-plot { font-size: 24px; line-height: 1.45; color: rgba(255,255,255,.82); margin: 6px 0 0; display: -webkit-box;
+  -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; max-width: 820px; }
+.nu-txt .actions { display: flex; gap: 18px; margin-top: 18px; }

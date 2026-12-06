@@ -1,5 +1,12 @@
 # Changements
 
+## Remix 83 (TV seule, 1.0.129) — écran « épisode suivant »
+
+- À la fin d'un épisode, un écran plein écran remplace la petite boîte posée sur la barre du lecteur : fond de la
+  série flouté, vignette de l'épisode suivant avec le compte à rebours dans un anneau (10 s), nom de la série, titre,
+  saison, épisode, durée et résumé ; boutons « Regarder maintenant » et « Revenir à la série ». La barre du lecteur
+  s'efface.
+
 ## Remix 82 (serveur seul) — ajouter des titres d'une catégorie masquée
 
 - Éditeur IPTV › un bouquet de films ou de séries › « Ajouter des films / séries » : une catégorie du fournisseur
