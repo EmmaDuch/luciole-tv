@@ -1063,8 +1063,12 @@ body.theme-menthe { --grid: #233D37; --grid2: #20322D; }
 .zap .zhint { font-size: 17px; color: var(--muted); margin: -4px 0 12px; }
 
 /* fiche d'un programme complétée par TMDB / TheTVDB */
-.panel.pd.rich .pd-art { height: 230px; }
-.panel.pd.rich .pd-plot { max-height: 200px; }
+/* l'image du haut garde sa hauteur (c'est le résumé, qui défile, qui cède la place) et le cadrage favorise le haut
+   de l'image, où sont les visages */
+.panel.pd .pd-art { flex: none; }
+.pd-art img { object-position: center 22%; }
+.panel.pd.rich .pd-art { height: 220px; }
+.panel.pd.rich .pd-plot { max-height: 200px; flex: 1 1 auto; min-height: 96px; }
 .pd-card { display: flex; gap: 18px; align-items: flex-start; margin: -6px 0 16px; }
 .pd-card img { width: 84px; height: 126px; object-fit: cover; border-radius: 8px; flex: none; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 .pd-ctx { min-width: 0; }

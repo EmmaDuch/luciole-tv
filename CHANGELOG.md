@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 79 (TV seule, 1.0.126) — image du haut des fiches de programme
+
+- L'image du haut d'une fiche de programme se faisait écraser quand la fiche était bien remplie (fiche TMDB,
+  résumé, deux rangées de boutons) et le cadrage au centre coupait les têtes. Elle garde maintenant sa hauteur
+  (c'est le résumé, qui défile, qui cède la place) et le cadrage favorise le haut de l'image, où sont les visages.
+
 ## Remix 78 (TV seule, 1.0.125) — titre du bandeau sans bout de troisième ligne
 
 - Bandeau de l'accueil, économiseur et fiches : un titre long limité à deux lignes laissait apparaître le haut de
