@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 78 (TV seule, 1.0.125) — titre du bandeau sans bout de troisième ligne
+
+- Bandeau de l'accueil, économiseur et fiches : un titre long limité à deux lignes laissait apparaître le haut de
+  la troisième (« … Fêtes (2026) ») par-dessus « Ajouté hier ». Les lettres qui descendent (g, p, q) sont
+  maintenant protégées par l'interligne plutôt que par une marge sous le titre.
+
 ## Remix 77 (TV seule, 1.0.124) — faire défiler le résumé d'une fiche de programme
 
 - Fiche d'un programme (lecteur, guide) : depuis les boutons, ↑ entre dans le résumé (encadré), puis ↑ / ↓ le font
