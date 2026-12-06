@@ -129,6 +129,17 @@
   .strip.poster .th img { width:70px; height:105px; object-fit:cover; border-radius:6px; }
   .strip.fanart .th img { width:160px; height:90px; object-fit:cover; border-radius:6px; }
   .strip.logo .th img { width:150px; height:60px; object-fit:contain; padding:6px; background:repeating-conic-gradient(#3a3f3c 0 25%, #2c302e 0 50%) 0 0/14px 14px; border-radius:6px; }
+  .tb { display:inline-flex; align-items:center; gap:5px; margin-left:10px; padding:1px 8px 1px 7px; border-radius:999px; font-size:11.5px; vertical-align:1px; white-space:nowrap; }
+  .tb::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .tb.todo { color:#FBBF24; background:rgba(251,191,36,.12); }
+  .tb.ok { color:var(--muted); background:none; padding-left:0; }
+  .tb.ok::before { background:var(--accent); }
+  .gp-it { display:flex; gap:10px; align-items:center; padding:6px 10px; border-radius:8px; background:var(--card); }
+  .gp-it img, .gp-it .noimg { width:34px; height:51px; object-fit:cover; border-radius:4px; flex:none; background:var(--card2); }
+  .gp-t { display:flex; flex-direction:column; min-width:0; flex:1; font-size:13.5px; }
+  .gp-t small { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .gp-t em { font-style:normal; color:#FBBF24; }
+  .gp-it.done { opacity:.55; }
   .bk-list { display:flex; flex-direction:column; gap:4px; max-height:44vh; overflow:auto; }
   .bk-it { display:flex; gap:10px; align-items:flex-start; padding:7px 10px; border-radius:8px; background:var(--card); cursor:pointer; }
   .bk-it .ic { color:var(--soft); margin-top:2px; }
@@ -165,6 +176,7 @@
       <button class="btn" id="bUp" title="Envoyer des fichiers"></button>
       <button class="btn" id="bBulk" title="Renommer plusieurs fichiers et dossiers d'un coup"></button>
       <button class="btn" id="bTmdb" title="Infos TMDB pour ce dossier : affiche, fond, logo, .nfo"></button>
+      <button class="btn" id="bGroup" title="Infos TMDB de tous les dossiers de films et de séries ouverts ici" hidden></button>
       <button class="btn" id="bRefresh" title="Actualiser"></button>
       <button class="btn" id="bCode" title="Changer le code"></button>
       <input type="file" id="fileIn" multiple hidden>
@@ -309,12 +321,18 @@
     $('bTmdb').hidden = !!st.root.ro || !d.path || !d.items.some(function (x) {
       return x.dir ? /^(saison|season|s)\s*\d+|^specials?$/i.test(x.name) : kind(x.name) === 'video';
     });
+    // « Infos TMDB en groupe » : quand le dossier ouvert contient des dossiers de films ou de séries
+    $('bGroup').hidden = !!st.root.ro || !d.items.some(function (x) { return x.dir && x.tmdb; });
+    var todo = d.items.filter(function (x) { return x.dir && x.tmdb === 'todo'; }).length;
+    $('bGroup').innerHTML = svg('tmdb') + 'Infos TMDB en groupe' + (todo ? ' <span class="tb todo" style="margin-left:4px">' + todo + '</span>' : '');
     if (!d.items.length) { $('tbl').innerHTML = '<div class="empty">Dossier vide' + (st.root.ro ? '' : ' — déposez des fichiers ici pour les envoyer') + '</div>'; return; }
     var ro = st.root.ro;
     $('tbl').innerHTML = '<table><thead><tr><th>Nom</th><th>Taille</th><th>Modifié</th><th></th></tr></thead><tbody>' +
       d.items.map(function (it, i) {
         var k = it.dir ? 'folder' : kind(it.name);
-        return '<tr class="it' + (it.dir ? ' dir' : '') + '" data-i="' + i + '"><td class="nm" data-a="open"><span class="ic">' + svg(k) + '</span>' + esc(it.name) + '</td>' +
+        return '<tr class="it' + (it.dir ? ' dir' : '') + '" data-i="' + i + '"><td class="nm" data-a="open"><span class="ic">' + svg(k) + '</span>' + esc(it.name) +
+          (it.tmdb === 'todo' ? '<span class="tb todo" title="Pas encore d’infos TMDB (.nfo, affiche, fond) dans ce dossier">Sans infos</span>'
+            : it.tmdb === 'ok' ? '<span class="tb ok" title="Infos TMDB présentes (.nfo)">Infos</span>' : '') + '</td>' +
           '<td class="sz">' + (it.dir ? '' : size(it.size)) + '</td><td class="dt">' + date(it.mtime) + '</td><td class="act">' +
           (k === 'video' ? '<button class="mini" data-a="info" title="Infos de la vidéo">' + svg('info') + '</button>' : '') +
           (it.dir && !ro ? '<button class="mini" data-a="tmdb" title="Infos TMDB : affiche, fond, logo, .nfo">' + svg('tmdb') + '</button>' : '') +
@@ -482,7 +500,7 @@
   }
 
   /* ---------- infos TMDB écrites dans le dossier (Kodi / Jellyfin) ---------- */
-  function scrapeBox(it, rel) {
+  function scrapeBox(it, rel, onDone) {
     var S2 = { kind: '', pick: null };
     var b = dlg('<h2>Infos TMDB · ' + esc(it.name) + '</h2>' +
       '<p>Choisissez le bon titre, puis les images. Les anciennes images et les anciens .nfo du dossier seront supprimés puis remplacés. Film : movie.nfo, poster.jpg, fanart.jpg, clearlogo.png (noms standard, reconnus par Luciole, Jellyfin, Plex et Kodi). Série : tvshow.nfo, poster.jpg, fanart.jpg, clearlogo.png, affiches des saisons, .nfo et vignette de chaque épisode. Les vidéos et les sous-titres ne sont pas touchés.</p>' +
@@ -572,12 +590,97 @@
             if (x.state === 'erreur') { b.querySelector('.err').textContent = 'Erreur : ' + x.msg; return; }
             res.querySelector('.sc-st').textContent = 'Terminé : ' + x.written + ' fichier(s) écrit(s), ' + x.removed + ' ancien(s) supprimé(s).';
             ok.hidden = true; b.querySelector('[data-x]').textContent = 'Fermer';
-            b.querySelector('[data-x]').onclick = function () { b.remove(); reload(); };
+            b.querySelector('[data-x]').onclick = function () { b.remove(); if (onDone) onDone(S2.kind, S2.pick); else reload(); };
           }).catch(function (e) { b.querySelector('.err').textContent = e.message; });
         })();
       }).catch(function (e) { ok.disabled = false; b.querySelector('.err').textContent = e.message; });
     };
     search();
+  }
+
+  /* ---------- infos TMDB en groupe (remix 86) : chaque dossier reçoit le titre trouvé tout seul ---------- */
+  function groupBox() {
+    var where = st.root.label + (st.path ? ' › ' + st.path.split('/').join(' › ') : '');
+    var G = { items: [], job: null };
+    var b = dlg('<h2>Infos TMDB en groupe</h2><p>Dans « ' + esc(where) + ' ». Luciole cherche chaque dossier sur TMDB. Vérifiez les titres trouvés, décochez ceux qui sont faux ou réglez-les avec « Choisir… », puis lancez. ' +
+      'Pour chaque dossier coché : anciennes images et anciens .nfo remplacés, meilleures images choisies automatiquement. Les vidéos ne sont pas touchées.</p>' +
+      '<div class="ck-row" style="display:flex;gap:18px;flex-wrap:wrap"><label class="ck"><input type="checkbox" data-o="todo" checked> Seulement les dossiers « Sans infos »</label></div>' +
+      '<div class="sc-bar"><button class="btn" data-pv>Chercher sur TMDB</button><span class="gp-n" style="color:var(--muted)"></span>' +
+      '<button class="btn" data-all hidden style="margin-left:auto">Tout cocher / décocher</button></div>' +
+      '<div class="bar2" hidden><i></i></div><div class="bk-list"></div><div class="err"></div>' +
+      '<div class="row"><button class="btn" data-x>Fermer</button><button class="btn pri" data-go disabled>Remplacer les infos</button></div>');
+    b.querySelector('.dlg').classList.add('wide');
+    var list = b.querySelector('.bk-list'), go = b.querySelector('[data-go]'), n = b.querySelector('.gp-n'), bar = b.querySelector('.bar2'), err = b.querySelector('.err');
+    var closeBtn = b.querySelector('[data-x]'), dirty = false;
+    closeBtn.onclick = function () { b.remove(); if (dirty) reload(); };
+    function row(it, i) {
+      var m = it.match;
+      return '<label class="gp-it' + (it.done ? ' done' : '') + '"><input type="checkbox" data-k="' + i + '"' + (m && !it.done && !it.warn ? ' checked' : '') + (m && !it.done ? '' : ' disabled') + '>' +
+        (m && m.poster ? '<img src="' + esc(m.poster) + '" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=noimg></span>\'">' : '<span class="noimg"></span>') +
+        '<span class="gp-t"><b>' + (m ? esc(m.title) + (m.year ? ' (' + esc(m.year) + ')' : '') : '<em>Aucun titre sûr trouvé</em>') +
+        ' <span class="pill">' + (it.kind === 'tv' ? 'Série' : 'Film') + '</span>' + (it.state === 'ok' ? ' <span class="pill">a déjà des infos</span>' : '') + '</b>' +
+        (it.warn && !it.done ? '<em>À vérifier : ' + esc(it.warn) + '</em>' : '') +
+        '<small>' + esc(it.name) + (it.error ? ' — ' + esc(it.error) : '') + (it.done ? ' — fait' : '') + '</small></span>' +
+        (it.done ? '' : '<button class="btn" data-pick="' + i + '">Choisir…</button>') + '</label>';
+    }
+    function draw() {
+      list.innerHTML = G.items.map(row).join('');
+      var found = G.items.filter(function (x) { return x.match && !x.done; }).length;
+      n.textContent = G.items.length ? G.items.length + ' dossier(s), ' + found + ' titre(s) trouvé(s)' : 'Aucun dossier à traiter ici.';
+      b.querySelector('[data-all]').hidden = !found; count();
+    }
+    function count() {
+      var k = list.querySelectorAll('input[data-k]:checked').length;
+      go.disabled = !k || !!G.job; go.textContent = k ? 'Remplacer les infos (' + k + ')' : 'Remplacer les infos';
+    }
+    list.onchange = count;
+    list.onclick = function (e) {
+      var p = e.target.closest('[data-pick]'); if (!p) return;
+      e.preventDefault();
+      var it = G.items[+p.getAttribute('data-pick')];
+      // le choix à la main : la fenêtre habituelle du dossier, qui écrit tout de suite
+      scrapeBox({ name: it.name }, it.path, function () { it.done = true; dirty = true; draw(); });
+    };
+    b.querySelector('[data-all]').onclick = function () {
+      var boxes = [].slice.call(list.querySelectorAll('input[data-k]:not(:disabled)')), on = boxes.some(function (c) { return !c.checked; });
+      boxes.forEach(function (c) { c.checked = on; }); count();
+    };
+    function poll(id, step, end) {
+      api('GET', '/api/files/scrape/status?job=' + id).then(function (x) {
+        bar.querySelector('i').style.width = Math.round(x.done / Math.max(1, x.total) * 100) + '%';
+        step(x);
+        if (x.state === 'encours') return setTimeout(function () { poll(id, step, end); }, 900);
+        end(x);
+      }).catch(function (e) { G.job = null; err.textContent = e.message; });
+    }
+    b.querySelector('[data-pv]').onclick = function () {
+      if (G.job) return;
+      err.textContent = ''; list.innerHTML = ''; G.items = []; bar.hidden = false; bar.querySelector('i').style.width = '0';
+      G.job = 'search'; count();
+      api('POST', '/api/files/scrape/group', { root: st.root.id, path: st.path, only_todo: b.querySelector('[data-o="todo"]').checked }).then(function (j) {
+        poll(j.id, function (x) { n.textContent = 'Recherche ' + x.done + ' / ' + x.total + '…'; },
+          function (x) { G.job = null; bar.hidden = true; G.items = x.items; draw(); });
+      }).catch(function (e) { G.job = null; bar.hidden = true; err.textContent = e.message; });
+    };
+    go.onclick = function () {
+      var items = [].map.call(list.querySelectorAll('input[data-k]:checked'), function (c) {
+        var it = G.items[+c.getAttribute('data-k')]; return { name: it.name, kind: it.kind, id: it.match.id };
+      });
+      if (!items.length) return;
+      err.textContent = ''; G.job = 'apply'; count(); bar.hidden = false; bar.querySelector('i').style.width = '0';
+      api('POST', '/api/files/scrape/group', { root: st.root.id, path: st.path, items: items }).then(function (j) {
+        poll(j.id, function (x) { n.textContent = x.done + ' / ' + x.total + (x.current ? ' — ' + x.current : '') + ' · ' + x.written + ' fichier(s) écrit(s)'; },
+          function (x) {
+            G.job = null; dirty = true; bar.hidden = true;
+            var names = {}; items.forEach(function (i) { names[i.name] = 1; });
+            var bad = {}; (x.errors || []).forEach(function (e) { bad[e.path.split('/').pop()] = e.error; });
+            G.items.forEach(function (it) { if (names[it.name] && !bad[it.name]) it.done = true; else if (bad[it.name]) it.error = bad[it.name]; });
+            draw();
+            n.textContent = 'Terminé : ' + x.ok + ' dossier(s) traité(s), ' + x.written + ' fichier(s) écrit(s)' + (x.errors.length ? ', ' + x.errors.length + ' erreur(s)' : '') + '.';
+          });
+      }).catch(function (e) { G.job = null; count(); err.textContent = e.message; });
+    };
+    b.querySelector('[data-pv]').click();
   }
 
   /* ---------- renommage en groupe : retirer les {…} ou rechercher / remplacer, aperçu à cocher ---------- */
@@ -685,6 +788,7 @@
   $('bTmdb').innerHTML = svg('tmdb') + 'Infos TMDB';
   $('bBulk').innerHTML = svg('edit') + 'Renommer en groupe';
   $('bBulk').onclick = function () { bulkBox(); };
+  $('bGroup').onclick = function () { groupBox(); };
   $('bTmdb').onclick = function () { scrapeBox({ name: st.path.split('/').pop() }, st.path); };
   $('bCode').innerHTML = svg('key');
   $('bMkdir').onclick = function () { ask('Nouveau dossier', '', '', 'Créer', function (v) { return api('POST', '/api/files/op', { op: 'mkdir', root: st.root.id, path: st.path, name: v }); }); };

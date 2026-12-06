@@ -2557,7 +2557,49 @@ class Luciole:
 
     def files_list(self, q):
         self.files.check(q.get("_ftok"))
-        return self.files.listing(q.get("root"), q.get("path"))
+        d = self.files.listing(q.get("root"), q.get("path"))
+        # pastille « infos TMDB » des dossiers de films et de séries (remix 86)
+        r, full, rel = self.files.resolve(q.get("root"), q.get("path"))
+        for it in d["items"]:
+            if it["dir"]:
+                it["tmdb"] = scrape.state(os.path.join(full, it["name"]))
+        return d
+
+    def _group_dirs(self, src, names=None):
+        """Les dossiers de films et de séries directement dans le dossier ouvert (ou ceux de « names »)."""
+        r, full, rel = self.files.resolve(src.get("root"), src.get("path"))
+        if not os.path.isdir(full):
+            raise ApiError(400, "ce n'est pas un dossier")
+        out = []
+        for it in self.files.listing(src.get("root"), src.get("path"))["items"]:
+            if not it["dir"] or (names is not None and it["name"] not in names):
+                continue
+            p = os.path.join(full, it["name"])
+            if scrape.state(p) is not None:
+                out.append(((rel + "/" if rel else "") + it["name"], p))
+        return r, out
+
+    def files_scrape_group(self, q, body):
+        """Infos TMDB en groupe. Sans « items » : la recherche de chaque dossier (aperçu, tâche) ;
+        avec « items » [{name, kind, id}] : l'écriture des dossiers cochés (tâche)."""
+        self.files.check(q.get("_ftok"))
+        try:
+            if body.get("items") is None:
+                r, dirs = self._group_dirs(body)
+                if body.get("only_todo", True):
+                    dirs = [(a, b) for a, b in dirs if scrape.state(b) == "todo"]
+                return self.scraper.group_search(dirs)
+            want = {}
+            for it in body.get("items") or []:
+                if it.get("kind") in ("movie", "tv") and to_int(it.get("id")):
+                    want[str(it.get("name"))] = (it["kind"], to_int(it["id"]))
+            r, dirs = self._group_dirs(body, set(want))
+            self.files._writable(r)
+            todo = [(a, b) + want[os.path.basename(a)] for a, b in dirs]
+            log.info("fichiers : infos TMDB en groupe, %d dossier(s) dans %s/%s", len(todo), body.get("root"), body.get("path") or "")
+            return self.scraper.group_apply(todo)
+        except RuntimeError as e:
+            raise ApiError(502, str(e))
 
     def files_bulk(self, q, body):
         """Renommage en groupe : sans « items », l'aperçu ; avec, l'application des lignes cochées."""
@@ -3695,6 +3737,7 @@ ROUTES = {
     ("GET", "/api/files/info"): "files_info",
     ("GET", "/api/files/scrape/search"): "files_scrape_search",
     ("POST", "/api/files/scrape"): "files_scrape",
+    ("POST", "/api/files/scrape/group"): "files_scrape_group",
     ("GET", "/api/files/scrape/status"): "files_scrape_status",
     ("GET", "/api/files/scrape/images"): "files_scrape_images",
     ("GET", "/api/live/sources"): "live_sources",

@@ -20,6 +20,8 @@ from . import UA, library, medias
 VIDEO = re.compile(r"\.(mkv|mp4|m4v|avi|ts|m2ts|mov|wmv|mpg|mpeg|webm)$", re.I)
 OLD_INFO = re.compile(r"\.(jpe?g|png|webp|tbn|gif|nfo)$", re.I)
 SEASON_DIR = re.compile(r"(?i)^(?:saison|season|s)\s*0*(\d{1,3})\b|^(?:specials?|sp[ée]ciaux)$")
+POSTER = re.compile(r"(?i)(^|[-.])(poster|folder|cover)\.(jpe?g|png|webp)$")
+TMDB_TAG = re.compile(r"(?i)[\[{]tmdb(?:id)?[-=](\d+)[\]}]")
 EP = re.compile(r"(?i)S(\d{1,2})[ ._-]*E(\d{1,3})|\b(\d{1,2})x(\d{2,3})\b")
 
 
@@ -41,6 +43,49 @@ def detect(folder):
     except OSError:
         pass
     return "movie"
+
+
+EXTRAS = re.compile(r"(?i)^(extras?|bonus|featurettes?|interviews?|deleted ?scenes|behind ?the ?scenes|trailers?|"
+                    r"samples?|shorts?|scenes|other|subs?|sous-titres|making-of)$")
+
+
+def _stem(name):
+    return re.split(r"[(\[._-]|\b(?:19|20)\d\d\b", name.lower(), maxsplit=1)[0].strip()
+
+
+def state(folder):
+    """Pastille du gestionnaire de fichiers (remix 86) : « ok » si le dossier d'un film ou d'une série a déjà ses
+    infos (un .nfo ou une affiche), « todo » sinon, None si ce n'est pas le dossier d'un seul film ou d'une
+    série : pas de vidéo ni de saison dedans, ou un dossier qui en rassemble plusieurs (« Films »)."""
+    media = nfo = False
+    stems = set()
+    try:
+        with os.scandir(folder) as it:
+            for e in it:
+                n = e.name
+                if n.startswith((".", "@", "#")):
+                    continue
+                if e.is_dir():
+                    if SEASON_DIR.match(n):
+                        media = True
+                    elif not EXTRAS.match(n):
+                        try:                       # un sous-dossier qui a ses propres vidéos : une collection
+                            with os.scandir(e.path) as sub:
+                                if any(VIDEO.search(x.name) and not x.name.startswith(".") for x in sub):
+                                    return None
+                        except OSError:
+                            pass
+                elif n.lower().endswith(".nfo") or POSTER.search(n):
+                    nfo = True
+                elif VIDEO.search(n):
+                    media = True
+                    if not _ep(n):
+                        stems.add(_stem(n))
+    except OSError:
+        return None
+    if len(stems) > 1:                             # plusieurs films en vrac dans le même dossier
+        return None
+    return ("ok" if nfo else "todo") if media else None
 
 
 def _x(tag, val, **attrs):
@@ -116,6 +161,80 @@ class Scraper:
         self.jobs = {k: v for k, v in self.jobs.items() if time.time() - v["ts"] < 3600}
         self.jobs[jid] = job
         threading.Thread(target=self._run, args=(job, folder, kind, int(tid), opts or {}), name="infos-tmdb", daemon=True).start()
+        return job
+
+    # ---------- en groupe (remix 86) ----------
+    def _new_job(self, **kw):
+        jid = uuid.uuid4().hex[:12]
+        job = dict({"id": jid, "state": "encours", "done": 0, "total": 1, "msg": "", "written": 0, "removed": 0,
+                    "ts": time.time()}, **kw)
+        self.jobs = {k: v for k, v in self.jobs.items() if time.time() - v["ts"] < 3600}
+        self.jobs[jid] = job
+        return job
+
+    def group_search(self, folders):
+        """Aperçu : pour chaque dossier [(chemin relatif, chemin complet)], le titre TMDB trouvé tout seul
+        (seulement s'il correspond vraiment : sinon, rien, et le dossier se règle à la main)."""
+        self._tm()
+        job = self._new_job(kind="group-search", total=len(folders), items=[])
+
+        def run():
+            for rel, full in folders:
+                row = {"path": rel, "name": os.path.basename(rel), "state": state(full), "kind": detect(full), "match": None}
+                try:
+                    tm = self._tm()
+                    tag = TMDB_TAG.search(row["name"])
+                    if tag:                               # « {tmdb-64690} » dans le nom : le titre est connu
+                        best = dict(tm.movie(int(tag.group(1))) if row["kind"] == "movie" else tm.tv(int(tag.group(1))))
+                        best.setdefault("id", int(tag.group(1)))
+                        if not (best.get("title") or best.get("name")):
+                            best["title"] = library.clean_title(TMDB_TAG.sub("", row["name"]))[0]
+                    else:
+                        title, year = library.clean_title(TMDB_TAG.sub("", row["name"]))
+                        res = tm.search_movie(title, year) if row["kind"] == "movie" else tm.search_tv(title, year)
+                        best = medias.best_match(res, title, year)
+                    if best:
+                        small = tm.img.rsplit("/", 1)[0] + "/w185"
+                        row["match"] = {"id": best.get("id"), "title": best.get("title") or best.get("name") or "",
+                                        "year": _year(best.get("release_date") or best.get("first_air_date")),
+                                        "poster": (small + best["poster_path"]) if best.get("poster_path") else ""}
+                        fy = library.clean_title(TMDB_TAG.sub("", row["name"]))[1]
+                        my = row["match"]["year"]
+                        if fy and my and my.isdigit() and abs(int(my) - int(fy)) > 1 and not tag:
+                            row["warn"] = "année différente du dossier (%s)" % fy
+                except Exception as e:                # TMDB injoignable pour ce titre : il reste à régler à la main
+                    row["error"] = str(e) or e.__class__.__name__
+                job["items"].append(row)
+                job["done"] += 1
+            job["state"] = "fini"
+        threading.Thread(target=run, name="infos-tmdb-groupe", daemon=True).start()
+        return job
+
+    def group_apply(self, todo):
+        """Écrit les infos de chaque dossier [(chemin relatif, chemin complet, kind, id TMDB)], l'un après l'autre,
+        avec les images choisies automatiquement (les meilleures, comme sans choix dans la fenêtre d'un dossier)."""
+        job = self._new_job(kind="group-apply", total=len(todo), ok=0, errors=[], current="")
+
+        def run():
+            for rel, full, kind, tid in todo:
+                job["current"] = os.path.basename(rel)
+                sub = {"written": 0, "removed": 0, "done": 0, "total": 1}
+                try:
+                    tm = self._tm()
+                    lang = (tm.lang or "fr")[:2]
+                    base = tm.img.rsplit("/", 1)[0]
+                    if kind == "movie":
+                        self._movie(sub, tm, full, int(tid), lang, base + "/original", {})
+                    else:
+                        self._tv(sub, tm, full, int(tid), lang, base + "/original", base + "/w780", {})
+                    job["ok"] += 1
+                except Exception as e:
+                    job["errors"].append({"path": rel, "error": str(e) or e.__class__.__name__})
+                job["written"] += sub["written"]; job["removed"] += sub["removed"]
+                job["done"] += 1
+            job["current"] = ""
+            job["state"] = "fini"
+        threading.Thread(target=run, name="infos-tmdb-groupe", daemon=True).start()
         return job
 
     # ---------- écriture ----------
