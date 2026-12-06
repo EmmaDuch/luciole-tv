@@ -66,10 +66,50 @@ function plotKeys(ov) {
 }
 /* fiche d'un programme du guide : complétée par TMDB (films, séries) ou TheTVDB (émissions) quand le titre est
    reconnu à l'identique ; le résumé du guide (souvent propre à l'épisode) reste, celui de TMDB le complète */
+/* fiches TMDB des programmes, gardées dans l'appli : demandées d'avance (chaîne survolée dans la liste du lecteur)
+   pour que la fiche s'ouvre directement avec son affiche */
+var EpgInfo = (function () {
+  var cache = {}, wait = {};
+  function key(p) { return (p.title || '') + '|' + (p.categ || ''); }
+  function get(p, cb) {
+    var k = key(p);
+    if (cache.hasOwnProperty(k)) { if (cb) cb(cache[k]); return; }
+    if (wait[k]) { if (cb) wait[k].push(cb); return; }
+    wait[k] = cb ? [cb] : [];
+    API.get('/api/epg/info?title=' + encodeURIComponent(p.title) + '&categ=' + encodeURIComponent(p.categ || '') +
+            '&desc=' + encodeURIComponent((p.desc || '').slice(0, 300))).then(function (c) {
+      cache[k] = c && c.found ? c : null;
+    }).catch(function () { /* panne : rien en cache, redemandé la prochaine fois */ }).then(function () {
+      var l = wait[k] || []; delete wait[k];
+      l.forEach(function (f) { f(cache.hasOwnProperty(k) ? cache[k] : null); });
+    });
+  }
+  return {
+    peek: function (p) { var k = key(p); return cache.hasOwnProperty(k) ? cache[k] : undefined; },
+    get: get,
+    prefetch: function (p) { if (p && p.title) get(p, null); }
+  };
+})();
+
 function enrichProg(ov, p) {
   if (!p || !p.title) return;
-  API.get('/api/epg/info?title=' + encodeURIComponent(p.title) + '&categ=' + encodeURIComponent(p.categ || '') +
-          '&desc=' + encodeURIComponent((p.desc || '').slice(0, 300))).then(function (c) {
+  var art = $('.pd-art', ov.el), known = EpgInfo.peek(p);
+  if (known !== undefined) return applyProg(ov, p, known);     // déjà là : la fiche s'ouvre avec son affiche
+  // pas encore là : le bandeau attend la réponse (il ne s'affiche que s'il n'y a pas d'affiche TMDB),
+  // au plus 1,5 s
+  if (art) art.style.display = 'none';
+  var shown = false;
+  function reveal() { if (!shown && art && art.parentNode) { shown = true; art.style.display = ''; } }
+  var guard = setTimeout(reveal, 1500);
+  EpgInfo.get(p, function (c) {
+    clearTimeout(guard);
+    if (Router.overlays.indexOf(ov) < 0) return;
+    if (!c || !c.poster) reveal();
+    applyProg(ov, p, c);
+  });
+}
+function applyProg(ov, p, c) {
+  (function () {
     if (!c || !c.found || Router.overlays.indexOf(ov) < 0) return;
     var box = ov.el, meta = $('.pd-meta', box), plot = $('.pd-plot', box);
     if (!meta) return;
@@ -100,7 +140,7 @@ function enrichProg(ov, p) {
       }
     }
     if (ov._plotUpd) ov._plotUpd();
-  }).catch(function () {});
+  })();
 }
 /* la version (VF, MULTI, VOST, 4K), quand l'affiche TMDB a remplacé celle du fournisseur et son bandeau */
 function vtagsHTML(tags, cls) {
@@ -1992,6 +2032,16 @@ function PlayerScreen(o) {
     }
     ov.longFor = function (n) { return n && n.hasAttribute('data-ci'); };
     ov.onLongEnter = progOf;
+    // la fiche TMDB du programme de la chaîne survolée est demandée d'avance (après une courte pause sur la chaîne)
+    var pfT = null;
+    function prefetchFocused() {
+      clearTimeout(pfT);
+      pfT = setTimeout(function () {
+        var n = Focus.current, i = n && n.getAttribute('data-ci');
+        if (i !== null && i !== undefined && o.channels[Number(i)]) EpgInfo.prefetch(nowOf(o.channels[Number(i)]));
+      }, 350);
+    }
+    ov._prefetch = prefetchFocused;
     ov.onEnter = function (n) {
       if (n && n.getAttribute('data-act') === 'bq') {
         // la liste se ferme le temps du choix, puis se rouvre sur le nouveau bouquet
@@ -2005,6 +2055,7 @@ function PlayerScreen(o) {
     };
     ov.onKey = function (k) {
       if (idle) idle.reset();
+      if (k === KEY.UP || k === KEY.DOWN || k === KEY.CH_UP || k === KEY.CH_DOWN) setTimeout(prefetchFocused, 0);
       var n = Focus.current, ci = n && n.getAttribute('data-ci');
       if (k === KEY.INFO && progOf(n)) return true;
       // ← dans la liste : on remonte d'un coup au choix du bouquet
@@ -2052,6 +2103,7 @@ function PlayerScreen(o) {
     render(idx);
     var cur = $('[data-ci="' + idx + '"]', ov.el);
     if (cur) Focus.set(cur); else Focus.first(ov.el);
+    prefetchFocused();
     idle = idleClose(ov, 10000);
     ov.onClose = function () { idle.stop(); showUI(); };
     // les titres affichés peuvent dater : on les redemande à l'ouverture

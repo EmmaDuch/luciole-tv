@@ -1,5 +1,12 @@
 # Changements
 
+## Remix 81 (TV seule, 1.0.128) — l'affiche tout de suite, sans voir le bandeau remplacé
+
+- Liste des chaînes du lecteur : la fiche TMDB du programme de la chaîne survolée est demandée d'avance (après
+  0,35 s sur la chaîne) et gardée dans l'appli ; OK maintenu ouvre la fiche directement avec son affiche.
+- Si la fiche TMDB n'est pas encore arrivée (guide, appui très rapide), le bandeau attend la réponse au lieu de
+  s'afficher puis d'être remplacé : il n'apparaît que s'il n'y a pas d'affiche (au plus 1,5 s d'attente).
+
 ## Remix 80 (TV seule, 1.0.127) — l'affiche à la place du bandeau
 
 - Fiche d'un programme : quand TMDB trouve une affiche, elle remplace le bandeau du haut et s'affiche en grand
