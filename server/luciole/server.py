@@ -2038,7 +2038,12 @@ class Luciole:
                                    f"ORDER BY {border} LIMIT ? OFFSET ?", (bid, limit, offset))
             return total, rows
         if cat in ("all", "recent"):
-            where, args = f"WHERE {visible(kind)}", ()
+            # « Tous les films » / « Toutes les séries » : ce que vous avez choisi, pas tout le catalogue des
+            # fournisseurs (remix 85) — les catégories cochées et vos bouquets (« Nouveautés », « Top 100 »…),
+            # même quand leurs catégories d'origine ne sont pas cochées
+            where = (f"WHERE ({visible(kind)} OR (id IN (SELECT i.chan FROM bouquet_items i "
+                     f"JOIN bouquets b ON b.id = i.bouquet WHERE b.kind = '{kind}') AND {lock.sql(kind, 'cat')}))")
+            args = ()
         elif q.get("admin") == "1":
             # Éditeur IPTV (« Ajouter des films ») : une catégorie masquée (non cochée) se parcourt aussi,
             # pour en reprendre des titres dans un bouquet ; le verrou parental reste
