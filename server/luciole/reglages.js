@@ -2181,6 +2181,51 @@
     var c = cfSubCard({ _was: -1, live_format: 'ts', replay_format: 'path', decalage: 0 });
     $('cfsubs').append(c); c.querySelector('input').focus();
   };
+  /* ---------- sauvegarde et restauration (remix 87) ---------- */
+  function b64ToBytes(t) { var s = atob(t), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  function bytesToB64(buf) {
+    var a = new Uint8Array(buf), out = '', step = 0x8000;
+    for (var i = 0; i < a.length; i += step) out += String.fromCharCode.apply(null, a.subarray(i, i + step));
+    return btoa(out);
+  }
+  function sizeText(n) { return n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' ko'; }
+  $('bk-export').onclick = function () {
+    var btn = this; btn.disabled = true; say('bk-msg', tr('Préparation de la sauvegarde…'));
+    cfPost('/api/backup/export', { caches: $('bk-caches').checked }).then(function (d) {
+      var url = URL.createObjectURL(new Blob([b64ToBytes(d.data)], { type: 'application/octet-stream' }));
+      var a = document.createElement('a'); a.href = url; a.download = d.name; document.body.append(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+      say('bk-msg', tr('Sauvegarde téléchargée : {n} ({s}).', { n: d.name, s: sizeText(d.size) }));
+    }).catch(fail('bk-msg')).then(function () { btn.disabled = false; });
+  };
+  $('bk-restore').onclick = function () { $('bk-file').value = ''; $('bk-file').click(); };
+  $('bk-file').onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    say('bk-msg', tr('Lecture du fichier…'));
+    var r = new FileReader();
+    r.onload = function () {
+      var data = bytesToB64(r.result);
+      cfPost('/api/backup/restore', { data: data }).then(function (info) {
+        say('bk-msg', '');
+        dialog(tr('Restaurer cette sauvegarde ?'), function (box) {
+          var when = info.created ? new Date(info.created * 1000).toLocaleString() : '?';
+          box.append(mk('p', '', tr('Sauvegarde du {d} (Luciole {v}).', { d: when, v: info.version || '?' })));
+          var ul = mk('ul', 'help');
+          Object.keys(info.summary).forEach(function (k) { if (info.summary[k]) ul.append(mk('li', '', info.summary[k] + ' ' + tr(k))); });
+          box.append(ul);
+          if (!info.same_providers) box.append(mk('p', 'msg', tr('Attention : les abonnements de ce serveur ne sont pas les mêmes que dans la sauvegarde ({p}). Les bouquets, favoris et reprises risquent de pointer vers d’autres titres. Ajoutez d’abord les mêmes abonnements, dans le même ordre.', { p: info.providers.join(', ') })));
+          box.append(mk('p', '', tr('Vos réglages actuels de ce serveur seront remplacés. Le fichier de configuration (abonnements, clés) ne change pas.')));
+          return null;
+        }, function () {
+          return cfPost('/api/backup/restore', { data: data, confirm: true }).then(function () {
+            say('bk-msg', tr('Sauvegarde restaurée. Les bouquets fusionnés, la bibliothèque et les affiches se mettent à jour en arrière-plan.'));
+          });
+        }, tr('Restaurer'));
+      }).catch(fail('bk-msg'));
+    };
+    r.readAsArrayBuffer(f);
+  };
+
   $('cfadminset').onclick = function () {
     dialog(tr('Mot de passe d’administration'), function (box) {
       box.append(mk('label', 'lbl', tr('Nouveau mot de passe (6 caractères au moins)')));

@@ -656,6 +656,17 @@
           <label class="row"><span>Délai d'attente</span><input id="cf-stimeout" type="number" min="10" max="600"> <small>secondes</small></label>
         </div>
         <div class="panel">
+          <h2>Sauvegarde</h2>
+          <p class="help">Un fichier avec vos bouquets et leurs règles, les catégories cochées, les noms et logos changés,
+            les chaînes de secours, le code parental, les favoris, les reprises, la bibliothèque et le guide. Pour
+            repartir à l'identique sur un autre serveur Luciole. Les identifiants des abonnements et les clés ne sont
+            jamais dans le fichier.</p>
+          <label class="check"><input id="bk-caches" type="checkbox" checked> Inclure les affiches et résumés TMDB déjà trouvés (fichier plus gros, l'autre serveur n'a pas à tout rechercher)</label>
+          <div class="tools" style="margin-top:12px"><button class="btn" id="bk-export">Télécharger une sauvegarde</button>
+            <button class="btn" id="bk-restore">Restaurer…</button><input id="bk-file" type="file" accept=".luciole,.gz,.json" hidden></div>
+          <p class="help" id="bk-msg"></p>
+        </div>
+        <div class="panel">
           <h2>Mot de passe d'administration</h2>
           <p class="help" id="cfadmin"></p>
           <div class="tools"><button class="btn" id="cfadminset"></button><button class="btn" id="cfadmindel" hidden>Retirer</button></div>

@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import UA, __version__, relay, artwork, backups, downloads, files, fusion, posters, progs, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
+from . import UA, __version__, relay, artwork, backups, sauvegarde, downloads, files, fusion, posters, progs, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
 from .common import CONFIG_PATH, connect, load_config, merge_hosts, norm, now, simp, title_key, to_float, to_int, year_of
 from .filters import visible
 from .images import ImageCache
@@ -2435,6 +2435,47 @@ class Luciole:
         restart_soon()
         return {"ok": True, "restart": True}
 
+    # ---------- sauvegarde et restauration (remix 87) ----------
+    def backup_export(self, q, body):
+        """Le fichier de sauvegarde, en base64 (la page le propose au téléchargement)."""
+        self._admin(body)
+        raw, counts = sauvegarde.export(self.db, caches=body.get("caches", True) is not False)
+        log.info("sauvegarde : %d octets (%s)", len(raw), ", ".join("%s %d" % kv for kv in counts.items() if kv[1]))
+        return {"name": "luciole-sauvegarde-%s.luciole" % time.strftime("%Y-%m-%d"), "size": len(raw),
+                "data": sauvegarde.encode(raw)}
+
+    def backup_restore(self, q, body):
+        """{data: base64} : sans « confirm », ce que contient le fichier ; avec, la restauration."""
+        self._admin(body)
+        try:
+            data = sauvegarde.read(sauvegarde.decode(body.get("data")))
+        except ValueError as e:
+            raise ApiError(400, str(e))
+        info = sauvegarde.check(self.db, data)
+        if not body.get("confirm"):
+            return info
+        done = sauvegarde.restore(self.db, data)
+        log.info("restauration d'une sauvegarde du %s : %s", time.strftime("%d/%m/%Y %H:%M", time.localtime(info["created"] or 0)),
+                 ", ".join("%s %d" % kv for kv in done.items() if kv[1]))
+        # tout ce qui découle des choix : catégories cochées, noms, affiches, bouquets fusionnés, bibliothèque
+        filters.apply(self.db, self.cfg)
+        custom.apply(self.db)
+        self._hl_cache = None
+
+        def after():
+            try:
+                fusion.rebuild_all(self.db, log)
+            except Exception:
+                log.exception("restauration : bouquets fusionnés")
+            try:
+                self.medias_scan({}, {})
+            except Exception:
+                log.exception("restauration : bibliothèque")
+            if posters.enabled(self.db):
+                self._poster_worker()
+        threading.Thread(target=after, name="restauration", daemon=True).start()
+        return dict(info, restored=done)
+
     def config_admin(self, q, body):
         """{admin: actuel, new: nouveau ou "" pour retirer}"""
         self._admin(body)
@@ -3775,6 +3816,8 @@ ROUTES = {
     ("POST", "/api/config/test"): "config_test",
     ("POST", "/api/config/save"): "config_save",
     ("POST", "/api/config/admin"): "config_admin",
+    ("POST", "/api/backup/export"): "backup_export",
+    ("POST", "/api/backup/restore"): "backup_restore",
     ("GET", "/api/manual"): "manual_list",
     ("POST", "/api/manual/add"): "manual_add",
     ("POST", "/api/manual/import"): "manual_import",
