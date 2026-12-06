@@ -592,10 +592,46 @@ class Luciole:
         self._hl_cache = None
         return {"lang": lang}
 
+    def _newest(self, kind, n, fill=True):
+        """Les titres les plus récemment ajoutés, pris d'abord dans votre bouquet « Nouveautés » (sauf un bouquet
+        « VOST seulement »), puis dans les catégories « Nouveautés » des fournisseurs. fill : compléter avec le
+        reste du catalogue s'il en manque (le carrousel) ; sinon (les rangées de l'accueil), seulement le
+        bouquet ou les catégories « Nouveautés » quand il y en a. Un même titre chez deux fournisseurs : une fois."""
+        table, col = ("vod", "added") if kind == "vod" else ("series", "updated")
+        cats = [r["id"] for r in self.db.execute(
+            "SELECT id, name FROM categories WHERE kind=? AND src>0 AND hidden=0", (kind,)) if self._NEW_CAT.search(r["name"] or "")]
+        base = f"{visible(table)} AND id < ? AND {col} > 0"
+        mine = [r["id"] for r in self.db.execute(
+            "SELECT b.id, b.name FROM bouquets b LEFT JOIN bouquet_rule r ON r.bouquet = b.id "
+            "WHERE b.kind=? AND COALESCE(r.lang, 'all') != 'vost'", (kind,))
+                if self._NEW_CAT.search(r["name"] or "")]
+        own = (f"id < ? AND {col} > 0 AND {lock.sql(kind, 'cat')} AND id IN (SELECT chan FROM bouquet_items "
+               f"WHERE bouquet IN ({','.join('?' * len(mine))}))") if mine else None
+        steps = []
+        if own:
+            steps.append((own, [medias.BASE] + mine))
+        if cats and (fill or not own):
+            steps.append((base + f" AND cat IN ({','.join('?' * len(cats))})", [medias.BASE] + cats))
+        if fill or not steps:
+            steps.append((base, [medias.BASE]))
+        rows, seen = [], set()
+        for where, args in steps:
+            if len(rows) >= n:
+                break
+            for r in self.db.execute(f"SELECT * FROM {table} WHERE {where} ORDER BY {col} DESC LIMIT ?", args + [n * 8]):
+                k = title_key(r["name"])
+                if k in seen or not self._home_ok(r):
+                    continue
+                seen.add(k); rows.append(r)
+                if len(rows) >= n:
+                    break
+        return rows
+
+    NEW_ROW = 10
+
     def _recent_movies(self):
-        # les abonnements seulement : la médiathèque a sa propre entrée (Bibliothèque)
-        rows = [r for r in self.db.execute(f"SELECT * FROM vod WHERE {visible('vod')} AND id < ? ORDER BY added DESC LIMIT 120",
-                                           (medias.BASE,)) if self._home_ok(r)][:20]
+        # les 10 derniers films de votre bouquet « Nouveautés » (remix 84) ; la médiathèque a sa propre entrée
+        rows = self._newest("vod", self.NEW_ROW, fill=False)
         items = self._vod_items(rows)
         for it, r in zip(items[:4], rows[:4]):          # les quatre premiers passent en grand à l'accueil
             it["backdrop"] = self._hero_backdrop("vod", r, tmdb=True)
@@ -633,34 +669,7 @@ class Luciole:
         Films et séries alternés."""
         n = n or self.HERO_MAX
 
-        def pick(kind, table, col):
-            cats = [r["id"] for r in self.db.execute(
-                "SELECT id, name FROM categories WHERE kind=? AND src>0 AND hidden=0", (kind,)) if self._NEW_CAT.search(r["name"] or "")]
-            base = f"{visible(table)} AND id < ? AND {col} > 0"
-            # vos bouquets « Nouveautés » (par exemple celui qui réunit ceux des deux fournisseurs) passent d'abord,
-            # même si les catégories du fournisseur sont masquées
-            # (sauf un bouquet « VOST seulement » : le carrousel reste en version française quand on l'a séparée)
-            mine = [r["id"] for r in self.db.execute(
-                "SELECT b.id, b.name FROM bouquets b LEFT JOIN bouquet_rule r ON r.bouquet = b.id "
-                "WHERE b.kind=? AND COALESCE(r.lang, 'all') != 'vost'", (kind,))
-                    if self._NEW_CAT.search(r["name"] or "")]
-            own = (f"id < ? AND {col} > 0 AND {lock.sql(kind, 'cat')} AND id IN (SELECT chan FROM bouquet_items "
-                   f"WHERE bouquet IN ({','.join('?' * len(mine))}))") if mine else None
-            rows, seen = [], set()
-            for where, args in ((own, [medias.BASE] + mine) if own else (None, None),
-                                ((base + f" AND cat IN ({','.join('?' * len(cats))})"), [medias.BASE] + cats) if cats else (None, None),
-                                (base, [medias.BASE])):
-                if not where or len(rows) >= n:
-                    continue
-                for r in self.db.execute(f"SELECT * FROM {table} WHERE {where} ORDER BY {col} DESC LIMIT ?", args + [n * 8]):
-                    k = title_key(r["name"])
-                    if k in seen or not self._home_ok(r):
-                        continue
-                    seen.add(k); rows.append(r)
-                    if len(rows) >= n:
-                        break
-            return rows
-        movies, shows = pick("vod", "vod", "added"), pick("series", "series", "updated")
+        movies, shows = self._newest("vod", n), self._newest("series", n)
         out = []
         for i in range(max(len(movies), len(shows))):
             for kind, rows, col in (("movie", movies, "added"), ("series", shows, "updated")):
@@ -1888,9 +1897,7 @@ class Luciole:
                 "recent_channels": self._channels(recent),
                 "hero": self._hero(),
                 "recent_movies": self._recent_movies(),
-                "recent_series": self._series_items(
-                    [r for r in self.db.execute(f"SELECT * FROM series WHERE {visible('series')} AND id < ? "
-                                                "ORDER BY updated DESC LIMIT 120", (medias.BASE,)) if self._home_ok(r)][:20])}
+                "recent_series": self._series_items(self._newest("series", self.NEW_ROW, fill=False))}
 
     def _live_sql(self, cat, src=0):
         """Requête des chaînes d'une catégorie, d'un bouquet personnel ou de tout le direct.
