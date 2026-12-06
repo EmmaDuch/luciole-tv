@@ -1,5 +1,11 @@
 # Changements
 
+## Remix 80 (TV seule, 1.0.127) — l'affiche à la place du bandeau
+
+- Fiche d'un programme : quand TMDB trouve une affiche, elle remplace le bandeau du haut et s'affiche en grand
+  (150 × 225) à côté des infos (année, genres, note, distribution sur trois lignes) ; la place gagnée revient au
+  résumé. Sans affiche, le bandeau reste (image du guide, sinon fond TMDB).
+
 ## Remix 79 (TV seule, 1.0.126) — image du haut des fiches de programme
 
 - L'image du haut d'une fiche de programme se faisait écraser quand la fiche était bien remplie (fiche TMDB,

@@ -1069,6 +1069,12 @@ body.theme-menthe { --grid: #233D37; --grid2: #20322D; }
 .pd-art img { object-position: center 22%; }
 .panel.pd.rich .pd-art { height: 220px; }
 .panel.pd.rich .pd-plot { max-height: 200px; flex: 1 1 auto; min-height: 96px; }
+/* affiche TMDB à la place du bandeau : en grand à côté des infos, le résumé prend la place gagnée */
+.panel.pd.poster .pd-card { margin: 4px 0 18px; gap: 22px; }
+.panel.pd.poster .pd-card img { width: 150px; height: 225px; border-radius: 12px; }
+.panel.pd.poster .pd-ctx { padding-top: 4px; }
+.panel.pd.poster .pd-cast { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.panel.pd.poster .pd-plot { max-height: 330px; }
 .pd-card { display: flex; gap: 18px; align-items: flex-start; margin: -6px 0 16px; }
 .pd-card img { width: 84px; height: 126px; object-fit: cover; border-radius: 8px; flex: none; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 .pd-ctx { min-width: 0; }

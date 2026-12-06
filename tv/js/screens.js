@@ -73,9 +73,14 @@ function enrichProg(ov, p) {
     if (!c || !c.found || Router.overlays.indexOf(ov) < 0) return;
     var box = ov.el, meta = $('.pd-meta', box), plot = $('.pd-plot', box);
     if (!meta) return;
-    if (!$('.pd-art', box) && (c.backdrop || c.poster)) {
-      var art = el('<div class="pd-art"><img alt="" src="' + esc(API.img(c.backdrop || c.poster)) + '" onerror="this.parentNode.remove()"></div>');
-      box.insertBefore(art, box.firstChild);
+    // une affiche TMDB remplace le bandeau du haut : elle s'affiche en grand à côté des infos, et la place gagnée
+    // revient au résumé ; sans affiche, le bandeau (image du guide, sinon fond TMDB) reste
+    var oldArt = $('.pd-art', box);
+    if (c.poster) {
+      if (oldArt) oldArt.remove();
+      box.classList.add('poster');
+    } else if (!oldArt && c.backdrop) {
+      box.insertBefore(el('<div class="pd-art"><img alt="" src="' + esc(API.img(c.backdrop)) + '" onerror="this.parentNode.remove()"></div>'), box.firstChild);
     }
     box.classList.add('rich');
     var facts = [c.year, (c.genres || []).join(', '), c.rating ? '★ ' + String(c.rating).replace('.', LANG === 'en' ? '.' : ',') : '']
