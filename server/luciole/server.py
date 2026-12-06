@@ -2030,8 +2030,14 @@ class Luciole:
                                    f"JOIN {table} t ON t.id = i.chan WHERE i.bouquet = ? AND {shut} "
                                    f"ORDER BY {border} LIMIT ? OFFSET ?", (bid, limit, offset))
             return total, rows
-        where, args = ((f"WHERE {visible(kind)}", ()) if cat in ("all", "recent")
-                       else (f"WHERE cat = ? AND {visible(kind)}", (cat,)))
+        if cat in ("all", "recent"):
+            where, args = f"WHERE {visible(kind)}", ()
+        elif q.get("admin") == "1":
+            # Éditeur IPTV (« Ajouter des films ») : une catégorie masquée (non cochée) se parcourt aussi,
+            # pour en reprendre des titres dans un bouquet ; le verrou parental reste
+            where, args = f"WHERE cat = ? AND {lock.sql(kind, 'cat')}", (cat,)
+        else:
+            where, args = f"WHERE cat = ? AND {visible(kind)}", (cat,)
         total = self.db.execute(f"SELECT COUNT(*) FROM {table} {where}", args).fetchone()[0]
         rows = self.db.execute(f"SELECT * FROM {table} {where} ORDER BY {order} LIMIT ? OFFSET ?",
                                (*args, limit, offset))

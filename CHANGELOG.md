@@ -1,5 +1,12 @@
 # Changements
 
+## Remix 82 (serveur seul) — ajouter des titres d'une catégorie masquée
+
+- Éditeur IPTV › un bouquet de films ou de séries › « Ajouter des films / séries » : une catégorie du fournisseur
+  non cochée (masquée) affiche maintenant ses titres, pour en reprendre dans un bouquet sans fusion (par exemple
+  « TOP 100 » dans « TOP 100 TEST »). Le verrou parental reste appliqué.
+- Les titres y sont dans l'ordre du fournisseur (le classement d'un TOP 100 est gardé quand on coche tout).
+
 ## Remix 81 (TV seule, 1.0.128) — l'affiche tout de suite, sans voir le bandeau remplacé
 
 - Liste des chaînes du lecteur : la fiche TMDB du programme de la chaîne survolée est demandée d'avance (après

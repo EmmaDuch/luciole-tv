@@ -804,7 +804,7 @@
           var url = bqKind === 'live'
             ? '/api/channels/admin?cat=' + encodeURIComponent(sel.value || 'all') + '&q=' + encodeURIComponent(q.value)
             : (sel.value && sel.value !== 'all'
-                ? '/api/' + (bqKind === 'vod' ? 'vod' : 'series') + '?cat=' + encodeURIComponent(sel.value) + '&limit=200&sort=nom'
+                ? '/api/' + (bqKind === 'vod' ? 'vod' : 'series') + '?cat=' + encodeURIComponent(sel.value) + '&limit=200&sort=server&admin=1'
                 : '/api/search?q=' + encodeURIComponent(q.value));
           api('GET', url).then(function (res) {
             var list = bqKind === 'live' ? res
