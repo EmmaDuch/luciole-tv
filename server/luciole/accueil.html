@@ -480,6 +480,76 @@
   .dl-where { display:block; margin-top:2px; }
   .dl-where a { color:var(--accent); text-decoration:none; }
   .dl-where a:hover { text-decoration:underline; }
+
+  /* ---------- téléphone (remix 89) : une colonne, catégories en bandeau qui défile, lecteur en haut ---------- */
+  @media (max-width: 700px) {
+    .dhero { min-height:0; padding:28px 16px 24px; }
+    .dh-txt h1 { font-size:30px; }
+    .dh-logo { display:none; }
+    .pbar { width:160px; }
+    .sec { padding:0 14px; margin-top:26px; }
+    .sec-h h2 { font-size:17px; }
+    .rcards { grid-template-columns:minmax(0,1fr); }
+    .grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+    .card { padding:12px 14px; } .big { font-size:24px; }
+    .prow { grid-auto-columns:112px; gap:10px; }
+    .prow-a { display:none; }
+    footer { padding:24px 16px 0; }
+    .nhero { height:62vh; min-height:380px; }
+    .nh-txt { left:16px !important; right:16px; bottom:70px; }
+    .nh-txt h1 { font-size:28px !important; }
+    .nh-plot { -webkit-line-clamp:2; font-size:14px; }
+    .nh-dots { left:16px !important; bottom:36px; }
+    .nh-nav { display:none; }
+    .nh-bg.poster { background-size:cover; background-position:center 20%; }
+
+    /* catégories : un bandeau de pastilles qui défile de côté */
+    .live3, .vod2 { display:flex; flex-direction:column; height:auto; min-height:calc(100vh - 122px); }
+    .col { border-right:0; }
+    .col.cats { flex:none; border-bottom:1px solid rgba(255,255,255,.05); }
+    .col.cats .col-h { height:44px; }
+    .col.cats .list { display:flex; gap:6px; overflow-x:auto; overflow-y:hidden; padding:0 12px 10px; scrollbar-width:none; }
+    .col.cats .list::-webkit-scrollbar { display:none; }
+    .col.cats .cat { flex:none; width:auto; margin:0; padding:7px 12px; border:1px solid var(--line); border-radius:999px; background:var(--card); }
+    .col.cats .cat .nm { overflow:visible; }
+    .col.cats .cat.on { border-color:rgba(var(--accent-rgb),.55); }
+    .cfilter { margin:0 12px 10px; }
+    .vmain { overflow:visible; padding:14px 12px 80px; }
+    .vtop { flex-wrap:wrap; gap:8px; }
+    .vtop h1 { font-size:22px; }
+    .vtop input { order:5; margin-left:0; width:100%; box-sizing:border-box; }
+    .vtop select { margin-left:auto; }
+    .pgrid { grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:16px 10px; }
+    .pc .t { font-size:12.5px; }
+    .lchips { flex-wrap:nowrap; overflow-x:auto; }
+    .lchip { flex:none; }
+
+    /* direct : le lecteur en haut quand une chaîne joue, puis catégories et chaînes */
+    .col.player { order:-1; flex:none; position:sticky; top:62px; z-index:6; background:var(--bg); }
+    .col.player:has(#plbox[hidden]) { display:none; }
+    .pl-video { flex:none; aspect-ratio:16/9; }
+    .pl-info { padding:10px 12px 12px; gap:10px; flex-wrap:wrap; }
+    .pl-info .lg { width:40px; height:40px; }
+    .pl-info h3 { font-size:16px; }
+    .pl-acts { width:100%; flex-wrap:wrap; }
+    .col.chans { flex:1; }
+    .col.chans .list { overflow:visible; padding-bottom:80px; }
+
+    /* guide */
+    .gd-view { height:calc(100vh - 122px); }
+    .gd-top { gap:8px; padding-left:12px !important; padding-right:12px !important; }
+    .gd-corner, .gd-ch { width:120px !important; }
+    .gd-ch { padding:0 8px; gap:6px; }
+    .gd-ch .lg { width:34px; height:28px; }
+    .gd-ch .nm { font-size:12.5px; }
+
+    /* fiches */
+    .modal { padding:0; }
+    .sheet { border-radius:0; min-height:100%; }
+    .sh-hero { min-height:0; padding:70px 16px 20px; flex-direction:column; align-items:flex-start; gap:16px; }
+    .sh-poster { width:120px; }
+    .sh-body { padding:6px 16px 90px; }
+  }
 </style>
 <link rel="stylesheet" href="remix.css">
 </head>
@@ -1914,8 +1984,9 @@
       return '<div class="gd-row"><div class="gd-ch" data-ch="' + ci + '" title="' + esc(tr('Regarder')) + '"><span class="lg">' + (c.logo ? '<img src="' + esc(img(c.logo)) + '" alt="" loading="lazy">' : '') + '</span>' +
         '<span class="nm">' + esc(c.name) + '<small>' + esc(String(c.num || '')) + '</small></span></div><div class="gd-line" style="width:' + W + 'px">' + ps + '</div></div>';
     }).join('');
-    var nowLine = nowT > t0 && nowT < t0 + 86400 ? '<div class="gd-now" style="left:' + (210 + (nowT - t0) / 60 * G.px) + 'px"></div>' : '';
-    $('gdgrid').style.width = (210 + W) + 'px';
+    var CHW = window.matchMedia('(max-width: 700px)').matches ? 120 : 210;     // colonne des chaînes (téléphone : plus étroite)
+    var nowLine = nowT > t0 && nowT < t0 + 86400 ? '<div class="gd-now" style="left:' + (CHW + (nowT - t0) / 60 * G.px) + 'px"></div>' : '';
+    $('gdgrid').style.width = (CHW + W) + 'px';
     $('gdgrid').innerHTML = '<div class="gd-head"><div class="gd-corner"></div><div class="gd-ticks" style="width:' + W + 'px">' + ticks + '</div></div>' + rows + nowLine;
   }
   function gdScrollNow() {
