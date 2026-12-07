@@ -1166,7 +1166,15 @@
               box.append(mk('p', 'help', tr('Cliquez sur le bon titre.')));
               d.results.forEach(function (r) {
                 var b = mk('button', 'btn wide', (r.title || '') + (r.year ? ' (' + r.year + ')' : ''));
-                b.onclick = function () { chosen = r.id; $('dlg-ok').click(); };
+                b.onclick = function () {
+                  if (chosen) return;
+                  chosen = r.id;
+                  // on montre que le choix est pris en compte pendant que la fiche s'enregistre
+                  [].forEach.call(box.querySelectorAll('button'), function (x) { x.disabled = true; });
+                  b.textContent = tr('Enregistrement de « {t} »…', { t: (r.title || '') + (r.year ? ' (' + r.year + ')' : '') });
+                  b.classList.add('main');
+                  $('dlg-ok').click();
+                };
                 if (r.plot) b.title = r.plot;
                 box.append(b);
               });

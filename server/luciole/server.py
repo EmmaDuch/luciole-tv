@@ -1586,7 +1586,11 @@ class Luciole:
                 self.db.execute("INSERT OR REPLACE INTO media_match(path, tmdb, kind) VALUES (?,?, 'movie')",
                                 (f["path"], tmdb_id))
                 self.db.execute("UPDATE media_file SET matched=0, tmdb=? WHERE id=?", (tmdb_id, f["id"]))
-            medias.settle_movies(self.db, tm, force=False)
+            # seulement ce film (remix 94) : avant, toute la médiathèque était repassée et, avec des centaines de
+            # fichiers sans fiche, le choix semblait ne rien faire pendant de longues minutes
+            medias.group_movies(self.db)
+            g = self.db.execute("SELECT COALESCE(grp, id) FROM media_file WHERE id=?", (f["id"],)).fetchone()[0]
+            medias.publish_movies(self.db, tm, True, only=[g])
             custom.apply(self.db)
         else:
             show = to_int(body.get("show"))
@@ -1594,7 +1598,7 @@ class Luciole:
                 raise ApiError(404, "série inconnue")
             with self.db:
                 self.db.execute("UPDATE media_show SET tmdb=?, matched=0 WHERE id=?", (tmdb_id, show))
-            medias.publish_shows(self.db, tm, force=True)
+            medias.publish_shows(self.db, tm, force=True, only=[show])
         return {"ok": True}
 
     def items_admin(self, q):

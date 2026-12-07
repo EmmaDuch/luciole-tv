@@ -1039,10 +1039,13 @@ def publish_movies(db, tmdb, force=False, only=None):
     return done, miss
 
 
-def publish_shows(db, tmdb, force=False):
-    """Même chose pour les séries : une fiche par série, les épisodes depuis les fichiers."""
+def publish_shows(db, tmdb, force=False, only=None):
+    """Même chose pour les séries : une fiche par série, les épisodes depuis les fichiers.
+    only : seulement ces séries (« Corriger la fiche » ne refait pas toute la médiathèque)."""
     done = miss = 0
-    for show in [dict(r) for r in db.execute("SELECT * FROM media_show")]:
+    shows = db.execute("SELECT * FROM media_show" + (" WHERE id IN (%s)" % ",".join("?" * len(only)) if only else ""),
+                       list(only or ()))
+    for show in [dict(r) for r in shows]:
         files = [dict(r) for r in db.execute(
             "SELECT * FROM media_file WHERE show=? ORDER BY season, episode", (show["id"],))]
         if not files:
