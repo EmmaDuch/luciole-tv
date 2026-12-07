@@ -2389,7 +2389,7 @@ class Luciole:
     def search(self, q):
         term = norm(q.get("q", "")).strip()
         if len(term) < 2:
-            return {"live": [], "vod": [], "series": []}
+            return {"live": [], "progs": [], "vod": [], "series": []}
         like = "%" + term.replace("%", "").replace("_", "") + "%"
         start = term.replace("%", "").replace("_", "") + "%"
         loose = "%" + simp(term) + "%"         # « 28 jours » trouve aussi « 28.Jours.Plus.Tard »
@@ -2413,8 +2413,74 @@ class Luciole:
                                    f"AND {lock.sql(table)} AND {sep}"
                                    f" ORDER BY {first}(norm LIKE ?) DESC, {order} LIMIT {limit}", (like, loose, start))
         return {"live": self._channels(q_("live", "", "num, src", 20)),
+                "progs": self._search_progs(like, loose, sep, mine),
                 "vod": self._vod_items(q_("vod", "", "added DESC", 60)),
                 "series": self._series_items(q_("series", "", "updated DESC", 60))}
+
+    def _search_progs(self, like, loose, sep, mine, limit=40):
+        """Programmes du guide dont le titre correspond (remix 93) : en cours et à venir (7 jours), puis ceux déjà
+        passés qu'une chaîne avec replay garde encore. Chaque programme une fois, sur une de vos chaînes."""
+        t = now()
+        # les titres distincts du guide, simplifiés une fois pour toutes (quelques milliers pour des centaines de
+        # milliers de programmes) : la recherche reste rapide à chaque lettre tapée
+        cache = self.__dict__.setdefault("_epg_titles", {})
+        if len(cache) > 300000:
+            cache.clear()
+        a, b = like.strip("%").lower(), loose.strip("%")
+        hits = []
+        for (title,) in self.db.execute("SELECT DISTINCT title FROM epg WHERE stop > ? AND start < ?",
+                                        (t - 7 * 86400, t + 7 * 86400)):
+            if not title:
+                continue
+            sv = cache.get(title)
+            if sv is None:
+                sv = cache[title] = simp(title)
+            if (a and a in title.lower()) or (b and b in sv):
+                hits.append(title)
+                if len(hits) >= 300:
+                    break
+        if not hits:
+            return []
+        rows = []
+        for i in range(0, len(hits), 300):
+            chunk = hits[i:i + 300]
+            rows += list(self.db.execute(
+                f"SELECT channel, start, stop, title, descr, icon, categ FROM epg WHERE stop > ? AND start < ? "
+                f"AND title IN ({','.join('?' * len(chunk))})", (t - 7 * 86400, t + 7 * 86400, *chunk)))
+        rows.sort(key=lambda r: (r["stop"] <= t, r["start"]))
+        rows = rows[:400]
+        if not rows:
+            return []
+        keys = sorted({r["channel"] for r in rows})
+        chans = {}
+        for i in range(0, len(keys), 400):
+            chunk = keys[i:i + 400]
+            ph = ",".join("?" * len(chunk))
+            # vos chaînes : d'un bouquet d'abord, puis les catégories cochées ; une seule par chaîne du guide
+            for r in self.db.execute(
+                    f"SELECT * FROM live WHERE COALESCE(NULLIF(epg_key, ''), epg_id) IN ({ph}) "
+                    f"AND ({visible('live')} OR {mine}) AND {lock.sql('live')} AND {sep} "
+                    f"ORDER BY ({mine}) DESC, archive DESC, num", chunk):
+                k = r["epg_key"] or r["epg_id"]
+                chans.setdefault(k, r)
+        out, seen, objs = [], set(), {}
+        for r in rows:
+            ch = chans.get(r["channel"])
+            if ch is None or (r["channel"], r["start"]) in seen:
+                continue
+            past = r["stop"] <= t
+            if past and not (ch["archive"] and r["start"] >= t - (ch["archive_days"] or 0) * 86400):
+                continue                      # passé, et pas (ou plus) en replay
+            seen.add((r["channel"], r["start"]))
+            out.append((r, ch))
+            if len(out) >= limit:
+                break
+        for c in self._channels({ch["id"]: ch for _, ch in out}.values()):
+            objs[c["id"]] = c
+        return [{"start": r["start"], "stop": r["stop"], "title": r["title"], "desc": r["descr"],
+                 "image": self.img(r["icon"], 480), "categ": r["categ"] or "", "channel": objs[ch["id"]],
+                 "state": "past" if r["stop"] <= t else ("now" if r["start"] <= t else "next")}
+                for r, ch in out if ch["id"] in objs]
 
     # ---------- code parental ----------
     # ---------- configuration (onglet Configuration de la page web) ----------
