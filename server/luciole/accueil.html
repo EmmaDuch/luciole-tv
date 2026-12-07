@@ -550,6 +550,14 @@
     .sh-poster { width:120px; }
     .sh-body { padding:6px 16px 90px; }
   }
+  .srch { padding-top:26px; }
+  .sr-head { padding:0 64px 0 160px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+  .sr-head h1 { margin:0; font-size:26px; }
+  .sr-head .lchips { margin:0; }
+  .sr-head .lchip b { margin-left:6px; opacity:.6; font-weight:600; }
+  .srch .pgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:22px 16px; }
+  .sr-none { padding:40px; }
+  @media (max-width: 700px) { .sr-head { padding:0 14px; } .sr-head h1 { font-size:21px; } .srch .pgrid { grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:16px 10px; } }
 </style>
 <link rel="stylesheet" href="remix.css">
 </head>
@@ -557,7 +565,7 @@
 <header class="topbar">
   <button class="back" id="gback" aria-label="Retour"></button>
   <label class="gsearch"><span class="si"></span><span class="chip" id="gchip" hidden></span>
-    <input id="gq" type="search" placeholder="Rechercher une chaîne…" aria-label="Rechercher une chaîne" autocomplete="off"><kbd>Ctrl+K</kbd></label>
+    <input id="gq" type="search" placeholder="Rechercher une chaîne, un film, une série…" aria-label="Rechercher une chaîne, un film, une série" autocomplete="off"><kbd>Ctrl+K</kbd></label>
   <span class="grow"></span>
   <button class="pbtn ghost" id="lockbtn" hidden title="Refermer les bouquets verrouillés">🔓 <span>Refermer</span></button>
   <select id="pref-theme" aria-label="Thème"><option value="luciole">Thème Luciole</option><option value="ambre">Thème Ambre</option><option value="ocean">Thème Océan</option><option value="violet">Thème Violet</option><option value="corail">Thème Corail</option><option value="menthe">Thème Menthe</option></select>
@@ -657,6 +665,15 @@
     <div class="dl-list" id="dllist"></div>
   </div>
   <!-- ================= GUIDE TV EN GRILLE ================= -->
+  <div class="dash srch" id="v-search" hidden>
+    <div class="sr-head"><h1 id="sr-title">Recherche</h1>
+      <div class="lchips" id="sr-chips"><button class="lchip on" data-f="all">Tout</button><button class="lchip" data-f="live">TV en direct <b></b></button>
+        <button class="lchip" data-f="vod">Films <b></b></button><button class="lchip" data-f="series">Séries <b></b></button></div></div>
+    <section class="sec" id="sr-live"><div class="sec-h"><h2>TV en direct</h2><span class="badge-n"></span></div><div class="rcards"></div></section>
+    <section class="sec" id="sr-vod"><div class="sec-h"><h2>Films</h2><span class="badge-n"></span></div><div class="pgrid"></div></section>
+    <section class="sec" id="sr-series"><div class="sec-h"><h2>Séries</h2><span class="badge-n"></span></div><div class="pgrid"></div></section>
+    <div class="empty sr-none" id="sr-none" hidden>Rien trouvé.</div>
+  </div>
   <div class="vmain gd-view" id="v-guide" hidden>
     <div class="vtop gd-top"><h1>Guide TV</h1>
       <select class="gd-sel" id="gdcat" aria-label="Catégorie"></select>
@@ -1901,22 +1918,53 @@
     idleT = setTimeout(function () { if (!pw.paused()) m.classList.add('idle'); }, 2500);      // en pause, la barre reste
   });
 
-  /* ----- recherche (barre du haut) ----- */
-  var st;
+  /* ----- recherche (barre du haut) : chaînes, films et séries ensemble (remix 92) ----- */
+  var st, SR = { q: '', f: 'all', back: '', req: 0, data: null };
   $('gq').oninput = function () {
     clearTimeout(st);
     var q = this.value.trim();
     st = setTimeout(function () {
       if (q.length < 2) {
-        if (searchQ) { searchQ = ''; $('gchip').hidden = true; renderCats(); loadChans(); }
+        if (SR.q) { SR.q = ''; if (location.hash === '#recherche') location.hash = SR.back || ''; }
         return;
       }
-      searchQ = q; $('gchip').hidden = false; $('gchip').textContent = tr('TV en direct');
-      if (location.hash !== '#live') { location.hash = '#live'; return; }
-      doSearch(q);
+      SR.q = q;
+      if (location.hash !== '#recherche') { SR.back = location.hash; location.hash = '#recherche'; return; }
+      srLoad();
     }, 280);
   };
-
+  $('gq').addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && this.value) { e.stopPropagation(); this.value = ''; this.oninput(); }
+  });
+  function srDraw() {
+    var d = SR.data; if (!d) return;
+    var n = { live: d.live.length, vod: d.vod.length, series: d.series.length };
+    ['live', 'vod', 'series'].forEach(function (k) {
+      var sec = $('sr-' + k), on = SR.f === 'all' || SR.f === k;
+      sec.hidden = !on || !n[k];
+      sec.querySelector('.badge-n').textContent = n[k];
+      if (k === 'live') cards(sec.querySelector('.rcards'), d.live, '');
+      else sec.querySelector('.pgrid').innerHTML = d[k].map(posterCard).join('');
+      $('sr-chips').querySelector('[data-f="' + k + '"] b').textContent = n[k];
+    });
+    [].forEach.call($('sr-chips').children, function (b) { b.classList.toggle('on', b.getAttribute('data-f') === SR.f); });
+    var none = SR.f === 'all' ? !(n.live + n.vod + n.series) : !n[SR.f];
+    $('sr-none').hidden = !none;
+    $('sr-none').textContent = tr('Rien trouvé pour « {q} ».', { q: SR.q });
+  }
+  function srLoad() {
+    var q = SR.q, my = ++SR.req;
+    $('sr-title').textContent = tr('Résultats pour « {q} »', { q: q });
+    document.title = 'Luciole – ' + tr('Recherche');
+    return api('GET', '/api/search?q=' + encodeURIComponent(q)).then(function (d) {
+      if (my !== SR.req) return;
+      SR.data = d; srDraw();
+    }).catch(function (e) { if (my === SR.req) { $('sr-none').hidden = false; $('sr-none').textContent = e.message; } });
+  }
+  $('sr-chips').onclick = function (e) {
+    var b = e.target.closest('[data-f]'); if (!b) return;
+    SR.f = b.getAttribute('data-f'); srDraw();
+  };
 
   /* ================= guide TV en grille : chaînes en lignes, heures en colonnes ================= */
   var G = { cat: null, day: null, data: null, marks: {}, px: 4 };          // px : pixels par minute
@@ -2099,8 +2147,12 @@
   function route() {
     var h = location.hash.replace('#', '');
     var live = h === 'live' || h === 'fav' || h === 'replay', vod = h === 'films' || h === 'series', lib = h === 'lib', dl = h === 'dl', rec = h === 'rec', gd = h === 'guide';
-    $('v-dash').hidden = live || vod || lib || dl || rec || gd; $('v-live').hidden = !live; $('v-vod').hidden = !vod; $('v-lib').hidden = !lib;
-    $('v-dl').hidden = !dl; $('v-rec').hidden = !rec; $('v-guide').hidden = !gd;
+    var sr = h === 'recherche' && !!SR.q;
+    if (h === 'recherche' && !SR.q) { location.hash = ''; return; }
+    if (!sr && h !== 'recherche' && SR.q) { SR.q = ''; $('gq').value = ''; }    // on quitte la recherche : la barre se vide
+    $('v-dash').hidden = live || vod || lib || dl || rec || gd || sr; $('v-live').hidden = !live; $('v-vod').hidden = !vod; $('v-lib').hidden = !lib;
+    $('v-dl').hidden = !dl; $('v-rec').hidden = !rec; $('v-guide').hidden = !gd; $('v-search').hidden = !sr;
+    if (sr) { if (playing) stop(); clearInterval(dlTimer); return srLoad(); }
     if (gd) { document.title = 'Luciole – ' + tr('Guide TV'); if (playing) stop(); clearInterval(dlTimer); return gdRoute(); }
     clearInterval(dlTimer);
     if (dl) { document.title = 'Luciole – ' + tr('Téléchargements'); if (playing) stop(); loadDl(); dlTimer = setInterval(loadDl, 3000); return; }

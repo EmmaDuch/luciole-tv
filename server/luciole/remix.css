@@ -194,7 +194,15 @@ html.theme-menthe { --bg:#1A2225; --rail:#131A1C; --panel:#1F292C; --card:#232E3
   .rail a[data-tip]:hover::after { display:none; }
   .topbar { left:0; padding:0 10px; gap:8px; }
   .topbar select { max-width:120px; }
-  .gsearch { display:none; }
+  /* recherche : une loupe qui s'ouvre sur toute la largeur de la barre (remix 92) */
+  .gsearch { flex:none; width:42px; padding:0; justify-content:center; gap:8px; cursor:pointer; }
+  .gsearch .si { flex:none; display:flex; }
+  .gsearch .si svg { width:19px; height:19px; }
+  .gsearch input { opacity:0; flex:0 0 0; width:0; }
+  .gsearch kbd, .gsearch .chip { display:none; }
+  .gsearch:focus-within, .gsearch:has(input:not(:placeholder-shown)) {
+    position:absolute; left:56px; right:10px; width:auto; z-index:5; background:var(--card); justify-content:flex-start; padding:0 10px 0 12px; }
+  .gsearch:focus-within input, .gsearch:has(input:not(:placeholder-shown)) input { opacity:1; flex:1; width:auto; }
   .topbar .grow { flex:1; }
   .page { margin-left:0; padding-bottom:64px; }
   .setlayout { grid-template-columns:minmax(0,1fr) !important; }

@@ -64,6 +64,8 @@ var EN = {
   'vérifie tout, garde l\'ancienne version et redémarre le serveur.': 'checks everything, keeps the previous version and restarts the server.',
   'Cette page montre l\'état de chaque abonnement. Pour en ajouter, en modifier ou en retirer : onglet': 'This page shows the state of each subscription. To add, edit or remove one: tab',
   'Ajouter un abonnement': 'Add a subscription',
+  'Rechercher une chaîne, un film, une série…': 'Search a channel, a movie, a series…', 'Rechercher une chaîne, un film, une série': 'Search a channel, a movie, a series',
+  'Recherche': 'Search', 'Tout': 'All', 'Résultats pour « {q} »': 'Results for “{q}”', 'Rien trouvé pour « {q} ».': 'Nothing found for “{q}”.', 'Rien trouvé.': 'Nothing found.',
   'Ou le taper depuis un téléphone (code QR)…': 'Or type it on a phone (QR code)…', 'Ajouter depuis un téléphone': 'Add from a phone',
   'Scannez ce code avec l’appareil photo du téléphone (même réseau que le serveur), puis choisissez Xtream ou M3U.': 'Scan this code with the phone camera (same network as the server), then choose Xtream or M3U.',
   'En attente du téléphone…': 'Waiting for the phone…', 'Téléphone connecté : saisie en cours…': 'Phone connected: typing in progress…',
