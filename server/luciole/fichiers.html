@@ -5,10 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Luciole · Fichiers</title>
+<script>/* même thème que les autres pages (remix 91), appliqué avant l'affichage */
+  try { document.documentElement.className = 'theme-' + (JSON.parse(localStorage.getItem('luciole.web.theme')) || 'luciole'); }
+  catch (e) { document.documentElement.className = 'theme-luciole'; }
+  // thème changé dans un autre onglet (accueil, réglages) : suivi tout de suite
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'luciole.web.theme') try { document.documentElement.className = 'theme-' + (JSON.parse(e.newValue) || 'luciole'); } catch (x) { /* */ }
+  });</script>
+<style>
+  :root { --bg:#1E2221; --rail:#171B18; --panel:#242927; --card:#292F2D; --card2:#303734; --line:#3A423F;
+          --txt:#EEF2EF; --soft:#B4BDB8; --muted:#86918B; --accent:#B6F23A; --accent-rgb:182,242,58; --on-accent:#0F1A02; --red:#FF6B72; }
+  html.theme-luciole { --bg:#1E2221; --rail:#171B18; --panel:#242927; --card:#292F2D; --card2:#303734; --line:#3A423F; --accent:#B6F23A; --accent-rgb:182,242,58; --on-accent:#0F1A02; }
+  html.theme-ambre { --bg:#202121; --rail:#191918; --panel:#272727; --card:#2B2C2D; --card2:#333435; --line:#3E3F3F; --accent:#F5B544; --accent-rgb:245,181,68; --on-accent:#1A1204; }
+  html.theme-ocean { --bg:#1B2126; --rail:#14191E; --panel:#20272E; --card:#242D35; --card2:#2B343E; --line:#343F4A; --accent:#4CB8F5; --accent-rgb:76,184,245; --on-accent:#04121C; }
+  html.theme-violet { --bg:#1E1F27; --rail:#17181E; --panel:#24252F; --card:#282B35; --card2:#30323E; --line:#3A3C4B; --accent:#B18CFF; --accent-rgb:177,140,255; --on-accent:#140A2A; }
+  html.theme-corail { --bg:#201F22; --rail:#19171A; --panel:#272529; --card:#2C2A2F; --card2:#343137; --line:#3E3B42; --accent:#FF7A6B; --accent-rgb:255,122,107; --on-accent:#2A0905; }
+  html.theme-menthe { --bg:#1A2225; --rail:#131A1C; --panel:#1F292C; --card:#232E32; --card2:#2A363B; --line:#334146; --accent:#3EE0B8; --accent-rgb:62,224,184; --on-accent:#03201A; }
+</style>
 <style>
   /* Gestionnaire de fichiers : page sans lien dans le menu, protégée par un code (remix 45) */
-  :root { --bg:#1E2221; --rail:#171B18; --panel:#242927; --card:#292F2D; --card2:#303734; --line:#3A423F;
-          --txt:#EEF2EF; --soft:#B4BDB8; --muted:#86918B; --accent:#BEF264; --accent-rgb:190,242,100; --red:#FF6B72; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   .root svg, .pick svg, td svg { width:18px; height:18px; flex:none; }
@@ -18,7 +33,7 @@
   .btn { height:36px; padding:0 14px; border:1px solid var(--line); border-radius:10px; background:var(--card); cursor:pointer;
          display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
   .btn:hover { border-color:rgba(var(--accent-rgb),.6); }
-  .btn.pri { background:var(--accent); color:#10140f; border-color:var(--accent); font-weight:700; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:700; }
   .btn.red { color:var(--red); }
   .btn:disabled { opacity:.4; cursor:default; }
   .btn svg, .ic svg { width:18px; height:18px; }
@@ -93,7 +108,7 @@
   .viewer { width:min(1200px, 96vw); max-height:92vh; padding:14px; }
   .viewer video, .viewer img { max-width:100%; max-height:76vh; border-radius:10px; background:#000; display:block; margin:0 auto; }
   .textv { width:min(1000px, 96vw); }
-  pre.txt { margin:0; max-height:70vh; overflow:auto; padding:16px; border-radius:10px; background:#111513; border:1px solid var(--line);
+  pre.txt { margin:0; max-height:70vh; overflow:auto; padding:16px; border-radius:10px; background:var(--rail); border:1px solid var(--line);
             font:13px/1.45 ui-monospace, "DejaVu Sans Mono", Consolas, monospace; white-space:pre; tab-size:4; color:#DDE3DF; }
   pre.txt.wrap { white-space:pre-wrap; word-break:break-word; }
   pre.txt.nfo { line-height:1.15; font-size:12.5px; }   /* les cadres ASCII art des .nfo se raccordent */
