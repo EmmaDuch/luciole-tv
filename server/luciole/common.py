@@ -11,7 +11,7 @@ import urllib.parse
 
 CONFIG_PATH = os.environ.get("LUCIOLE_CONFIG", "/etc/luciole/config.toml")
 
-XTREAM_DEFAULTS = {"nom": "", "id": "", "server": "", "username": "", "password": "", "epg_url": "",
+XTREAM_DEFAULTS = {"nom": "", "id": "", "type": "xtream", "m3u": "", "server": "", "username": "", "password": "", "epg_url": "",
                    "live_format": "ts", "replay_format": "path", "replay_timezone": "", "decalage": 0,
                    "lettre": "", "couleur": ""}
 
@@ -57,8 +57,14 @@ def _providers(raw):
         x = dict(XTREAM_DEFAULTS)
         x.update(entry or {})
         where = "config.toml, serveur n°%d" % i
+        x["type"] = "m3u" if str(x.get("type") or "").lower() == "m3u" else "xtream"
+        if x["type"] == "m3u":                 # liste M3U (remix 88) : son adresse suffit
+            x["m3u"] = str(x.get("m3u") or "").strip()
+            if not x["m3u"]:
+                raise SystemExit(where + " : renseignez l'adresse de la liste (m3u)")
+            x["server"] = x["m3u"]
         x["server"] = str(x["server"]).strip().rstrip("/")
-        if not x["server"] or not x["username"]:
+        if not x["server"] or (x["type"] == "xtream" and not x["username"]):
             raise SystemExit(where + " : renseignez server, username et password")
         if x["replay_format"] not in ("path", "php"):
             raise SystemExit(where + " : replay_format doit valoir \"path\" ou \"php\"")
@@ -67,7 +73,7 @@ def _providers(raw):
         # l'id relie les chaînes, favoris et historique à cet abonnement : il ne doit pas changer.
         # Sans id, on prend l'adresse du fournisseur, qui ne bouge pas quand on ajoute un abonnement.
         host = urllib.parse.urlsplit(x["server"] if "://" in x["server"] else "http://" + x["server"])
-        x["id"] = _slug(x["id"]) or _slug(host.netloc) or "serveur-%d" % i
+        x["id"] = _slug(x["id"]) or _slug(host.netloc + ("-m3u" if x["type"] == "m3u" else "")) or "serveur-%d" % i
         x["nom"] = str(x["nom"] or "").strip() or (host.hostname or "Abonnement %d" % i)
         if x["id"] in seen:
             raise SystemExit(where + " : l'id « %s » est déjà pris par un autre serveur" % x["id"])
@@ -82,6 +88,8 @@ def _providers(raw):
 def is_example(entry):
     """Le bloc [[xtream]] tel que l'installation l'écrit, pas encore rempli."""
     e = entry or {}
+    if str(e.get("type") or "") == "m3u":
+        return "adresse-du-fournisseur" in str(e.get("m3u") or "")
     return "adresse-du-fournisseur" in str(e.get("server") or "") or str(e.get("username") or "") == "votre_identifiant"
 
 

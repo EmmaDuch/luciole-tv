@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import UA, __version__, relay, artwork, backups, sauvegarde, downloads, files, fusion, posters, progs, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
+from . import UA, __version__, m3u, relay, artwork, backups, sauvegarde, downloads, files, fusion, posters, progs, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
 from .common import CONFIG_PATH, connect, load_config, merge_hosts, norm, now, simp, title_key, to_float, to_int, year_of
 from .filters import visible
 from .images import ImageCache
@@ -580,17 +580,47 @@ class Luciole:
             self._hl_cache = (self._home_lang(), now())
         return self._hl_cache[0] == "all" or not fusion.is_vost(r)
 
+    def _home_bq(self):
+        """Bouquets surveillés pour l'accueil, choisis dans Réglages (remix 88) : {"vod": [ids], "series": [ids]} ;
+        une liste vide (ou absente) : le choix automatique, vos bouquets dont le nom contient « Nouveautés »."""
+        r = self.db.execute("SELECT v FROM meta WHERE k='home_bq'").fetchone()
+        try:
+            d = json.loads(r["v"]) if r else {}
+        except ValueError:
+            d = {}
+        return {k: [to_int(i) for i in (d.get(k) or []) if to_int(i)] for k in ("vod", "series")}
+
     def home_prefs(self, q):
-        return {"lang": self._home_lang()}
+        chosen = self._home_bq()
+        choices = {}
+        for kind in ("vod", "series"):
+            choices[kind] = [{"id": r["id"], "name": r["name"], "count": r["n"], "vost": r["lang"] == "vost",
+                              "auto": bool(self._NEW_CAT.search(r["name"] or "")) and r["lang"] != "vost"}
+                             for r in self.db.execute(
+                                 "SELECT b.id, b.name, COALESCE(r.lang, 'all') AS lang, "
+                                 "(SELECT COUNT(*) FROM bouquet_items i WHERE i.bouquet = b.id) AS n "
+                                 "FROM bouquets b LEFT JOIN bouquet_rule r ON r.bouquet = b.id WHERE b.kind=? "
+                                 "ORDER BY b.pos, b.name", (kind,))]
+        return {"lang": self._home_lang(), "bouquets": chosen, "choices": choices}
 
     def home_prefs_set(self, q, body):
-        lang = body.get("lang")
-        if lang not in self.HOME_LANGS:
-            raise ApiError(400, "langue inconnue")
-        with self.db:
-            self.db.execute("INSERT OR REPLACE INTO meta VALUES ('home_lang', ?)", (lang,))
-        self._hl_cache = None
-        return {"lang": lang}
+        if "lang" in body:
+            lang = body.get("lang")
+            if lang not in self.HOME_LANGS:
+                raise ApiError(400, "langue inconnue")
+            with self.db:
+                self.db.execute("INSERT OR REPLACE INTO meta VALUES ('home_lang', ?)", (lang,))
+            self._hl_cache = None
+        if isinstance(body.get("bouquets"), dict):
+            cur = self._home_bq()
+            for kind in ("vod", "series"):
+                if kind in body["bouquets"]:
+                    ids = [to_int(i) for i in body["bouquets"][kind] or []]
+                    ok = {r["id"] for r in self.db.execute("SELECT id FROM bouquets WHERE kind=?", (kind,))}
+                    cur[kind] = [i for i in ids if i in ok]
+            with self.db:
+                self.db.execute("INSERT OR REPLACE INTO meta VALUES ('home_bq', ?)", (json.dumps(cur),))
+        return self.home_prefs(q)
 
     def _newest(self, kind, n, fill=True):
         """Les titres les plus récemment ajoutés, pris d'abord dans votre bouquet « Nouveautés » (sauf un bouquet
@@ -601,10 +631,15 @@ class Luciole:
         cats = [r["id"] for r in self.db.execute(
             "SELECT id, name FROM categories WHERE kind=? AND src>0 AND hidden=0", (kind,)) if self._NEW_CAT.search(r["name"] or "")]
         base = f"{visible(table)} AND id < ? AND {col} > 0"
-        mine = [r["id"] for r in self.db.execute(
-            "SELECT b.id, b.name FROM bouquets b LEFT JOIN bouquet_rule r ON r.bouquet = b.id "
-            "WHERE b.kind=? AND COALESCE(r.lang, 'all') != 'vost'", (kind,))
-                if self._NEW_CAT.search(r["name"] or "")]
+        mine = [i for i in self._home_bq()[kind]
+                if self.db.execute("SELECT 1 FROM bouquets WHERE id=? AND kind=?", (i, kind)).fetchone()]
+        if mine:                            # vos bouquets choisis dans Réglages › Serveur › Accueil
+            cats = []
+        else:                               # automatique : ceux dont le nom contient « Nouveautés »
+            mine = [r["id"] for r in self.db.execute(
+                "SELECT b.id, b.name FROM bouquets b LEFT JOIN bouquet_rule r ON r.bouquet = b.id "
+                "WHERE b.kind=? AND COALESCE(r.lang, 'all') != 'vost'", (kind,))
+                    if self._NEW_CAT.search(r["name"] or "")]
         own = (f"id < ? AND {col} > 0 AND {lock.sql(kind, 'cat')} AND id IN (SELECT chan FROM bouquet_items "
                f"WHERE bouquet IN ({','.join('?' * len(mine))}))") if mine else None
         steps = []
@@ -2402,6 +2437,21 @@ class Luciole:
         """Teste un abonnement avant d'enregistrer ; sans mot de passe saisi, on prend celui du fichier."""
         self._admin(body)
         e = body.get("xtream") or {}
+        if str(e.get("type") or "") == "m3u":            # liste M3U (remix 88) : on la lit et on compte
+            url = str(e.get("m3u") or "").strip()
+            if not url:
+                before = config_edit.read_raw(CONFIG_PATH).get("xtream") or []
+                j = to_int(e.get("_was"), -1)
+                url = str(before[j].get("m3u") or "") if 0 <= j < len(before) else ""
+            if not url:
+                raise ApiError(400, "adresse de la liste nécessaire")
+            if "://" not in url:
+                url = "http://" + url
+            try:
+                info = m3u.M3u({"m3u": url, "id": "test"}, timeout=30).login()
+            except XtreamError as ex:
+                return {"ok": False, "error": str(ex)}
+            return {"ok": True, "m3u": info["m3u"], "xtream": bool(m3u.is_xtream_link(url))}
         x = {"server": str(e.get("server") or "").strip().rstrip("/"), "username": str(e.get("username") or "").strip(),
              "password": str(e.get("password") or ""), "live_format": "ts"}
         if not x["password"]:
@@ -4000,6 +4050,8 @@ def make_handler(app):
                 self._json(200, result)
             except ApiError as e:
                 self._json(e.status, {"error": str(e)})
+            except XtreamError as e:                # fournisseur (ou liste M3U) injoignable
+                self._json(502, {"error": str(e)})
             except ValueError:
                 self._json(400, {"error": "JSON invalide"})
             except Exception:

@@ -27,7 +27,7 @@ FIELDS = {
     "medias": ("tmdb_key", "langue", "timeout", "tvdb_key", "tvdb_pin"),
 }
 SECRETS = {("medias", "tmdb_key"), ("medias", "tvdb_key"), ("medias", "tvdb_pin")}
-XT_FIELDS = ("nom", "id", "server", "username", "password", "live_format", "epg_url", "replay_format",
+XT_FIELDS = ("nom", "id", "type", "m3u", "server", "username", "password", "live_format", "epg_url", "replay_format",
              "replay_timezone", "decalage", "lettre", "couleur")
 ADMIN_KEY = "admin_pw"
 
@@ -65,8 +65,12 @@ def public(path):
     for x in subs:
         e = dict(XTREAM_DEFAULTS)
         e.update(x or {})
-        view = {k: e.get(k) for k in XT_FIELDS if k != "password"}
+        view = {k: e.get(k) for k in XT_FIELDS if k not in ("password", "m3u")}
         view["password_set"] = bool(e.get("password"))
+        view["m3u_set"] = bool(e.get("m3u"))          # l'adresse d'une liste porte souvent identifiant et mot de passe
+        view["type"] = "m3u" if str(e.get("type") or "") == "m3u" else "xtream"
+        if view["type"] == "m3u":
+            view["server"] = ""
         view["exemple"] = is_example(x)
         view["_was"] = len(out["xtream"])
         out["xtream"].append(view)
@@ -108,11 +112,24 @@ def merge(raw, body):
             j = to_int(e.get("_was"), -1)                  # sa place dans le fichier lu (-1 : nouveau)
             prev = before[j] if 0 <= j < len(before) else {}
             x = copy.deepcopy(prev)                        # garde les clés inconnues de la page
+            m3u = str(e.get("type") or "") == "m3u"
             for k in XT_FIELDS:
-                if k == "password":
+                if k in ("password", "m3u"):
                     continue
                 if k in e and e[k] is not None:
                     x[k] = _coerce(e[k], XTREAM_DEFAULTS[k])
+            if m3u:                                        # liste M3U : seulement son adresse (secrète)
+                x["type"] = "m3u"
+                if e.get("m3u"):
+                    x["m3u"] = str(e["m3u"]).strip()
+                elif not prev.get("m3u"):
+                    raise ConfigError("abonnement n°%d : adresse de la liste M3U manquante" % i)
+                for k in ("server", "username", "password", "live_format", "replay_format", "replay_timezone"):
+                    x.pop(k, None)
+                subs.append({k: v for k, v in x.items() if v not in ("", None) or k == "m3u"})
+                continue
+            x.pop("type", None)
+            x.pop("m3u", None)
             if e.get("password"):
                 x["password"] = str(e["password"])
             elif not prev.get("password"):

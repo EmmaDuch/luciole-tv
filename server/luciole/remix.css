@@ -182,3 +182,27 @@ html.theme-menthe { --bg:#1A2225; --rail:#131A1C; --panel:#1F292C; --card:#232E3
   background-image:linear-gradient(180deg, rgba(var(--accent-rgb), .06) 0%, rgba(var(--accent-rgb), .015) 50%, rgba(var(--accent-rgb), 0) 100%);
   border:1px solid rgba(var(--accent-rgb), .16);
 }
+
+/* ---------- téléphone (remix 88) : barre d'icônes en bas, sections des réglages en bandeau qui défile ---------- */
+@media (max-width: 700px) {
+  .rail { top:auto; right:0; width:auto; height:60px; flex-direction:row; justify-content:flex-start; padding:0 8px; gap:4px;
+    overflow-x:auto; border-right:0; border-top:1px solid rgba(255,255,255,.06); }
+  .rail .logo, .rail .sep { display:none; }
+  .rail .bottom { margin-top:0; margin-left:auto; }
+  .rail a { flex:none; }
+  .rail a.on::before { left:10px; right:10px; top:auto; bottom:-8px; width:auto; height:3px; }
+  .rail a[data-tip]:hover::after { display:none; }
+  .topbar { left:0; padding:0 10px; gap:8px; }
+  .topbar select { max-width:120px; }
+  .gsearch { display:none; }
+  .topbar .grow { flex:1; }
+  .page { margin-left:0; padding-bottom:64px; }
+  .setlayout { grid-template-columns:minmax(0,1fr) !important; }
+  .setnav { min-width:0; flex-direction:row; flex-wrap:nowrap; overflow-x:auto; padding:10px; gap:6px; border-right:0;
+    border-bottom:1px solid rgba(255,255,255,.05); position:sticky; top:62px; z-index:5; height:auto; }
+  .sn-title, .sn-grp, .sn-foot { display:none; }
+  .setnav [role=tab] { width:auto; flex:none; white-space:nowrap; background:var(--card); }
+  .setlayout main { padding:18px 12px 80px; }
+  .cfsave { bottom:60px !important; }
+  .panel { padding:16px !important; }
+}
