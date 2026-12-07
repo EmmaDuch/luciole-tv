@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import UA, __version__, m3u, relay, artwork, backups, sauvegarde, downloads, files, fusion, posters, progs, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
+from . import UA, __version__, common, m3u, qr, relay, artwork, backups, sauvegarde, downloads, files, fusion, posters, progs, scrape, shares, bouquets, config_edit, convert, custom, epg_ext, filters, library, lock, manual, medias, providers, sync, tvwake, xtream
 from .common import CONFIG_PATH, connect, load_config, merge_hosts, norm, now, simp, title_key, to_float, to_int, year_of
 from .filters import visible
 from .images import ImageCache
@@ -2436,7 +2436,96 @@ class Luciole:
     def config_test(self, q, body):
         """Teste un abonnement avant d'enregistrer ; sans mot de passe saisi, on prend celui du fichier."""
         self._admin(body)
-        e = body.get("xtream") or {}
+        return self._sub_test(body.get("xtream") or {})
+
+    # ---------- ajout d'un abonnement depuis un téléphone, par code QR (remix 90) ----------
+    PAIR_TTL = 20 * 60
+
+    def _pairs(self):
+        p = self.__dict__.setdefault("_pair_codes", {})
+        for c in [c for c, v in p.items() if v["exp"] < time.time()]:
+            del p[c]
+        return p
+
+    def pair_start(self, q, body):
+        """Un code à usage unique (20 minutes) et le code QR de la page /ajout pour le téléphone."""
+        import secrets
+        pairs = self._pairs()
+        if len(pairs) > 8:
+            pairs.pop(min(pairs, key=lambda c: pairs[c]["exp"]))
+        code = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+        pairs[code] = {"exp": time.time() + self.PAIR_TTL, "state": "attente", "name": ""}
+        host = (q.get("_host") or "").strip() or "%s:%s" % (q.get("_srv") or "127.0.0.1", self.cfg["server"]["port"])
+        url = "http://%s/ajout?c=%s" % (host, code)
+        tok = self.cfg["server"].get("token") or ""
+        if tok:
+            url += "&token=" + urllib.parse.quote(tok)
+        return {"code": code, "url": url, "short": "http://%s/ajout" % host, "svg": qr.svg(url),
+                "expires": int(pairs[code]["exp"])}
+
+    def _pair(self, body, need_admin=True):
+        code = str(body.get("c") or "").strip().upper()
+        p = self._pairs().get(code)
+        if not p:
+            raise ApiError(403, "code expiré : affichez un nouveau code QR sur la TV ou la page de réglages")
+        if need_admin and config_edit.has_admin(self.db):
+            self._admin(body)
+        return p
+
+    def pair_status(self, q):
+        code = str(q.get("c") or "").strip().upper()
+        p = self._pairs().get(code)
+        if p:
+            return {"state": p["state"], "name": p["name"]}
+        r = self.db.execute("SELECT v FROM meta WHERE k='pair_done'").fetchone()
+        if r and r["v"].split("|")[0] == code:         # ajouté, puis le serveur a redémarré
+            return {"state": "ajoute", "name": r["v"].split("|", 1)[1] if "|" in r["v"] else ""}
+        return {"state": "expire", "name": ""}
+
+    def pair_hello(self, q, body):
+        """Le téléphone a ouvert la page : la TV le montre ; dit s'il faut le mot de passe d'administration."""
+        p = self._pair(body, need_admin=False)
+        if p["state"] == "attente":
+            p["state"] = "ouvert"
+        subs = config_edit.public(CONFIG_PATH)["xtream"]
+        return {"admin": config_edit.has_admin(self.db),
+                "subs": [x.get("nom") or "" for x in subs if not x.get("exemple")]}
+
+    def pair_test(self, q, body):
+        self._pair(body)
+        e = dict(body.get("xtream") or {})
+        e.pop("_was", None)
+        return self._sub_test(e)
+
+    def pair_add(self, q, body):
+        """Ajoute l'abonnement à la configuration (les autres ne changent pas), puis redémarre et synchronise."""
+        p = self._pair(body)
+        e = dict(body.get("xtream") or {})
+        e["_was"] = -1
+        try:
+            raw = config_edit.read_raw(CONFIG_PATH)
+            before = raw.get("xtream") or []
+            if isinstance(before, dict):
+                before = [before]
+            keep = [{"_was": i, "type": "m3u" if str(x.get("type") or "") == "m3u" else "xtream"}
+                    for i, x in enumerate(before) if not common.is_example(x)]
+            new = config_edit.merge(raw, {"xtream": keep + [e]})
+            text = config_edit.dumps(new)
+            config_edit.check(text, self.cfg["server"]["data_dir"])
+            config_edit.write(CONFIG_PATH, text, self.cfg["server"]["data_dir"])
+        except config_edit.ConfigError as ex:
+            raise ApiError(400, str(ex))
+        name = str(e.get("nom") or "").strip() or "Nouvel abonnement"
+        code = str(body.get("c") or "").strip().upper()
+        p["state"], p["name"] = "ajoute", name
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES ('pair_done', ?)", ("%s|%s" % (code, name),))
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES ('sync_on_start', '1')")
+        log.info("abonnement « %s » ajouté depuis un téléphone (%s)", name, q.get("_ip"))
+        restart_soon(2.5)
+        return {"ok": True, "name": name}
+
+    def _sub_test(self, e):
         if str(e.get("type") or "") == "m3u":            # liste M3U (remix 88) : on la lit et on compte
             url = str(e.get("m3u") or "").strip()
             if not url:
@@ -3867,6 +3956,11 @@ ROUTES = {
     ("POST", "/api/config/save"): "config_save",
     ("POST", "/api/config/admin"): "config_admin",
     ("POST", "/api/backup/export"): "backup_export",
+    ("POST", "/api/pair/start"): "pair_start",
+    ("GET", "/api/pair/status"): "pair_status",
+    ("POST", "/api/pair/hello"): "pair_hello",
+    ("POST", "/api/pair/test"): "pair_test",
+    ("POST", "/api/pair/add"): "pair_add",
     ("POST", "/api/backup/restore"): "backup_restore",
     ("GET", "/api/manual"): "manual_list",
     ("POST", "/api/manual/add"): "manual_add",
@@ -3919,6 +4013,7 @@ STATIC = {"/reglages.js": PAGE_JS, "/i18n.js": (Path(__file__).with_name("i18n.j
 TRAILER_PAGE = (Path(__file__).with_name("trailer.html")).read_text(encoding="utf-8")
 SETUP_PAGE = (Path(__file__).with_name("assistant.html")).read_text(encoding="utf-8")
 FILES_PAGE = (Path(__file__).with_name("fichiers.html")).read_text(encoding="utf-8")
+PAIR_PAGE = (Path(__file__).with_name("ajout.html")).read_text(encoding="utf-8")
 
 
 MEDIA_MIME = {".mkv": "video/x-matroska", ".mp4": "video/mp4", ".m4v": "video/mp4", ".avi": "video/x-msvideo",
@@ -3968,6 +4063,7 @@ def make_handler(app):
             url = urllib.parse.urlsplit(self.path)
             q = dict(urllib.parse.parse_qsl(url.query))
             q["_ip"] = self.client_address[0]
+            q["_host"] = self.headers.get("Host") or ""
             # Le corps d'un POST est toujours lu ici, même quand la réponse n'en a pas besoin (/relay/stop, 401, 404) :
             # laissé dans la connexion (keep-alive), il se collait devant la requête suivante (« Unsupported method ('{}GET') »).
             self._raw = b""
@@ -3995,6 +4091,8 @@ def make_handler(app):
                 return self._page(SETUP_PAGE)
             if url.path in ("/fichiers", "/fichiers/") and self.command == "GET":
                 return self._page(FILES_PAGE)
+            if url.path in ("/ajout", "/ajout/") and self.command == "GET":
+                return self._page(PAIR_PAGE)
             if url.path == "/files/get" and self.command in ("GET", "HEAD"):
                 return self._files_get(q)
             if url.path == "/files/put" and self.command == "PUT":
@@ -4472,10 +4570,17 @@ def main():
         log.info("démarrage automatique : %s sera réveillé sur %s", tv["app"], tv["host"])
     else:
         log.info("démarrage automatique : inactif (page de réglages, onglet Téléviseur)")
+    pending = app.db.execute("SELECT v FROM meta WHERE k='sync_on_start'").fetchone()
+    if pending:                                # abonnement ajouté depuis un téléphone : son catalogue tout de suite
+        with app.db:
+            app.db.execute("DELETE FROM meta WHERE k='sync_on_start'")
     if not app.status({})["catalog_sync"]:
         log.info("première mise en route : synchronisation du catalogue")
         app.start_sync({}, {})
     else:
+        if pending:
+            log.info("nouvel abonnement : synchronisation du catalogue")
+            app.start_sync({}, {})
         try:                                   # règles de noms livrées depuis la dernière version
             if custom.add_new_rules(app.db):
                 custom.apply(app.db)

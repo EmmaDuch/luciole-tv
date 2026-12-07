@@ -2226,9 +2226,38 @@
         g.append(b);
       });
       box.append(g);
+      var ph = mk('button', 'link', tr('Ou le taper depuis un téléphone (code QR)…'));
+      ph.type = 'button'; ph.style.marginTop = '14px';
+      ph.onclick = function () { close(); pairBox(); };
+      box.append(ph);
       return null;
     }, null, tr('Annuler'));
   };
+  // un code QR : l'abonnement se tape sur le téléphone (remix 90) ; la page se recharge quand c'est fait
+  function pairBox() {
+    var timer = null;
+    var close = dialog(tr('Ajouter depuis un téléphone'), function (box) {
+      box.append(mk('p', 'help', tr('Scannez ce code avec l’appareil photo du téléphone (même réseau que le serveur), puis choisissez Xtream ou M3U.')));
+      var q = mk('div', 'pairqr'); q.textContent = '…'; box.append(q);
+      var u = mk('p', 'help'); var st = mk('p', 'summary', tr('En attente du téléphone…')); box.append(u, st);
+      cfPost('/api/pair/start').then(function (d) {
+        q.innerHTML = d.svg; u.textContent = d.url.replace(/&token=.*/, '');
+        (function poll() {
+          api('GET', '/api/pair/status?c=' + d.code).then(function (r) {
+            if (r.state === 'ouvert') st.textContent = tr('Téléphone connecté : saisie en cours…');
+            if (r.state === 'ajoute') {
+              st.textContent = tr('« {n} » ajouté. Le serveur redémarre…', { n: r.name });
+              setTimeout(function () { location.reload(); }, 6000); return;
+            }
+            if (r.state === 'expire') { st.textContent = tr('Code expiré.'); return; }
+            timer = setTimeout(poll, 2000);
+          }).catch(function () { timer = setTimeout(poll, 3000); });
+        })();
+      }).catch(function (e) { q.textContent = e.message; });
+      return null;
+    }, null, tr('Fermer'));
+    var d = $('dlg'); d.addEventListener('close', function () { clearTimeout(timer); }, { once: true });
+  }
   /* ---------- sauvegarde et restauration (remix 87) ---------- */
   function b64ToBytes(t) { var s = atob(t), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
   function bytesToB64(buf) {

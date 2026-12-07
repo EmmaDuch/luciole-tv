@@ -332,6 +332,64 @@ function SetupScreen(first) {
 }
 
 /* =====================================================================
+   AJOUTER UN ABONNEMENT DEPUIS LE TÉLÉPHONE (remix 90) : un code QR, la saisie se fait sur le téléphone
+   ===================================================================== */
+var ICON_QR = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-6px">' +
+  '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>' +
+  '<path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>';
+function PairScreen() {
+  var s = baseScreen('pair',
+    '<div class="pair">' +
+    '<div class="pair-qr"><div class="pair-img">' + loadingHTML() + '</div></div>' +
+    '<div class="pair-txt">' + brandHTML('position:static') +
+    '<h1>' + tr('Ajouter un abonnement') + '</h1>' +
+    '<ol><li>' + tr('Scannez ce code avec l’appareil photo de votre téléphone (même Wi-Fi que le serveur).') + '</li>' +
+    '<li>' + tr('Choisissez Xtream ou M3U, puis tapez l’adresse et les identifiants de votre fournisseur.') + '</li>' +
+    '<li>' + tr('Touchez « Ajouter à Luciole » : le catalogue arrive ici tout seul.') + '</li></ol>' +
+    '<p class="pair-url"></p><div class="pair-state"></div>' +
+    '<div class="actions"><button class="btn focusable" data-default data-act="new">' + tr('Nouveau code') + '</button>' +
+    '<button class="btn focusable" data-act="back">' + tr('Fermer') + '</button></div></div></div>');
+  var img = $('.pair-img', s.el), url = $('.pair-url', s.el), state = $('.pair-state', s.el), code = '', timer = null, done = false;
+  function poll() {
+    clearTimeout(timer);
+    if (!code || Router.screen() !== s) return;
+    API.get('/api/pair/status?c=' + encodeURIComponent(code)).then(function (d) {
+      if (d.state === 'ouvert') state.innerHTML = '<span class="pair-on">' + tr('Téléphone connecté : saisie en cours…') + '</span>';
+      if (d.state === 'ajoute') return added(d.name);
+      if (d.state === 'expire') { state.textContent = tr('Code expiré.'); return; }
+      timer = setTimeout(poll, 2000);
+    }).catch(function () { timer = setTimeout(poll, 3000); });   // le serveur redémarre : on réessaie
+  }
+  function added(name) {
+    if (done) return; done = true;
+    state.innerHTML = '<span class="pair-ok">✓ ' + esc(tr('« {n} » ajouté. Le serveur redémarre et télécharge le catalogue…', { n: name })) + '</span>';
+    img.classList.add('dim');
+    // le serveur répond de nouveau : la liste des abonnements et l'accueil se mettront à jour
+    (function wait(n) {
+      API.get('/api/status').then(function (st) {
+        Providers.set(st.providers || []);
+        state.innerHTML = '<span class="pair-ok">✓ ' + esc(tr('« {n} » ajouté. Synchronisation du catalogue en cours : les chaînes arrivent dans quelques minutes.', { n: name })) + '</span>';
+      }).catch(function () { if (n < 30 && Router.screen() === s) setTimeout(function () { wait(n + 1); }, 2000); });
+    })(0);
+  }
+  function start() {
+    done = false; img.classList.remove('dim'); state.textContent = tr('En attente du téléphone…');
+    API.post('/api/pair/start').then(function (d) {
+      code = d.code; img.innerHTML = d.svg; url.innerHTML = tr('Ou tapez sur le téléphone : {u}', { u: '<b>' + esc(d.url.replace(/&token=.*/, '')) + '</b>' });
+      poll();
+    }).catch(function (e) { img.innerHTML = ''; state.textContent = e.message; });
+  }
+  s.show = function () { if (!code) start(); else poll(); };
+  s.hide = s.destroy = function () { clearTimeout(timer); };
+  s.onEnter = function (n) {
+    var act = n.getAttribute('data-act');
+    if (act === 'new') start();
+    if (act === 'back') Router.back();
+  };
+  return s;
+}
+
+/* =====================================================================
    ACCUEIL
    ===================================================================== */
 function HomeScreen() {
@@ -388,7 +446,8 @@ function HomeScreen() {
       art.innerHTML = '';
       hero.innerHTML = '<div class="h2-kick">' + tr('Bienvenue') + '</div><h1>Luciole</h1>' +
         '<p class="h2-plot">' + tr('Le catalogue est vide pour l’instant. Vérifiez la synchronisation dans les Réglages.') + '</p>' +
-        '<div class="actions"><button class="btn light focusable" data-default data-nav="settings" data-key="hero-play">' + tr('Réglages') + '</button></div>';
+        '<div class="actions"><button class="btn light focusable" data-default data-act="pair" data-key="hero-pair">' + tr('Ajouter un abonnement') + '</button>' +
+        '<button class="btn focusable" data-nav="settings" data-key="hero-play">' + tr('Réglages') + '</button></div>';
       dots.innerHTML = '';
       return;
     }
@@ -528,6 +587,7 @@ function HomeScreen() {
   s.onEnter = function (n) {
     var act = n.getAttribute('data-act'), h = heroList[heroIdx];
     if (act === 'retry') return load();
+    if (act === 'pair') return Router.push(PairScreen());
     if (act === 'hero-play') { if (h) playItem(h); return; }
     if (act === 'hero-open') { if (h) App.open(h.kind, h.id); return; }
     if (act === 'resume') return playItem(findItem(n));
@@ -3726,6 +3786,9 @@ function SettingsScreen() {
       '<small>' + tr('Adresse du serveur sur votre réseau') + '</small></div>' +
       '<span class="val">' + esc(API.base.replace(/^http:\/\//, '')) + '</span></div>' +
       subsHTML() +
+      '<div class="set-row focusable" data-act="pair" data-key="pair"><div>' + tr('Ajouter un abonnement') +
+      '<small>' + tr('Depuis votre téléphone : scannez le code QR, puis tapez l’adresse et les identifiants (Xtream ou M3U)') + '</small></div>' +
+      '<span class="val">' + ICON_QR + ' ›</span></div>' +
       '<div class="set-row focusable" data-act="autostart" data-key="autostart"><div>' + tr('Démarrage automatique') +
       '<small>' + tr('Ouvrir Luciole quand le téléviseur s’allume') + '</small></div>' +
       '<span class="val">' + (st && st.tv ? tr(st.tv.enabled ? 'activé' : 'désactivé') : '') + ' ›</span></div>' +
@@ -3795,6 +3858,7 @@ function SettingsScreen() {
   s.onEnter = function (n) {
     var act = n.getAttribute('data-act');
     if (act === 'server') Router.push(SetupScreen(false));
+    if (act === 'pair') Router.push(PairScreen());
     if (act === 'autostart') Router.push(AutostartScreen());
     if (act === 'tracks') Router.push(TrackSettingsScreen());
     if (act === 'glass') {
