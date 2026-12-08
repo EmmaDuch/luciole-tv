@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="luciole_bg">#1E2221</color>
+    <color name="luciole_accent">#B6F23A</color>
+    <style name="Theme.Luciole" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/luciole_bg</item>
+        <item name="android:statusBarColor">@color/luciole_bg</item>
+        <item name="android:navigationBarColor">@color/luciole_bg</item>
+        <item name="android:colorAccent">@color/luciole_accent</item>
+    </style>
+    <style name="Theme.Luciole.Player" parent="Theme.Luciole">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

@@ -1,0 +1,74 @@
+# Fabrique l'application Android (Luciole.apk).
+# - à chaque publication (gh release create) : l'APK est ajouté à la publication ;
+# - à chaque envoi qui touche android/ (git push), ou à la demande (Actions › Android › Run workflow) :
+#   l'APK est dans les « Artifacts » du travail.
+name: Android
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Version
+        id: v
+        run: |
+          V=$(python3 -c "import re;print(re.search(r'__version__\s*=\s*[\"\x27]([^\"\x27]+)', open('server/luciole/__init__.py').read()).group(1))")
+          echo "name=$V" >> "$GITHUB_OUTPUT"
+
+      # Clé de signature : toujours la même (secrets du dépôt), sinon Android refuse les mises à jour.
+      # Sans les secrets, l'APK est signé avec une clé de test (à désinstaller avant chaque nouvelle version).
+      - name: Clé de signature
+        env:
+          KS_B64: ${{ secrets.LUCIOLE_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/luciole.jks"
+            echo "LUCIOLE_KEYSTORE=$RUNNER_TEMP/luciole.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Pas de clé LUCIOLE_KEYSTORE_B64 : APK signé avec une clé de test"
+          fi
+
+      - name: Construire
+        env:
+          LUCIOLE_KEYSTORE_PASSWORD: ${{ secrets.LUCIOLE_KEYSTORE_PASSWORD }}
+        run: gradle -p android assembleRelease -PlucioleVersion="${{ steps.v.outputs.name }}" -PlucioleCode="${{ github.run_number }}"
+
+      - name: Nommer l'APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/Luciole-${{ steps.v.outputs.name }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Luciole-android-${{ steps.v.outputs.name }}
+          path: out/*.apk
+
+      - name: Ajouter à la publication
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" out/*.apk --clobber
