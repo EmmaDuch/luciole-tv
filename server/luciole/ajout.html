@@ -119,7 +119,7 @@
     var h = { 'Content-Type': 'application/json' }; if (token) h['X-Luciole-Token'] = token;
     return fetch(path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) { var e = new Error(d.error || ('erreur ' + r.status)); e.status = r.status; throw e; }
+        if (!r.ok) { var e = new Error(d.error ? tr(d.error) : tr('erreur {n}', { n: r.status })); e.status = r.status; throw e; }
         return d;
       });
     });

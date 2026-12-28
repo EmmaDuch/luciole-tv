@@ -1,15 +1,18 @@
 # Luciole sur un PC Windows
 
+*[English version](README-WINDOWS.md)*
+
 Le serveur Luciole tourne aussi sur un PC Windows 10 ou 11. On peut s'en servir **sur le PC seul**, sans téléviseur : tout se fait dans le navigateur (direct, guide, films, séries, enregistrements, bibliothèque). Une TV Samsung ou un téléphone de la maison peuvent s'y brancher aussi.
 
 ## Installer
 
-1. Décompressez `luciole-server-…-windows.zip` dans un dossier, par exemple `Téléchargements\luciole-server`.
+1. Décompressez `luciole-server-…-windows.zip` dans un dossier, par exemple `Téléchargements\luciole-server`
+   (clic droit › Extraire tout…).
 2. Double-cliquez sur **`installer-windows.cmd`**, puis acceptez la demande d'administrateur.
 
-Le script :
+Le script parle français sur un Windows en français, anglais sinon. Il :
 
-- installe Python 3.12 et ffmpeg s'ils manquent (avec `winget`, présent sur Windows 10 et 11 à jour) ;
+- installe Python 3.12, ffmpeg et Node.js s'ils manquent (avec `winget`, présent sur Windows 10 et 11 à jour) ;
 - copie le programme dans `C:\ProgramData\Luciole\app` ;
 - crée `C:\ProgramData\Luciole\config.toml`. Ce fichier contient vos identifiants et n'est lisible que par les administrateurs et par votre compte ;
 - fait démarrer Luciole à l'ouverture de votre session, sans fenêtre ;
@@ -56,4 +59,4 @@ Paramètres › Applications › Applications installées › **Luciole** › D�
 Ou, depuis le dossier décompressé :
 
 - `desinstaller-windows.cmd` retire le programme, la tâche et la règle du pare-feu, et garde vos réglages.
-- `desinstaller-windows.cmd tout` efface aussi vos réglages et la base.
+- `desinstaller-windows.cmd tout` (ou `all`) efface aussi vos réglages et la base.

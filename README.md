@@ -1,85 +1,97 @@
 # Luciole
 
-![Luciole : petite lumière, grand écran](images/00-presentation.png)
+![Luciole: small light, big screen](images/presentation-en.png)
 
-**Luciole** met le direct, les films et les séries de vos abonnements IPTV sur un téléviseur Samsung,
-avec une interface pensée pour la télécommande. Le travail lourd se fait sur un petit serveur à la maison.
-Le téléviseur, lui, ne fait qu'afficher et lire.
+**Luciole** brings the live TV, movies and series of your IPTV subscriptions to your TV, your browser and your
+computer, with an interface made for the remote control. A small server at home does the heavy lifting: catalogue,
+programme guide, pictures, recordings. The screens only display and play.
 
-*[English version](README.en.md)*
+*[Version française](LISEZMOI.md)*
 
-Luciole est en deux morceaux :
+## What you get
 
-- **un serveur** en Python, qui tourne sur un conteneur Proxmox, un Raspberry Pi ou n'importe quel PC sous Debian.
-  Il parle aux fournisseurs Xtream, construit le guide des programmes, prépare les images
-  et peut allumer l'appli quand le téléviseur s'allume ;
-- **une appli** pour téléviseur Samsung (Tizen), installée en mode développeur.
+| | Where | Status |
+|---|---|---|
+| **TV app** | Samsung TVs (Tizen), installed with Apps2Samsung | available |
+| **Web page** | any browser at home: watch, organise, configure | available |
+| **Server** | Debian (Proxmox container, Raspberry Pi, PC) or Windows 10/11 | available |
+| **Desktop app** | Linux (Qt + mpv) | available |
+| LG TVs (webOS), Android TV, desktop app for Windows | | coming |
 
-## Ce que fait Luciole
+The TV app also works **without a server**, as a simple player that reads your subscriptions by itself. The server
+adds recordings, downloads, the Library, the full guide and the web page.
 
-- **Plusieurs abonnements à la fois.** Le direct mélange les chaînes de tous vos abonnements dans une seule liste.
-  Une pastille de couleur dit d'où vient chaque chaîne, et un filtre n'en montre qu'un seul.
-- **Un guide en grille**, avec aperçu vidéo de la chaîne sur laquelle on s'arrête.
-- **La mosaïque** : en direct, la touche droite montre toutes les chaînes en vignettes,
-  avec le programme en cours et le suivant. La chaîne regardée continue dans un coin.
-- **La Bibliothèque** : vous gardez les films et les séries que vous aimez, rangés dans vos propres catégories.
-  La catégorie se propose toute seule d'après le genre du film, et se change d'un clic.
-- **Le replay**, quand le fournisseur le propose, et « depuis le début » sur le programme en cours.
-- **Votre médiathèque** : les films et séries d'un NAS apparaissent à côté du catalogue, avec fiches et jaquettes.
-- **Reprise de lecture**, historique, « À regarder plus tard », chaînes favorites.
-- **L'état de vos abonnements** : date d'expiration, jours restants, connexions utilisées.
-- **Démarrage automatique** : quand le téléviseur s'allume, c'est Luciole qui s'ouvre, pas Samsung TV Plus.
-  Se règle depuis le téléviseur lui-même.
-- **Deux thèmes**, Luciole (vert) et Ambre, et **deux langues**, français et anglais,
-  au choix sur le téléviseur et sur la page web.
-- **Une page web** pour tout organiser depuis un ordinateur : bouquets, noms et numéros des chaînes,
-  logos, jaquettes, guide, médiathèque. Elle s'ouvre sur `http://luciole.local:8765`.
+## Features
 
-![L'accueil sur le téléviseur](images/01-accueil-tv.png)
+**On the TV**
 
-![Le direct en vignettes, la chaîne choisie dans l'aperçu](images/02-guide-direct.png)
+- A side menu, a home screen with the new movies and series of your subscriptions, then your recent channels,
+  what to resume, movies, series and favourite channels.
+- **Live TV** with categories, the channel list with what's on and a large preview; a full-screen **grid guide**;
+  the **mosaic** of every channel on the Right key.
+- A player with a floating channel list and guide over the picture, catch-up and "from the start", audio and
+  subtitle tracks, picture format, and a **Record** button.
+- **Several subscriptions at once** (Xtream Codes or M3U playlists), mixed in one channel list, with a badge for
+  each one. Add a subscription **from your phone** by scanning a QR code.
+- The **Library**: your own selection of movies and series, in your own categories.
+- **Your own media**: movies and series from a NAS, next to the catalogue, with posters and details (Kodi, Plex and
+  Jellyfin folder layouts understood).
+- Resume, history, favourites, parental code, screen saver, six colour themes, English and French.
+- **Automatic start**: when the TV turns on, Luciole opens instead of the Samsung home.
 
-![La mosaïque, à la touche droite](images/03-mosaique.png)
+**In the browser**
 
-![La Bibliothèque : votre sélection, dans vos catégories](images/04-bibliotheque.png)
+- Watch live TV, catch-up, movies and series in the browser, with the grid guide and a dashboard.
+- **Configuration without a terminal**: subscriptions, network, TMDB, storage, backup and restore.
+- **Editors** for your bouquets (drag and drop, merged bouquets across providers, backup sources for a channel),
+  channel names, logos, posters, guide matching and parental locks.
+- **Recordings and downloads** to the server or a network share, "Watch and keep" for series.
+- A built-in **guide grabber** that fetches programme summaries and pictures from TV websites.
 
-![La page d'accueil web](images/05-page-accueil-web.png)
+![Home screen on the TV](images/tv-home.png)
 
-## Installer
+![Live TV with the preview](images/tv-live.png)
 
-Les deux fichiers à installer, `luciole-server-1.0.1.tar.gz` (le serveur) et `Luciole.wgt` (l'appli du téléviseur),
-sont sur la page [Releases](https://github.com/EmmaDuch/luciole-tv/releases) du dépôt.
+![The grid guide](images/tv-guide.png)
 
-1. **Le serveur** : voir [server/LISEZMOI.md](server/LISEZMOI.md). Deux exemples complets :
-   un conteneur Proxmox, et un Raspberry Pi ou un PC.
-2. **L'appli sur le téléviseur** : voir [tv/LISEZMOI.md](tv/LISEZMOI.md).
-3. **Au quotidien** : les touches de la télécommande et chaque écran sont décrits dans
-   [docs/UTILISATION.md](docs/UTILISATION.md).
+![The dashboard in the browser](images/web-dashboard.png)
 
-Ce qu'il faut :
+## Getting started
 
-- un abonnement IPTV au format **Xtream Codes** (adresse, identifiant, mot de passe) ;
-- un téléviseur **Samsung sous Tizen**, en mode développeur ;
-- une machine allumée en permanence sur le réseau de la maison, sous **Debian 12 ou 13**
-  (ou Raspberry Pi OS 64 bits). Python 3.11 et Pillow, rien d'autre.
+1. **Install the server**, on a Linux machine that stays on ([server/README.md](server/README.md)), or on a
+   Windows PC ([server/windows/README-WINDOWS.md](server/windows/README-WINDOWS.md)).
+2. **Install the TV app** with Apps2Samsung ([tv/README.md](tv/README.md)).
+3. **Add your subscription**: from the web page, or from your phone with the QR code shown on the TV.
+4. Every screen and every key of the remote: [docs/USAGE.md](docs/USAGE.md).
 
-## Sécurité
+The files are on the [Releases](https://github.com/EmmaDuch/luciole-tv/releases) page:
+`luciole-server-1.1.0.tar.gz` (Linux server), `luciole-server-1.1.0-windows.zip` (Windows server),
+`Luciole.wgt` (TV app) and `luciole-desktop-0.4.0-arch.tar.gz` (Linux desktop app, Arch Linux package).
 
-- Vos identifiants d'abonnement restent dans `/etc/luciole/config.toml`, sur le serveur, lisibles par root seul.
-  Ils ne sont jamais affichés par la page web, ni envoyés au téléviseur ailleurs que dans l'adresse de lecture des vidéos.
-- Le serveur est fait pour le réseau de la maison. N'ouvrez pas son port sur Internet dans votre modem.
-- Un mot de passe facultatif (`token` dans la configuration) protège le serveur si d'autres personnes
-  utilisent votre réseau.
+What you need:
 
-## Pour les curieux
+- an IPTV subscription in the **Xtream Codes** format (address, username, password) or an **M3U playlist**;
+- a **Samsung TV running Tizen**, in developer mode;
+- for the server: a machine on your home network, **Debian 12 or 13** (or Raspberry Pi OS 64-bit), or
+  **Windows 10 or 11**.
 
-- [CHANGELOG.md](CHANGELOG.md) : ce qui change dans cette version.
-- [maquette/](maquette/) : deux faux fournisseurs, un faux TMDB et le script qui refait toutes les captures
-  de cette documentation sans vrai abonnement.
-- [images/MANIFEST.md](images/MANIFEST.md) : la liste numérotée des images, pour les remplacer par vos propres captures.
+## Privacy and security
+
+- Your subscription credentials stay in the server's configuration file. The web page never shows them, and
+  backups never contain them.
+- The server is made for your home network. Do not open its port (8765) to the Internet on your router.
+- An optional administration password protects the configuration, and an optional access password (`token`)
+  protects the whole server if other people use your network.
+
+## More
+
+- [CHANGELOG.md](CHANGELOG.md): what's new in each version.
+- [desktop/README.md](desktop/README.md): the desktop app for Linux.
+- [maquette/](maquette/): fake providers and a fake TMDB, to try Luciole and remake the screenshots without a real
+  subscription.
 
 ## Licence
 
-GPL-3.0. Voir [LICENSE](LICENSE).
+GPL-3.0. See [LICENSE](LICENSE).
 
-Luciole ne fournit aucun contenu : il lit les abonnements que vous possédez déjà.
+Luciole provides no content and no subscription: it plays the subscriptions you already have.

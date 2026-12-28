@@ -1,46 +1,62 @@
 #!/bin/sh
-# Installation (ou mise à jour) du serveur Luciole sur Debian 12/13 :
-# conteneur LXC Proxmox, Raspberry Pi OS (64 bits) ou PC.
-# À lancer en root, depuis le dossier décompressé : sh install.sh
+# Installs (or updates) the Luciole server on Debian 12/13: Proxmox LXC container, Raspberry Pi OS (64-bit) or PC.
+# Installation (ou mise à jour) du serveur Luciole sur Debian 12/13 : conteneur LXC Proxmox, Raspberry Pi OS ou PC.
+# Run as root, from the unpacked folder / à lancer en root, depuis le dossier décompressé : sh install.sh
 #
-# Variables facultatives :
-#   LUCIOLE_TZ=Europe/Paris sh install.sh   fuseau horaire (par défaut Europe/Brussels, appliqué
-#                                           seulement si la machine est encore en UTC)
-#   LUCIOLE_MDNS=non sh install.sh          ne pas publier l'adresse luciole.local
-#   LUCIOLE_ECRITURE=oui|non sh install.sh  médiathèque en écriture (conversion du son) ou en lecture seule ;
-#                                           sans cette variable, la question est posée à la première installation
+# Optional variables / variables facultatives :
+#   LUCIOLE_TZ=Europe/London sh install.sh   time zone, applied only if the machine is still on UTC
+#                                            (without it, the script asks) / fuseau horaire, si la machine est en UTC
+#   LUCIOLE_MDNS=no sh install.sh            do not publish luciole.local / ne pas publier luciole.local
+#   LUCIOLE_ECRITURE=yes|no sh install.sh    media library writable (sound conversion) or read-only;
+#                                            without it, the question is asked at the first installation
+# Messages are in French when the system language is French (LANG=fr_…), in English otherwise.
 set -eu
 
+case "${LC_ALL:-${LANG:-}}" in fr*) FR=1 ;; *) FR=0 ;; esac
+say() { if [ "$FR" = 1 ]; then echo "$2"; else echo "$1"; fi; }
+ask() { if [ "$FR" = 1 ]; then printf "%s" "$2"; else printf "%s" "$1"; fi; }
+
 if [ "$(id -u)" -ne 0 ]; then
-    echo "Lancez ce script en root." >&2
+    say "Run this script as root." "Lancez ce script en root." >&2
     exit 1
 fi
 cd "$(dirname "$0")"
-TZ_WANTED=${LUCIOLE_TZ:-Europe/Brussels}
-MDNS=${LUCIOLE_MDNS:-oui}
+TZ_WANTED=${LUCIOLE_TZ:-}
+case "${LUCIOLE_MDNS:-oui}" in non|no|n|false) MDNS=non ;; *) MDNS=oui ;; esac
 
-echo "== Paquets"
+say "== Packages" "== Paquets"
 apt-get update -q
 PKGS="python3 python3-pil ca-certificates tzdata nodejs npm"   # nodejs, npm : grabber du guide (remix 123)
 [ "$MDNS" = oui ] && PKGS="$PKGS avahi-daemon avahi-utils"
 # shellcheck disable=SC2086
 apt-get install -y -q $PKGS
 
-echo "== Fuseau horaire"
-# un conteneur neuf est en UTC : les heures du guide seraient décalées
+say "== Time zone" "== Fuseau horaire"
+# un conteneur neuf est en UTC : les heures du guide et des enregistrements seraient décalées
 CURRENT=$(cat /etc/timezone 2>/dev/null || readlink /etc/localtime 2>/dev/null | sed 's#.*/zoneinfo/##' || echo UTC)
 case "$CURRENT" in
     UTC|Etc/UTC|Etc/Universal|"")
-        if command -v timedatectl >/dev/null 2>&1 && timedatectl set-timezone "$TZ_WANTED" 2>/dev/null; then :
-        else
-            ln -sf "/usr/share/zoneinfo/$TZ_WANTED" /etc/localtime
-            echo "$TZ_WANTED" > /etc/timezone
+        if [ -z "$TZ_WANTED" ] && [ -t 0 ]; then
+            ask "   This machine is on UTC. Your time zone (for example Europe/London, Europe/Paris, America/New_York; empty: keep UTC): " \
+                "   Cette machine est en UTC. Votre fuseau horaire (par exemple Europe/Brussels, Europe/Paris ; vide : garder UTC) : "
+            read -r TZ_WANTED || TZ_WANTED=""
         fi
-        echo "   fuseau réglé sur $TZ_WANTED" ;;
-    *)  echo "   fuseau conservé : $CURRENT" ;;
+        if [ -n "$TZ_WANTED" ] && [ -f "/usr/share/zoneinfo/$TZ_WANTED" ]; then
+            if command -v timedatectl >/dev/null 2>&1 && timedatectl set-timezone "$TZ_WANTED" 2>/dev/null; then :
+            else
+                ln -sf "/usr/share/zoneinfo/$TZ_WANTED" /etc/localtime
+                echo "$TZ_WANTED" > /etc/timezone
+            fi
+            say "   time zone set to $TZ_WANTED" "   fuseau réglé sur $TZ_WANTED"
+        elif [ -n "$TZ_WANTED" ]; then
+            say "   unknown time zone: $TZ_WANTED (kept UTC)" "   fuseau inconnu : $TZ_WANTED (UTC conservé)"
+        else
+            say "   kept UTC (LUCIOLE_TZ=Europe/London sh install.sh to change it)" "   UTC conservé (LUCIOLE_TZ=Europe/Brussels sh install.sh pour le changer)"
+        fi ;;
+    *)  say "   time zone kept: $CURRENT" "   fuseau conservé : $CURRENT" ;;
 esac
 
-echo "== Utilisateur et dossiers"
+say "== User and folders" "== Utilisateur et dossiers"
 id luciole >/dev/null 2>&1 || useradd --system --home-dir /var/lib/luciole --shell /usr/sbin/nologin luciole
 install -d -o luciole -g luciole -m 750 /var/lib/luciole
 install -d -m 755 /opt/luciole /opt/luciole/luciole
@@ -55,22 +71,22 @@ else
     NEW_CONFIG=0
 fi
 
-echo "== Médiathèque : lecture ou écriture"
+say "== Media library: read or write" "== Médiathèque : lecture ou écriture"
 CONF=/etc/luciole/config.toml
 CURRENT_W=$(sed -n 's/^[[:space:]]*ecriture[[:space:]]*=[[:space:]]*\(true\|false\).*/\1/p' "$CONF" | head -n 1)
 WANT_W=""
 case "${LUCIOLE_ECRITURE:-}" in
-    oui|o|yes|true) WANT_W=true ;;
+    oui|o|yes|y|true) WANT_W=true ;;
     non|n|no|false) WANT_W=false ;;
 esac
 if [ -z "$WANT_W" ] && [ -z "$CURRENT_W" ]; then
     WANT_W=false
     if [ -t 0 ]; then
-        echo "   Par défaut, Luciole ne fait que LIRE vos films et séries."
-        echo "   S'il peut aussi ÉCRIRE dans vos dossiers, la page web propose de convertir"
-        echo "   le son que le téléviseur ne lit pas (DTS, TrueHD) en AC3. La vidéo n'est jamais"
-        echo "   réencodée par Luciole : ça se fait en dehors (HandBrake, par exemple)."
-        printf "   Autoriser l'écriture dans les dossiers de la médiathèque ? [o/N] "
+        say "   By default, Luciole only READS your movies and series." "   Par défaut, Luciole ne fait que LIRE vos films et séries."
+        say "   If it may also WRITE to your folders, the web page offers to convert sound the TV" "   S'il peut aussi ÉCRIRE dans vos dossiers, la page web propose de convertir"
+        say "   cannot play (DTS, TrueHD) to AC3. Luciole never re-encodes the video:" "   le son que le téléviseur ne lit pas (DTS, TrueHD) en AC3. La vidéo n'est jamais"
+        say "   that is done elsewhere (HandBrake, for example)." "   réencodée par Luciole : ça se fait en dehors (HandBrake, par exemple)."
+        ask "   Allow writing to the media library folders? [y/N] " "   Autoriser l'écriture dans les dossiers de la médiathèque ? [o/N] "
         read -r REP || REP=""
         case "$REP" in o|O|oui|Oui|OUI|y|Y|yes) WANT_W=true ;; esac
     fi
@@ -86,29 +102,29 @@ if [ -n "$WANT_W" ]; then
     CURRENT_W=$WANT_W
 fi
 if [ "$CURRENT_W" = true ]; then
-    echo "   écriture autorisée : conversion du son proposée sur la page web"
+    say "   writing allowed: sound conversion offered on the web page" "   écriture autorisée : conversion du son proposée sur la page web"
     command -v ffmpeg >/dev/null 2>&1 || apt-get install -y -q ffmpeg
-    echo "   pensez à monter vos dossiers en écriture pour l'utilisateur luciole (voir LISEZMOI.md)"
+    say "   remember to mount your folders writable for the luciole user (see README.md)" "   pensez à monter vos dossiers en écriture pour l'utilisateur luciole (voir LISEZMOI.md)"
 else
-    echo "   lecture seule (LUCIOLE_ECRITURE=oui sh install.sh pour changer)"
+    say "   read-only (LUCIOLE_ECRITURE=yes sh install.sh to change it)" "   lecture seule (LUCIOLE_ECRITURE=oui sh install.sh pour changer)"
 fi
-echo "== Partages réseau (SMB/NFS) gérés depuis la page web"
+say "== Network shares (SMB/NFS) managed from the web page" "== Partages réseau (SMB/NFS) gérés depuis la page web"
 install -d -m 755 /mnt/luciole
 install -d -o luciole -g luciole -m 750 /var/lib/luciole/partages
 for P in cifs-utils nfs-common; do
-    dpkg -s "$P" >/dev/null 2>&1 || { echo "   installation de $P"; apt-get install -y -q "$P" >/dev/null || echo "   $P non installé : partages $P indisponibles"; }
+    dpkg -s "$P" >/dev/null 2>&1 || { say "   installing $P" "   installation de $P"; apt-get install -y -q "$P" >/dev/null || say "   $P not installed: $P shares unavailable" "   $P non installé : partages $P indisponibles"; }
 done
 # lecture des chaînes dans la page web : ffmpeg recopie le flux en MP4 pour le navigateur
-command -v ffmpeg >/dev/null 2>&1 || { echo "   installation de ffmpeg (lecture dans le navigateur)"; apt-get install -y -q ffmpeg; }
+command -v ffmpeg >/dev/null 2>&1 || { say "   installing ffmpeg (playback in the browser)" "   installation de ffmpeg (lecture dans le navigateur)"; apt-get install -y -q ffmpeg; }
 
-echo "== Outils"
+say "== Tools" "== Outils"
 # luciole-tester-chaines "MA TV" : teste chaque chaîne d'un bouquet sur toutes ses sources (remix 121)
 printf '#!/bin/sh\n# Teste les chaînes d'"'"'un bouquet sur chacune de leurs sources (voir --help)\ncd /opt/luciole && exec python3 -m luciole.testchaines "$@"\n' \
     > /usr/local/bin/luciole-tester-chaines
 chmod 755 /usr/local/bin/luciole-tester-chaines
-echo "   luciole-tester-chaines : test des sources des chaînes d'un bouquet"
+say "   luciole-tester-chaines: tests the sources of a bouquet's channels" "   luciole-tester-chaines : test des sources des chaînes d'un bouquet"
 
-echo "== Services"
+say "== Services" "== Services"
 # le service peut réécrire ce fichier depuis la page web (onglet Configuration) ; personne d'autre ne le lit
 chgrp luciole /etc/luciole/config.toml
 chmod 660 /etc/luciole/config.toml
@@ -131,7 +147,7 @@ systemctl enable --now luciole-partages.path >/dev/null 2>&1 || true
 IP=$(hostname -I | awk '{print $1}')
 WEB="http://$IP:8765"
 if [ "$MDNS" = oui ]; then
-    echo "== Adresse luciole.local"
+    say "== luciole.local address" "== Adresse luciole.local"
     install -m 644 avahi/luciole.service /etc/avahi/services/luciole.service
     if [ "$(hostname -s)" = luciole ]; then
         rm -f /etc/systemd/system/luciole-mdns.service
@@ -144,7 +160,7 @@ if [ "$MDNS" = oui ]; then
     fi
     systemctl enable avahi-daemon >/dev/null 2>&1 || true
     systemctl restart avahi-daemon || true
-    WEB="http://luciole.local:8765  (ou $WEB)"
+    if [ "$FR" = 1 ]; then WEB="http://luciole.local:8765  (ou $WEB)"; else WEB="http://luciole.local:8765  (or $WEB)"; fi
 fi
 
 if [ "$NEW_CONFIG" = 1 ]; then
@@ -152,13 +168,13 @@ if [ "$NEW_CONFIG" = 1 ]; then
     # demande l'abonnement, la clé TMDB et le dossier des téléchargements (rien à éditer à la main)
     systemctl start luciole luciole-sync.timer
     echo
-    echo "Installé. Terminez la configuration dans votre navigateur :"
+    say "Installed. Finish the setup in your browser:" "Installé. Terminez la configuration dans votre navigateur :"
     echo "    http://$IP:8765/assistant"
 else
     systemctl restart luciole
     systemctl start luciole-sync.timer
     echo
-    echo "Mis à jour et redémarré."
+    say "Updated and restarted." "Mis à jour et redémarré."
 fi
-echo "Page d'accueil : $WEB"
-echo "Adresse à taper sur le téléviseur : $IP"
+say "Home page: $WEB" "Page d'accueil : $WEB"
+say "Address to type on the TV: $IP" "Adresse à taper sur le téléviseur : $IP"

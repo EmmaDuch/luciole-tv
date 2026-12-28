@@ -4917,7 +4917,7 @@ def make_handler(app):
                 return self._page(PAGE)
             if url.path in ("/assistant", "/assistant/") and self.command == "GET":
                 return self._page(SETUP_PAGE)
-            if url.path in ("/fichiers", "/fichiers/") and self.command == "GET":
+            if url.path in ("/fichiers", "/fichiers/", "/files", "/files/") and self.command == "GET":   # /files : 1.1.0
                 return self._page(FILES_PAGE)
             if url.path in ("/editeur", "/editeur/", "/editeur/bouquets", "/editeur/chaines", "/editeur/bibliotheque") \
                     and self.command == "GET":

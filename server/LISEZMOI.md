@@ -1,14 +1,19 @@
 # Luciole – le serveur
 
-Le serveur fait tout le travail lourd à la place du téléviseur :
+*[English version](README.md)*
 
-- toutes les 6 heures, il récupère le catalogue de chaque abonnement Xtream (direct, films, séries) et le guide des programmes ;
-- il redimensionne affiches et logos à la taille de l'écran, retire le fond noir des logos et garde tout en cache ;
-- il retient l'historique, la progression de lecture, la Bibliothèque, les listes et les favoris ;
-- il peut ouvrir Luciole quand le téléviseur s'allume ;
-- il sert la page web (`http://luciole.local:8765`) et répond à l'appli TV.
+Le serveur fait tout le travail lourd à la place des écrans :
 
-Il n'utilise que Python 3.11 ou plus et Pillow, qui sont dans les paquets Debian. Rien à installer avec pip.
+- toutes les 6 heures, il récupère le catalogue de chaque abonnement (Xtream ou liste M3U) et le guide des programmes ;
+- il redimensionne affiches et logos, retire le fond noir des logos et garde tout en cache ;
+- il retient l'historique, la reprise de lecture, la Bibliothèque, les favoris et vos bouquets ;
+- il enregistre, télécharge, relaie les flux vers le navigateur et peut ouvrir Luciole quand le téléviseur s'allume ;
+- il sert la page web (`http://luciole.local:8765`) et répond à l'appli TV et à l'appli pour ordinateur.
+
+Il tourne avec Python 3.11 ou plus et Pillow (paquets Debian), ffmpeg pour la lecture dans le navigateur et les
+enregistrements, et Node.js pour le grabber du guide. Le script d'installation s'occupe de tout.
+
+Sous Windows, voir [windows/LISEZMOI-WINDOWS.md](windows/LISEZMOI-WINDOWS.md).
 
 ## Où l'installer
 
@@ -17,10 +22,11 @@ N'importe quelle machine allumée en permanence sur le réseau de la maison, sou
 | Machine | Remarques |
 |---|---|
 | **Conteneur LXC sur Proxmox** | la solution la plus confortable : sauvegardes, redémarrage automatique, aucune machine en plus |
-| **Raspberry Pi 4 ou 5** (Raspberry Pi OS 64 bits) | convient bien. La **première synchronisation est lente** (plusieurs minutes) : chaque image du catalogue est redimensionnée une fois. Ensuite tout est en cache. Préférez une carte SD rapide ou mieux, un SSD en USB |
+| **Raspberry Pi 4 ou 5** (Raspberry Pi OS 64 bits) | convient bien. La **première synchronisation est lente** (plusieurs minutes) : chaque image du catalogue est redimensionnée une fois. Préférez une carte SD rapide ou, mieux, un SSD en USB |
 | **Un PC ou un mini-PC** sous Debian | comme le conteneur, sans Proxmox |
 
-Comptez 1 Go de mémoire, 2 Go si vous ajoutez de gros guides externes, et quelques Go de disque pour le cache des images.
+Comptez 1 Go de mémoire (2 Go avec de gros guides ou le grabber), et quelques Go de disque pour le cache des images.
+Les enregistrements et téléchargements vont où vous voulez, un NAS par exemple.
 
 La machine a besoin d'une **adresse fixe** : réservez-la dans votre modem (rubrique DHCP, souvent « adresse IP fixe »
 ou « bail permanent »). Le téléviseur doit toujours la retrouver au même endroit.
@@ -47,98 +53,63 @@ Le nom `luciole` donne directement l'adresse `luciole.local`. Un conteneur exist
 Envoyez l'archive sur l'hôte Proxmox, puis poussez-la dans le conteneur (depuis votre ordinateur) :
 
 ```sh
-scp luciole-server-1.0.1.tar.gz root@192.168.1.10:/root/
-ssh root@192.168.1.10 "pct push 105 /root/luciole-server-1.0.1.tar.gz /root/luciole-server-1.0.1.tar.gz"
+scp luciole-server-1.1.0.tar.gz root@192.168.1.10:/root/
+ssh root@192.168.1.10 "pct push 105 /root/luciole-server-1.1.0.tar.gz /root/luciole-server-1.1.0.tar.gz"
 ```
 
 Puis, dans la console du conteneur (`pct enter 105`) :
 
 ```sh
-cd /root && tar xzf luciole-server-1.0.1.tar.gz && cd luciole-server
-sh install.sh
+cd /root && tar xzf luciole-server-1.1.0.tar.gz && cd luciole-server
+LANG=fr_FR.UTF-8 sh install.sh
 ```
 
-À la fin, le script affiche une adresse comme `http://192.168.1.x:8765/assistant` : ouvrez-la dans un navigateur,
-l'**assistant d'installation** demande l'abonnement, la clé TMDB (facultative), le dossier des téléchargements
-et explique le réglage du téléviseur. Rien à éditer avec `nano`.
+À la fin, le script affiche une adresse comme `http://192.168.1.x:8765/assistant` : ouvrez-la dans un navigateur.
+L'**assistant d'installation** demande l'abonnement, la clé TMDB (facultative), le dossier des téléchargements et
+explique le réglage du téléviseur. Rien à éditer à la main.
 
 ## Exemple 2 : un Raspberry Pi ou un PC
 
 Sur un Raspberry Pi OS 64 bits ou une Debian fraîchement installée, en root :
 
 ```sh
-cd /root && tar xzf luciole-server-1.0.1.tar.gz && cd luciole-server
+cd /root && tar xzf luciole-server-1.1.0.tar.gz && cd luciole-server
 sh install.sh
 ```
 
-puis l'assistant dans le navigateur, comme ci-dessus.
-
-C'est tout : le script installe les paquets, crée l'utilisateur `luciole`, les services et l'adresse `luciole.local`.
-Le Raspberry Pi garde son propre nom ; `luciole.local` pointe vers lui en plus.
+puis l'assistant dans le navigateur, comme ci-dessus. Le Raspberry Pi garde son propre nom ; `luciole.local`
+pointe vers lui en plus.
 
 ## Ce que fait le script d'installation
 
-- installe `python3`, `python3-pil`, et `avahi-daemon` pour l'adresse `luciole.local` ;
-- règle le fuseau horaire s'il est encore en UTC (sinon les heures du guide seraient décalées).
-  `Europe/Brussels` par défaut, à changer ainsi : `LUCIOLE_TZ=Europe/Paris sh install.sh` ;
+- parle français si le système est en français (`LANG=fr_…`), anglais sinon ;
+- installe `python3`, `python3-pil`, `nodejs` et `npm` (grabber du guide), `ffmpeg`, et `avahi-daemon` pour
+  l'adresse `luciole.local` ;
+- si la machine est encore en UTC, demande le fuseau horaire (sinon les heures du guide et des enregistrements
+  seraient décalées). Sans question : `LUCIOLE_TZ=Europe/Brussels sh install.sh` ;
 - copie Luciole dans `/opt/luciole`, la configuration dans `/etc/luciole`, les données dans `/var/lib/luciole` ;
-- demande, à la première installation, si la médiathèque reste **en lecture seule** (par défaut) ou si Luciole
-  peut **écrire** dans vos dossiers pour convertir le son (voir « Conversion du son ») ; dans ce cas il installe `ffmpeg`.
-  Sans question : `LUCIOLE_ECRITURE=oui sh install.sh` ou `=non` ;
+- demande, à la première installation, si la médiathèque reste **en lecture seule** (par défaut) ou si Luciole peut
+  **écrire** dans vos dossiers pour convertir le son (voir « Conversion du son »). Sans question :
+  `LUCIOLE_ECRITURE=oui sh install.sh` ou `=non` ;
 - installe les services `luciole`, `luciole-sync` (toutes les 6 heures) et, si besoin, `luciole-mdns` ;
-- installe `cifs-utils` et `nfs-common`, crée `/mnt/luciole` et le petit service root `luciole-partages`
-  qui monte les partages réseau choisis dans la page web (voir « Stockage »).
+- installe `cifs-utils` et `nfs-common`, crée `/mnt/luciole` et le petit service root `luciole-partages` qui monte
+  les partages réseau choisis dans la page web ;
+- installe l'outil `luciole-tester-chaines` (voir à la fin).
 
 Pour ne pas publier `luciole.local` : `LUCIOLE_MDNS=non sh install.sh`.
 
-**Mettre à jour** : décompresser la nouvelle archive et relancer `sh install.sh`. Configuration, données
-et réglages sont conservés ; la base se met à niveau toute seule.
-
-## Configurer vos abonnements
-
-Le plus simple : la page web, onglet **Configuration** (voir plus bas), sans terminal.
-Sinon, tout est dans `/etc/luciole/config.toml`, un bloc `[[xtream]]` par abonnement :
-
-```toml
-[[xtream]]
-nom = "Maison"
-id = "maison"
-server = "http://adresse-du-fournisseur:8080"
-username = "votre_identifiant"
-password = "votre_mot_de_passe"
-
-[[xtream]]
-nom = "Sport"
-id = "sport"
-server = "http://autre-fournisseur:80"
-username = "..."
-password = "..."
-decalage = 1000
-```
-
-- **`id`** relie vos favoris, votre historique, vos bouquets et votre Bibliothèque à cet abonnement.
-  Choisissez-le une fois, en minuscules, et n'y touchez plus. Sans `id`, l'adresse du fournisseur sert d'identifiant.
-- **`decalage`** s'ajoute à tous les numéros de chaînes de l'abonnement. Deux fournisseurs ont souvent
-  chacun leur chaîne 1 : avec `decalage = 1000`, celle du second devient la 1001.
-- **`lettre`** et **`couleur`** choisissent la pastille de l'abonnement (sinon automatique, et réglable sur la page web).
-- `live_format`, `epg_url`, `replay_format`, `replay_timezone` : voir les commentaires du fichier.
-
-Après une modification : `systemctl restart luciole`, puis une synchronisation (`systemctl start luciole-sync`
-ou le bouton de la page web).
-
-**Retirer un abonnement** : supprimez son bloc. À la synchronisation suivante, ses chaînes, films et séries
-disparaissent. Remis plus tard avec le même `id`, il retrouve ses favoris et sa place dans les bouquets.
+**Mettre à jour** : décompresser la nouvelle archive et relancer `sh install.sh`. Configuration, données et réglages
+sont conservés ; la base se met à niveau toute seule.
 
 ## Vérifier
 
 Ouvrez **`http://luciole.local:8765`** dans un navigateur (ou `http://ADRESSE:8765`).
-La page d'accueil montre vos abonnements, le catalogue, le téléviseur et la Bibliothèque.
 
 Si `luciole.local` ne répond pas :
 
 - **Windows 10 et 11, macOS, iPhone, Android récent** : ça marche directement.
-- **Linux** : il faut `nss-mdns`. Sur Arch : `pacman -S nss-mdns`, puis dans `/etc/nsswitch.conf`,
-  sur la ligne `hosts:`, ajoutez `mdns_minimal [NOTFOUND=return]` avant `resolve`. Sur Debian/Ubuntu : `apt install libnss-mdns`.
+- **Linux** : il faut `nss-mdns`. Sur Arch : `pacman -S nss-mdns`, puis dans `/etc/nsswitch.conf`, sur la ligne
+  `hosts:`, ajoutez `mdns_minimal [NOTFOUND=return]` avant `resolve`. Sur Debian/Ubuntu : `apt install libnss-mdns`.
 - **Le téléviseur** ne connaît pas les adresses `.local` : dans l'appli, tapez l'adresse IP du serveur.
 
 Si un compteur reste à 0, consultez le journal :
@@ -149,223 +120,105 @@ journalctl -u luciole -u luciole-sync -n 50
 
 | Action | Commande |
 |---|---|
-| Relancer une synchronisation tout de suite | `systemctl start luciole-sync` |
+| Relancer une synchronisation tout de suite | `systemctl start luciole-sync` (ou **Synchroniser maintenant** dans la page web) |
 | Prochaine synchronisation prévue | `systemctl list-timers luciole-sync.timer` |
 | Redémarrer le serveur | `systemctl restart luciole` |
 | Mettre à jour Luciole | décompresser la nouvelle archive puis `sh install.sh` |
 
 ## La page web
 
-**`http://luciole.local:8765`** ouvre l'accueil : l'état de chaque abonnement, le catalogue avec un bouton de
-synchronisation, le téléviseur, la Bibliothèque, ce qui passe en ce moment sur vos chaînes favorites,
-et un raccourci vers chaque réglage.
+**`http://luciole.local:8765`** ouvre le **tableau de bord** : les nouveautés en carrousel et la dernière chaîne
+regardée. À gauche, la barre d'icônes pour regarder : Tableau de bord, TV en direct, Chaînes favorites, Guide TV,
+Replay, Enregistrements, Films, Séries, Bibliothèque, Téléchargements. En haut : la recherche (Ctrl+K), le thème,
+les logos et la langue, propres à ce navigateur. La roue dentée, en bas à gauche, ouvre la **Configuration**.
 
-Les **réglages** sont à `http://luciole.local:8765/reglages`. Tout s'enregistre tout de suite.
-En haut à droite : le thème (Luciole ou Ambre) et la langue (français ou anglais) de la page,
-indépendants de ceux du téléviseur.
+![Le tableau de bord](../images/web-dashboard.png)
 
-### Abonnements
+### Regarder dans le navigateur
 
-Une fiche par abonnement : état, date d'expiration, jours restants, connexions utilisées sur le nombre permis,
-taille du catalogue, dernière synchronisation et dernière erreur. La jauge se vide sur le dernier mois
-et passe à l'orange puis au rouge.
+Le direct, le replay, les films, les séries et les enregistrements se lisent dans la page, avec la langue audio, les
+sous-titres, l'avance et le recul, et la reprise d'un appareil à l'autre. Dans **Configuration › Lecture** :
 
-En bas de chaque fiche, la **pastille** : sa lettre et sa couleur, celles qu'on voit sur le téléviseur.
-« Automatique » revient au choix de Luciole. **Synchroniser** ne met à jour que cet abonnement.
+- **Lecteur** : HTML5 (le plus léger), Video.js (commandes plus complètes) ou ArtPlayer (image dans l'image,
+  réglages). Réglage propre à ce navigateur ;
+- **Relais par le serveur** : *Automatique* (le flux tel quel, ffmpeg seulement si le navigateur ne sait pas le lire),
+  *Toujours direct* ou *Toujours ffmpeg* (plus lent à démarrer, mais lit presque tout : son AC3, .mkv…).
 
-![Les abonnements sur la page web](../images/21-web-abonnements.png)
+Video.js, ArtPlayer et mpegts.js (pour le direct en .ts) sont chargés depuis internet (jsDelivr) par le navigateur.
+Sans internet, la page reste sur le lecteur HTML5 et la conversion par ffmpeg.
 
-### Bibliothèque
+Un abonnement ne permet souvent qu'une connexion : la page web, la TV et les enregistrements se la partagent.
 
-À gauche, les catégories : renommer, monter, descendre, supprimer, en créer une nouvelle.
-En supprimant une catégorie, vous choisissez ce que deviennent ses titres : quitter la Bibliothèque
-ou rejoindre une autre catégorie. À droite, les titres : changer leur catégorie, les retirer.
-Pour ajouter d'un coup les films et les séries de vos dossiers, voir la section Médiathèque plus bas.
+![Regarder dans le navigateur](../images/web-player.png)
 
-Un titre que le fournisseur retire de son catalogue disparaît de la Bibliothèque, et revient s'il le remet.
+### La Configuration
 
-![La Bibliothèque sur la page web](../images/22-web-bibliotheque.png)
+| Rubrique | Ce qu'on y règle |
+|---|---|
+| **Abonnements** | l'état de chaque abonnement : échéance, jours restants, connexions, dernière synchronisation et dernière erreur, pastille (lettre et couleur) |
+| **Serveur** | abonnements (ajout, modification, test), réseau, TMDB, synchronisation, accueil, sauvegarde, mot de passe d'administration |
+| **Stockage** | partages réseau, dossiers des téléchargements et des enregistrements |
+| **Lecture** | le lecteur de la page web et le relais des flux |
+| **Téléviseur** | le démarrage automatique de Luciole avec le téléviseur |
+| **Ma bibliothèque** | l'éditeur de la bibliothèque, dans sa propre page |
+| **Éditeur IPTV** | bouquets, chaînes, guide, grabber, noms, code parental, dans sa propre page |
 
-### Mes bouquets
+![La Configuration](../images/web-configuration.png)
 
-Vos propres listes, pour le **direct**, les **films** et les **séries** (trois boutons en haut).
-Sur le téléviseur, elles passent avant celles des fournisseurs. Un bouquet peut mélanger des chaînes de plusieurs abonnements.
-
-- **Nouveau bouquet** puis **Ajouter des chaînes** : recherche, filtre par catégorie, cases à cocher.
-- **Fusionner** réunit une ou plusieurs catégories, de un ou de plusieurs fournisseurs, dans un bouquet au nom
-  de votre choix (par exemple les deux « Nouveautés films », ou « Policier » chez l'un et « Thriller » chez l'autre
-  sous le nom « Films de flics et de voyous »). Voir **Bouquets fusionnés** ci-dessous. Décocher « Suivre les mises
-  à jour » en fait une simple copie, qui ne bougera plus.
-- Les lignes se rangent au glisser-déposer. Pour le direct, **Renuméroter** attribue les numéros dans cet ordre.
-- **Chaque bouquet a sa propre numérotation** : la même chaîne peut être la 2 dans « Mes chaînes » et la 105
-  dans « Belgique ». Sur la TV, le numéro affiché et les touches 0–9 suivent le bouquet ouvert.
-  Un clic sur le numéro d'une ligne le change pour ce bouquet seulement (vide : son numéro habituel).
-  Dans **Renuméroter**, la case « Utiliser aussi ces numéros dans Toutes les chaînes » les applique partout.
-- Supprimer un bouquet n'efface ni les chaînes, ni les films, ni les séries.
-
-![Mes bouquets](../images/23-web-mes-bouquets.png)
-
-#### Bouquets fusionnés
-
-Un bouquet fusionné suit ses catégories : **à chaque synchronisation**, il est refait à partir d'elles. Ce que le
-fournisseur ajoute arrive, ce qu'il retire disparaît.
-
-- **Sans doublon** (case cochée par défaut) : un même titre présent chez les deux fournisseurs, ou en plusieurs
-  qualités, n'apparaît qu'une fois. Films et séries : même titre et même année (« Dune » 1984 et 2021 restent deux
-  films). Chaînes : même nom une fois le pays et la qualité retirés (« FR | TF1 FHD » et « TF1 HD »).
-- Un doublon est aussi reconnu quand un nom porte deux titres (« Wśród nocnej ciszy / Douce Nuit ») ou quand deux
-  titres ont le même numéro TMDB (lu en arrière-plan dans la fiche du fournisseur), même si leurs noms diffèrent.
-- **En cas de doublon, garder** : la meilleure qualité (FHD d'abord, puis 4K, HD, sans mention, SD), ou un
-  fournisseur en priorité.
-- **Versions** (films et séries) : toutes, françaises seulement (sans les VOST) ou VOST seulement, d'après le nom
-  du titre chez le fournisseur. Deux bouquets suivant la même catégorie « Nouveautés » séparent ainsi le français
-  et la VOST ; un doublon garde la version française.
-- **Ordre** : les plus récents d'abord (films, séries), l'ordre du fournisseur, ou alphabétique. Glisser une ligne
-  passe en « Mon ordre » : votre ordre est gardé, ce qui arrive se place en tête.
-- Pour les chaînes, les doublons écartés deviennent les **sources de secours** de la chaîne gardée (la TV y passe
-  toute seule si l'image coupe), sauf pour une chaîne dont vous avez déjà choisi les sources.
-- **Vos retouches restent** : un titre retiré à la main ne revient pas (même s'il réapparaît chez l'autre
-  fournisseur) ; un titre ajouté à la main reste. La fenêtre **Règle** liste les titres retirés, avec **Remettre**.
-- **Ne plus suivre** (dans **Règle**) garde le contenu tel quel et arrête les mises à jour.
-- Un bouquet dont le nom contient « Nouveautés » sert au carrousel des nouveautés (accueil TV et web,
-  économiseur), avant les catégories « Nouveautés » des fournisseurs. Vous pouvez donc masquer ces dernières
-  et ne garder que votre bouquet réuni.
-- Comme tout bouquet personnel, il peut être choisi comme catégorie ouverte au démarrage sur la TV.
-
-### Chaînes
-
-Changez le numéro ou le nom d'une chaîne, puis Entrée. Un champ vide revient à la valeur du fournisseur.
-Un numéro en orange est utilisé par plusieurs chaînes. **Numéros d'origine** oublie tous les numéros choisis.
-
-![Les chaînes](../images/24-web-chaines.png)
-
-**Ajouter une chaîne** ajoute un flux qui ne vient pas d'un abonnement : soit **un lien** (nom, adresse
-du flux `http(s)://…`, logo et numéro facultatifs), soit **une liste M3U** (son adresse, ou son contenu collé ;
-chaque entrée `#EXTINF` devient une chaîne avec son nom et son logo, les liens déjà présents sont ignorés).
-Ces chaînes vont dans le bouquet **Mes liens**, et aussi, si vous le choisissez, dans un de vos bouquets.
-Ensuite elles se gèrent comme les autres : nom, numéro, logo, guide, favoris, bouquets.
-Sur leur ligne, **Lien** change l'adresse du flux et **Supprimer** les retire.
-Le téléviseur lit le flux tel quel : il doit être en clair (pas de DRM) et dans un format que la TV sait lire (HLS, MPEG-TS…).
-
-### Logos
-
-Bouton **Logo** sur une chaîne : une adresse web ou un fichier du PC. **Rétablir** revient au logo du fournisseur,
-ou à défaut à celui du guide externe.
-
-Tous les logos passent par la même préparation : le fond noir uni est retiré, le logo est rogné,
-puis posé au centre d'un carré transparent, à une taille comparable d'un logo à l'autre.
-Cela marche pour la grande majorité. Un logo qui contient lui-même du noir peut garder un morceau de fond :
-c'est le cas où l'on remplace le logo à la main, de préférence par un PNG transparent.
-
-![Changer un logo](../images/25-web-logo.png)
-
-### Films et séries
-
-Tout le catalogue, avec un sélecteur Films / Séries, une recherche et un filtre par catégorie.
-Tapez un titre puis Entrée pour le fixer ; videz le champ ou **Rétablir** pour revenir aux règles de nettoyage.
-
-**Modifier** ouvre la fiche : titre, résumé, jaquette, fond, logo du titre, bande-annonce. Pour une image, trois provenances :
-une **adresse web**, **TMDB** (avec une clé), ou un fichier **depuis le PC**. L'image est copiée sur le serveur.
-Avec TMDB, choisissez le titre : toutes ses jaquettes ou tous ses fonds s'affichent, les fonds sans texte en premier.
-**Rétablir** revient au fournisseur.
-
-La fiche a aussi un **logo du titre** (l'image transparente qui remplace le titre écrit sur la TV) et une
-**bande-annonce** (lien YouTube). Sans choix à la main, Luciole prend le `clearlogo.png` posé à côté du fichier,
-sinon le logo TMDB dans votre langue, puis en anglais (avec une clé TMDB) ; et la bande-annonce du fournisseur ou de TMDB.
-
-Les corrections sont rangées à part du catalogue : une synchronisation ne les écrase pas.
-Une image remplacée s'affiche tout de suite, y compris sur le téléviseur.
-
-![Corriger la fiche d'un film](../images/26-web-fiche.png)
-
-### Noms
-
-Les fournisseurs préfixent souvent leurs titres (« FR », « BE » entre barres verticales) et ajoutent « HD » à la fin.
-Des règles enlèvent tout ça : trois actives au départ, trois prêtes mais désactivées. Elles s'appliquent aux chaînes,
-films, séries et noms de bouquets, avec un aperçu avant / après. Un nom tapé à la main n'est jamais touché.
-
-![Les règles de nettoyage des noms](../images/27-web-noms.png)
-
-### Guide
-
-Le guide des fournisseurs est souvent pauvre. Ajoutez des **sources XMLTV publiques** (`.xml` ou `.xml.gz`) :
-elles donnent souvent un résumé et une vignette par programme. Pour les chaînes françaises et belges,
-le projet **xmltvfr.fr** convient bien.
-
-Luciole associe chaque chaîne par son nom ; **Associer** corrige à la main celles qu'il n'a pas reconnues.
-Une chaîne sans guide externe garde celui de son fournisseur. Les sources sont retéléchargées à chaque synchronisation.
-
-![Les sources du guide](../images/28-web-guide.png)
-
-### Bouquets du fournisseur
-
-Les fournisseurs proposent souvent des centaines de catégories. Cochez celles à garder, décochez le reste.
-Cliquez sur un nom pour le renommer. Avec plusieurs abonnements, chaque catégorie porte la pastille du sien.
-
-Pour trier en masse, des règles dans `/etc/luciole/config.toml`, section `[filtres]` :
-
-```toml
-[filtres]
-direct_garder  = ["BE *", "FR *"]          # seulement les catégories qui commencent par BE ou FR
-direct_masquer = ["*adult*", "*24/7*"]
-films_masquer  = ["AR *", "TR *"]
-```
-
-`*` remplace n'importe quel texte ; majuscules et accents ne comptent pas. Les règles valent pour tous les abonnements
-et pour les catégories à venir. Un choix fait à la main passe avant ; « Règle auto » l'annule.
-
-![Les bouquets du fournisseur](../images/29-web-bouquets-fournisseur.png)
-
-### Téléviseur
-
-Le démarrage automatique, comme sur le téléviseur (Réglages › Démarrage automatique), avec en plus
-**Lancer maintenant** pour essayer, et la liste des applications installées sur le téléviseur.
-
-1. Donnez au téléviseur une **adresse fixe** dans votre modem.
-2. Allumez-le, saisissez son adresse, cliquez sur **Demander l'autorisation** et acceptez la fenêtre sur l'écran.
-3. Vérifiez que l'application est `LucioleApp.Luciole` (bouton **Choisir** dans la liste).
-4. **Lancer maintenant** : Luciole doit s'ouvrir sur le téléviseur.
-5. Cochez **Ouvrir Luciole quand le téléviseur s'allume**.
-
-Le serveur interroge le téléviseur toutes les 3 secondes quand il est éteint, toutes les 15 quand il est allumé.
-À l'allumage, il attend le **délai**, demande l'ouverture de Luciole, vérifie quatre secondes plus tard qu'il est bien à l'écran,
-et recommence jusqu'au nombre d'**essais**. L'autorisation est gardée dans `/var/lib/luciole/tv-token.json`.
-
-| Ce que dit la page | Ce qu'il faut faire |
-| --- | --- |
-| « Téléviseur : injoignable » alors qu'il est allumé | l'adresse est fausse, ou le téléviseur n'est pas sur le même réseau |
-| « pas encore autorisé » | **Demander l'autorisation** et accepter la fenêtre sur l'écran |
-| « Luciole n'est pas à l'écran » après le lancement | augmentez les **essais**, et le **délai** si le téléviseur est lent |
-| rien au réveil, mais « Lancer maintenant » fonctionne | le téléviseur se coupe du réseau en veille : augmentez le délai |
-
-![Le téléviseur sur la page web](../images/30-web-televiseur.png)
-
-### Configuration
+### Serveur : abonnements, réseau, TMDB, sauvegarde
 
 Le fichier `config.toml`, sans terminal :
 
-- **Abonnements** : nom, adresse, identifiant, mot de passe, format du direct (TS ou M3U8) et, dans
-  *Réglages avancés*, guide XMLTV, lettre, couleur et replay. **Tester la connexion** essaie l'abonnement
-  avant d'enregistrer (état, expiration, connexions). **Ajouter un abonnement**, **Retirer**.
+- **Abonnements** : Xtream (adresse, identifiant, mot de passe, format du direct TS ou M3U8) ou **liste M3U**
+  (une adresse). Dans *Réglages avancés* : guide XMLTV, identifiant interne, lettre, couleur, replay, décalage des
+  numéros, et « Se présenter comme » pour un fournisseur qui refuse les lecteurs inconnus. **Tester la connexion**
+  essaie l'abonnement avant d'enregistrer. Un abonnement s'ajoute aussi **depuis le téléphone**, avec le code QR
+  affiché ici ou sur la TV.
 - **Réseau** : adresse d'écoute et port. Après un changement de port, réglez la nouvelle adresse sur le téléviseur.
 - **TMDB** : clé, langue, délai. **Synchronisation** : heures de guide, délai.
+- **Accueil** : la langue des titres, les bouquets surveillés pour les nouveautés (bandeau, rangées, économiseur), et
+  le bouquet ouvert d'office dans le direct, pour tous les appareils.
 
 Les mots de passe et la clé TMDB ne reviennent jamais vers la page : un champ vide garde celui enregistré.
 **Enregistrer et redémarrer le serveur** vérifie tout comme au démarrage, garde l'ancienne version dans
 `/var/lib/luciole/config.toml.bak`, réécrit le fichier puis redémarre le serveur. Les commentaires du fichier
-d'origine ne sont pas conservés. Le téléviseur (onglet Téléviseur), le dossier des données, le jeton d'accès,
-l'écriture dans la médiathèque et les filtres restent réglés comme avant ; ce que la page ne connaît pas est recopié tel quel.
+d'origine ne sont pas conservés ; ce que la page ne connaît pas est recopié tel quel.
 
-Un **mot de passe d'administration**, facultatif, protège cet onglet : sans lui, tout appareil de votre réseau
+**Sauvegarde** : un fichier avec vos bouquets et leurs règles, les catégories cochées, les noms et logos changés, les
+chaînes de secours, le code parental, les favoris, les reprises, la bibliothèque et le guide. **Restaurer…** repart à
+l'identique sur un autre serveur Luciole. Les identifiants des abonnements et les clés ne sont jamais dans le fichier.
+
+Un **mot de passe d'administration**, facultatif, protège la Configuration : sans lui, tout appareil de votre réseau
 peut l'ouvrir. Oublié, il se retire sur le serveur :
 
 ```
 runuser -u luciole -- python3 -c "import sqlite3; d=sqlite3.connect('/var/lib/luciole/luciole.db'); d.execute(\"DELETE FROM meta WHERE k='admin_pw'\"); d.commit()"
 ```
 
-Le service doit pouvoir écrire `config.toml` : `install.sh` le règle (une mise à jour suffit).
+À la main, tout est dans `/etc/luciole/config.toml`, un bloc `[[xtream]]` par abonnement :
+
+```toml
+[[xtream]]
+nom = "Maison"
+id = "maison"
+server = "http://adresse-du-fournisseur:8080"
+username = "votre_identifiant"
+password = "votre_mot_de_passe"
+decalage = 0
+```
+
+- **`id`** relie vos favoris, votre historique, vos bouquets et votre Bibliothèque à cet abonnement.
+  Choisissez-le une fois, en minuscules, et n'y touchez plus.
+- **`decalage`** s'ajoute à tous les numéros de chaînes de l'abonnement : avec `decalage = 1000`, la chaîne 1 du
+  second fournisseur devient la 1001.
+- Après une modification à la main : `systemctl restart luciole`, puis une synchronisation.
+
+**Retirer un abonnement** : à sa synchronisation suivante, ses chaînes, films et séries disparaissent. Remis plus
+tard avec le même `id`, il retrouve ses favoris et sa place dans les bouquets.
 
 ### Stockage : partages réseau, téléchargements et enregistrements
+
+*Configuration › Stockage.*
 
 Films, séries et émissions enregistrées sont rangés **sur le serveur**, jamais sur le téléviseur.
 
@@ -401,7 +254,7 @@ fin, une seule question : **Garder** (rangé dans Films gardés / Séries gardé
 **Supprimer**, ou **Plus tard** : il attend dans « À trier » et s'efface au bout de 30 jours. Un titre déjà gardé se
 relit sans être téléchargé une deuxième fois. Garder demande d'avoir choisi Films gardés / Séries gardées.
 
-**Enregistrer** (guide de la TV, fiche d'un programme, TV en direct › Enregistrer sur la page web) :
+**Enregistrer** (guide de la TV, fiche d'un programme, ou le bouton Enregistrer du direct sur la page web) :
 - **Enregistrer** : en direct sur le serveur, de 2 minutes avant à 5 minutes après. L'abonnement est occupé, mais la
   chaîne se regarde **depuis l'enregistrement en cours**, avec quelques secondes de retard (et depuis le début de
   l'émission, dans Enregistrés). Sur la TV, en regardant une chaîne : touche **rouge** pour l'enregistrer tout de
@@ -411,17 +264,168 @@ relit sans être téléchargé une deuxième fois. Garder demande d'avoir choisi
 - **Récupérer après la diffusion** (chaînes avec replay) : rien n'est bloqué pendant l'émission ; elle est récupérée
   depuis le replay une dizaine de minutes après la fin, comme un téléchargement. Interrompue, elle reprend à la minute
   près ;
-- **Récupérer** une émission passée : depuis le replay (écran Replay de la page web, replay ou fiche d'un programme
+- **Récupérer** une émission passée : depuis le replay (Replay sur la page web, replay ou fiche d'un programme
   passé sur la TV), tant que le fournisseur la garde.
 
 À la fin, l'enregistrement est rangé en MKV, coupé juste avant la première image complète : VLC et les autres lecteurs
 l'ouvrent proprement et on peut y avancer. Les émissions ont leur propre écran, **Enregistrés** sur la TV (sous TV) et
-**Enregistrements** sur la page web (sous Replay) : par chaîne et par date, avec reprise de la lecture, « vu » et
+**Enregistrements** sur la page web : par chaîne et par date, avec reprise de la lecture, « vu » et
 **Supprimer** (efface le fichier). Ce qui est programmé y figure aussi ; **Téléchargés** ne montre que les films et les séries.
 
-### Médiathèque
+### Téléviseur
 
-Vos films et séries posés sur un NAS apparaissent à côté du catalogue, dans **Mes films** et **Mes séries**.
+*Configuration › Téléviseur.*
+
+Le démarrage automatique, comme sur le téléviseur (Réglages › Démarrage automatique), avec en plus
+**Lancer maintenant** pour essayer, et la liste des applications installées sur le téléviseur.
+
+1. Donnez au téléviseur une **adresse fixe** dans votre modem.
+2. Allumez-le, saisissez son adresse, cliquez sur **Demander l'autorisation** et acceptez la fenêtre sur l'écran.
+3. Vérifiez que l'application est `LucioleApp.Luciole` (bouton **Choisir** dans la liste).
+4. **Lancer maintenant** : Luciole doit s'ouvrir sur le téléviseur.
+5. Cochez **Ouvrir Luciole quand le téléviseur s'allume**.
+
+Le serveur interroge le téléviseur toutes les 3 secondes quand il est éteint, toutes les 15 quand il est allumé.
+À l'allumage, il attend le **délai**, demande l'ouverture de Luciole, vérifie quatre secondes plus tard qu'il est bien à l'écran,
+et recommence jusqu'au nombre d'**essais**. L'autorisation est gardée dans `/var/lib/luciole/tv-token.json`.
+
+| Ce que dit la page | Ce qu'il faut faire |
+| --- | --- |
+| « Téléviseur : injoignable » alors qu'il est allumé | l'adresse est fausse, ou le téléviseur n'est pas sur le même réseau |
+| « pas encore autorisé » | **Demander l'autorisation** et accepter la fenêtre sur l'écran |
+| « Luciole n'est pas à l'écran » après le lancement | augmentez les **essais**, et le **délai** si le téléviseur est lent |
+| rien au réveil, mais « Lancer maintenant » fonctionne | le téléviseur se coupe du réseau en veille : augmentez le délai |
+
+
+## L'éditeur IPTV
+
+*Configuration › Éditeur IPTV* s'ouvre dans sa propre page, avec un onglet par sujet.
+
+![L'éditeur IPTV](../images/web-iptv-editor.png)
+
+### Bouquets
+
+Trois colonnes : à gauche **vos bouquets** et les **bouquets des fournisseurs**, au milieu le contenu de celui
+choisi (ou tout le catalogue), à droite le bouquet en cours de montage. Un sélecteur Direct / Films / Séries passe
+d'un type à l'autre. Sur la TV, vos bouquets passent avant ceux des fournisseurs, et un bouquet peut mélanger des
+chaînes de plusieurs abonnements.
+
+- **+** crée un bouquet ; glissez des lignes dessus, ou double-cliquez sur une ligne pour l'ajouter.
+- Les lignes se rangent au glisser-déposer. Pour le direct, **Renuméroter** attribue les numéros dans cet ordre.
+- **Chaque bouquet a sa propre numérotation** : la même chaîne peut être la 2 dans « Mes chaînes » et la 105 dans
+  « Belgique ». Sur la TV, le numéro affiché et les touches 0–9 suivent le bouquet ouvert.
+- **Depuis des catégories…** crée un bouquet qui suit une ou plusieurs catégories, de un ou de plusieurs
+  fournisseurs : un **bouquet fusionné**.
+- Les bouquets des fournisseurs se masquent un par un : un bouquet masqué n'apparaît plus sur la TV ni sur la page web.
+- Supprimer un bouquet n'efface ni les chaînes, ni les films, ni les séries.
+
+#### Bouquets fusionnés
+
+Un bouquet fusionné suit ses catégories : **à chaque synchronisation**, il est refait à partir d'elles. Ce que le
+fournisseur ajoute arrive, ce qu'il retire disparaît.
+
+- **Sans doublon** (case cochée par défaut) : un même titre présent chez les deux fournisseurs, ou en plusieurs
+  qualités, n'apparaît qu'une fois. Films et séries : même titre et même année (« Dune » 1984 et 2021 restent deux
+  films). Chaînes : même nom une fois le pays et la qualité retirés (« FR | TF1 FHD » et « TF1 HD »).
+- Un doublon est aussi reconnu quand un nom porte deux titres (« Wśród nocnej ciszy / Douce Nuit ») ou quand deux
+  titres ont le même numéro TMDB (lu en arrière-plan dans la fiche du fournisseur), même si leurs noms diffèrent.
+- **En cas de doublon, garder** : la meilleure qualité (FHD d'abord, puis 4K, HD, sans mention, SD), ou un
+  fournisseur en priorité.
+- **Versions** (films et séries) : toutes, françaises seulement (sans les VOST) ou VOST seulement, d'après le nom
+  du titre chez le fournisseur. Deux bouquets suivant la même catégorie « Nouveautés » séparent ainsi le français
+  et la VOST ; un doublon garde la version française.
+- **Ordre** : les plus récents d'abord (films, séries), l'ordre du fournisseur, ou alphabétique. Glisser une ligne
+  passe en « Mon ordre » : votre ordre est gardé, ce qui arrive se place en tête.
+- Pour les chaînes, les doublons écartés deviennent les **sources de secours** de la chaîne gardée (la TV y passe
+  toute seule si l'image coupe), sauf pour une chaîne dont vous avez déjà choisi les sources.
+- **Vos retouches restent** : un titre retiré à la main ne revient pas (même s'il réapparaît chez l'autre
+  fournisseur) ; un titre ajouté à la main reste. La fenêtre **Règle** liste les titres retirés, avec **Remettre**.
+- **Ne plus suivre** (dans **Règle**) garde le contenu tel quel et arrête les mises à jour.
+- Un bouquet dont le nom contient « Nouveautés » sert au carrousel des nouveautés (accueil TV et web,
+  économiseur), avant les catégories « Nouveautés » des fournisseurs. Vous pouvez donc masquer ces dernières
+  et ne garder que votre bouquet réuni.
+- Comme tout bouquet personnel, il peut être choisi comme catégorie ouverte au démarrage sur la TV.
+
+### Chaînes
+
+Toutes les chaînes, avec une recherche et des filtres (modifiées, sans guide, avec secours, masquées, verrouillées).
+La fiche d'une chaîne, à droite :
+
+- **Nom et numéro** : vide, ils reviennent à ceux du fournisseur (le nom passe par les règles des noms) ;
+- **Logo** : depuis le PC ou une adresse web, ou en déposant une image sur le logo. Tous les logos passent par la
+  même préparation : le fond noir uni est retiré, le logo est rogné puis centré sur un carré transparent ;
+- **Guide des programmes** : la chaîne associée dans les guides, choisie à la main au besoin ;
+- **Sources de secours** : d'autres chaînes (autre abonnement, autre qualité) qui prennent le relais si celle-ci
+  coupe. Luciole propose la même chaîne trouvée ailleurs ;
+- **Sur la TV** : masquer la chaîne, ou la verrouiller par le code parental.
+
+Plusieurs chaînes cochées se masquent, s'ajoutent à un bouquet ou se numérotent d'un coup.
+
+**Ajouter une chaîne** ajoute un flux qui ne vient pas d'un abonnement : **un lien** (nom, adresse du flux
+`http(s)://…`, logo et numéro facultatifs) ou **une liste M3U** (son adresse, ou son contenu collé). Ces chaînes vont
+dans le bouquet **Mes liens**, puis se gèrent comme les autres. Le téléviseur lit le flux tel quel : il doit être en
+clair (pas de DRM) et dans un format que la TV sait lire (HLS, MPEG-TS…).
+
+### Guide TV
+
+Le guide des fournisseurs est souvent pauvre. Ajoutez des **sources XMLTV** (`.xml` ou `.xml.gz`) : elles donnent
+souvent un résumé et une image par programme. Luciole associe chaque chaîne par son nom ; **Associer** corrige à la
+main celles qu'il n'a pas reconnues. Une chaîne sans guide externe garde celui de son fournisseur.
+
+### Grabber
+
+Le **grabber du guide** (le projet libre iptv-org/epg, installé par Luciole) va chercher lui-même, chaque nuit, les
+programmes de vos chaînes sur les sites TV, avec résumés et grandes images.
+
+1. Choisissez les **pays des chaînes** (une chaîne belge peut se trouver sur un site français).
+2. **Tester les sites** essaie chaque site possible de chacune de vos chaînes sur une journée : programmes, résumés,
+   images. Le meilleur site est ensuite choisi tout seul, avec un second site pour combler ce qui manque.
+3. **Activer (chaque nuit)**, ou **Récupérer maintenant**.
+
+Pour chaque chaîne de vos bouquets, la liste dit le site retenu ; « Aucun » laisse la chaîne aux autres sources du
+guide. Une chaîne sans programme reprend la source suivante, puis le guide du fournisseur.
+
+### Noms
+
+Les fournisseurs préfixent souvent leurs titres (« FR », « BE » entre barres verticales) et ajoutent « HD » à la fin.
+Des règles enlèvent tout ça, avec un aperçu avant / après. Elles s'appliquent aux chaînes, films, séries et noms de
+bouquets. Un nom tapé à la main n'est jamais touché.
+
+### Code parental
+
+Un code de 4 à 8 chiffres, puis **Verrouiller** sur les bouquets concernés (ou sur une chaîne, dans sa fiche). Changer
+un verrou ou le code demande le code actuel. Sur la TV, voir [docs/UTILISATION.md](../docs/UTILISATION.md).
+
+Pour trier en masse les catégories des fournisseurs, des règles dans `/etc/luciole/config.toml`, section `[filtres]` :
+
+```toml
+[filtres]
+direct_garder  = ["BE *", "FR *"]          # seulement les catégories qui commencent par BE ou FR
+direct_masquer = ["*adult*", "*24/7*"]
+films_masquer  = ["AR *", "TR *"]
+```
+
+`*` remplace n'importe quel texte ; majuscules et accents ne comptent pas. Un choix fait à la main passe avant.
+
+## L'éditeur de la bibliothèque
+
+*Configuration › Ma bibliothèque* s'ouvre dans sa propre page.
+
+**Bibliothèque** : à gauche les collections (vos catégories : créer, renommer, supprimer), au milieu leurs titres, à
+droite la **fiche** du titre choisi : titre, année, résumé, jaquette et fond (depuis TMDB, une adresse web ou le PC),
+identification TMDB, et pour une série ses saisons et épisodes. **Ajouter des titres** cherche dans le catalogue ou
+dans vos dossiers ; **Ranger dans…** et **Selon le genre** classent plusieurs titres d'un coup. Les corrections sont
+rangées à part du catalogue : une synchronisation ne les écrase pas.
+
+Un titre que le fournisseur retire de son catalogue disparaît de la Bibliothèque, et revient s'il le remet.
+
+![L'éditeur de la bibliothèque](../images/web-library-editor.png)
+
+### Médiathèque : vos dossiers de films et de séries
+
+*Configuration › Ma bibliothèque, onglet Mes dossiers.*
+
+Vos films et séries posés sur un NAS apparaissent à côté du catalogue des abonnements, dans Films et Séries.
 Le serveur lit les dossiers, reconnaît les titres, va chercher fiche et jaquette, puis envoie le fichier au téléviseur.
 
 **Monter le partage.** Sur Proxmox, le conteneur non privilégié ne monte pas lui-même un partage réseau :
@@ -441,10 +445,10 @@ pct reboot 105
 Sur un Raspberry Pi ou un PC, la même ligne `/etc/fstab` suffit, avec `uid=` et `gid=` de l'utilisateur `luciole`
 (`id luciole`), et sans l'étape `pct`.
 
-**Déclarer les dossiers** dans la section Médiathèque, un par type (`/mnt/medias/Films` en « Films »,
+**Déclarer les dossiers** dans l'onglet Mes dossiers, un par type (`/mnt/medias/Films` en « Films »,
 `/mnt/medias/Séries` en « Séries »), puis **Analyser**.
 
-**La clé TMDB, si besoin.** Une médiathèque déjà rangée par tinyMediaManager, Jellyfin ou Kodi n'a besoin de rien :
+**La clé TMDB, si besoin** (Configuration › Serveur, ou à la main). Une médiathèque déjà rangée par tinyMediaManager, Jellyfin ou Kodi n'a besoin de rien :
 Luciole lit l'identifiant `{tmdb-170}` dans le nom du dossier (ou `{tmdbid-170}`, `[tmdbid-170]`, `{id - 170}`), les `.nfo` et les images déjà présentes.
 Une clé TMDB (gratuite, sur themoviedb.org, *Paramètres > API*, clé **v3**) sert aux fichiers non balisés,
 aux jaquettes de l'éditeur, et à deviner la catégorie de la Bibliothèque :
@@ -468,7 +472,7 @@ Films/28 Jours plus tard (2002) {tmdb-170}/28 Jours plus tard (2002) {tmdb-170}.
 par identifiant TMDB (`{tmdb-…}` ou trouvé par le serveur), ou par même titre et même année dans le même dossier,
 à la manière de Jellyfin : `Dune (2021).mkv`, `Dune (2021) - 4K.mkv`, `Dune (2021) - Director's Cut.mkv`.
 Le téléviseur démarre la meilleure version qu'il sait lire (dans la limite choisie dans ses réglages) ;
-la fiche permet d'en choisir une autre. Dans la liste **Films** de la section Médiathèque, chaque version l'indique,
+la fiche permet d'en choisir une autre. Dans la liste des films de l'onglet Mes dossiers, chaque version l'indique,
 avec **Démarrer celle-ci** pour la fixer. Deux fichiers regroupés à tort se séparent avec **Corriger la fiche**.
 
 Chaque version porte sa définition, son codec, sa durée et le nom de son **édition**, lu dans le nom du fichier :
@@ -525,7 +529,7 @@ Par défaut, Luciole ne fait que **lire** vos dossiers. Pour autoriser l'écritu
 
    Le compte du NAS indiqué dans `/root/.smb-nas` doit lui aussi avoir le droit d'écrire sur le partage.
 
-Ensuite, dans la section Médiathèque : un bouton **Convertir le son** sur chaque fichier concerné de la vue
+Ensuite, dans l'onglet Mes dossiers : un bouton **Convertir le son** sur chaque fichier concerné de la vue
 **À vérifier**, et **Convertir le son de ce dossier** sous la liste des dossiers. Les fichiers passent l'un après
 l'autre, l'avancement s'affiche, et la page peut être fermée. Chaque fichier converti est vérifié (même durée,
 mêmes pistes, plus de son illisible) avant de remplacer l'original, sous le même nom : la fiche, la reprise
@@ -536,29 +540,9 @@ Un dossier marqué « lecture seule pour Luciole » n'est pas monté en écritur
 Si c'est « OK » mais que la page dit encore « lecture seule », relancez `sh install.sh` : avec l'écriture
 autorisée, il desserre aussi le verrou du service (`/etc/systemd/system/luciole.service.d/ecriture.conf`).
 
-![La conversion du son](../images/34-web-conversion-son.png)
 
 L'analyse est relancée à chaque synchronisation et ne relit que les fichiers nouveaux ou modifiés.
 Si le NAS est éteint, Luciole le remarque et ne retire rien.
-
-![La médiathèque](../images/31-web-mediatheque.png)
-
-**Un dossier à la fois.** Cliquez sur un dossier de la liste : « Contenu » et « Choisir pour la Bibliothèque »
-ne montrent plus que lui (recliquez, ou « Tous les dossiers », pour tout revoir). Un dossier de séries
-passe directement sur les séries. Le choix est retenu d'une visite à l'autre.
-
-**Choisir pour la Bibliothèque.** Sous les dossiers, tous les films ou toutes les séries trouvés, en affiches.
-Filtrez par catégorie, ou sur « Pas encore dans la Bibliothèque », cochez
-(Maj + clic pour plusieurs d'affilée, ou « Tout cocher »), puis choisissez où les ranger :
-
-- **selon le genre** : chaque titre rejoint la catégorie de son genre, créée au besoin ;
-- **dans une catégorie** existante ;
-- **dans une nouvelle catégorie**, nommée sur le moment.
-
-« Retirer » sort les titres cochés de la Bibliothèque ; les fichiers ne sont pas touchés.
-Sur le téléviseur, rien ne change : le bouton « Bibliothèque » de chaque fiche reste là.
-
-![Choisir les films pour la Bibliothèque](../images/33-web-choisir-bibliotheque.png)
 
 ## Replay
 
@@ -567,7 +551,7 @@ Les chaînes dont le fournisseur garde les émissions passées sont marquées «
 1. essayez `replay_format = "php"` dans le bloc de l'abonnement ;
 2. si l'émission démarre avec une heure de décalage, réglez `replay_timezone` (par exemple `"Europe/Paris"` ou `"UTC"`).
 
-Après chaque modification : `systemctl restart luciole`.
+Ces deux réglages sont aussi dans Configuration › Serveur (réglages avancés de l'abonnement).
 
 ## Où sont les données
 
@@ -575,21 +559,22 @@ Après chaque modification : `systemctl restart luciole`.
 - `/var/lib/luciole/luciole.db` : catalogue, guide, historique, Bibliothèque, listes et réglages ;
 - `/var/lib/luciole/img/` : le cache des images. Une image qui n'a pas servi depuis 30 jours y est effacée à la synchronisation ; le dossier peut aussi être supprimé, il se reconstruit ;
 - `/var/lib/luciole/art/` : les jaquettes, fonds et logos que vous avez choisis. **Celui-là ne se reconstruit pas** ;
-- vos fichiers vidéo ne sont jamais copiés ni modifiés : le serveur les lit sur place, en lecture seule.
+- vos fichiers vidéo ne sont ni copiés ni modifiés : le serveur les lit sur place. Seules la conversion du son
+  (si vous l'autorisez) et le gestionnaire de fichiers y écrivent.
 
 Sur Proxmox, la sauvegarde du conteneur suffit. Ailleurs, sauvegardez `/etc/luciole` et `/var/lib/luciole`.
 
 ## Bon à savoir
 
 - Si un abonnement ne répond pas, son ancien catalogue est conservé et les autres sont mis à jour normalement.
-- Si certaines chaînes coupent, essayez `live_format = "m3u8"` dans le bloc de l'abonnement.
+- Si certaines chaînes coupent, essayez le format du direct M3U8 (Configuration › Serveur, ou `live_format = "m3u8"`).
 - Ne publiez pas le port 8765 sur Internet dans votre modem. Pour une protection en plus, mettez un mot de passe
   dans `token` (section `[server]`) : l'appli le demande au premier lancement, et la page web s'ouvre alors
   avec `?token=…` au bout de l'adresse.
 
 ## API
 
-Pour l'appli TV, et pour qui voudrait s'en servir ailleurs. Tout est en JSON.
+Pour les applis Luciole, et pour qui voudrait s'en servir ailleurs. Tout est en JSON.
 
 | Méthode | Adresse | Rôle |
 |---|---|---|
@@ -622,17 +607,35 @@ Pour l'appli TV, et pour qui voudrait s'en servir ailleurs. Tout est en JSON.
 | POST / DELETE | `/api/library/cats…` | créer, renommer, déplacer, supprimer une catégorie |
 | GET / POST | `/api/tv`, `/api/tv/set`, `/api/tv/pair`, `/api/tv/test` | démarrage automatique |
 | GET | `/img?u=&w=&m=logo` | image redimensionnée ; `m=logo` : logo préparé (fond retiré, carré transparent) |
+| GET / POST | `/api/recordings…`, `/api/downloads…` | enregistrements et téléchargements |
+| GET | `/api/backup/export` ; POST `/api/backup/restore` | sauvegarde et restauration des réglages |
+| GET / POST | `/api/grabber…` | grabber du guide : état, réglages, association, lancement |
 
 Les identifiants des chaînes, films, séries et épisodes sont propres à Luciole :
 `numéro de l'abonnement × 10 000 000 000 + identifiant du fournisseur`. Les catégories s'écrivent `abonnement:identifiant`.
 
 
+### Commande à distance des appareils
+
+L'appli TV, la page web et l'appli pour ordinateur se signalent au serveur et disent ce qu'elles lisent.
+Un autre outil de la maison (domotique, script…) peut s'en servir.
+
+| Méthode | Adresse | Rôle |
+|---|---|---|
+| GET | `/api/remote/devices` | appareils connus, en ligne ou non, et ce qu'ils lisent (chaîne, programme, affiche) |
+| POST | `/api/remote/send` | `{dev, cmd}` : `play` (avec `kind` live, movie ou episode, `id`, `series`, et `debut: true` pour partir du début), `next`, `prev`, `pause`, `resume`, `stop` |
+| POST | `/api/remote/forget` | `{dev}` : oublier un appareil |
+
+Un ordre `play` envoyé à un téléviseur éteint ou sur une autre appli ouvre d'abord Luciole, si le démarrage
+automatique est réglé. Avec un mot de passe d'accès (`token`), chaque appel porte l'en-tête `X-Luciole-Token`.
+
 ## Gestionnaire de fichiers
 
-La page `http://<adresse du serveur>:8765/fichiers` n'a pas de lien dans le menu. Elle donne accès aux dossiers de
-Luciole et aux partages montés (parcourir, télécharger, renommer, déplacer, supprimer, envoyer), et au dossier de
-travail du serveur en lecture seule. La base de données, la configuration et les identifiants n'y apparaissent jamais.
-Un code de 4 à 8 chiffres est choisi à la première visite.
+La page `http://<adresse du serveur>:8765/fichiers` (ou `/files`) n'a pas de lien dans le menu. Elle donne accès aux
+dossiers de Luciole et aux partages montés (parcourir, télécharger, renommer, déplacer, supprimer, envoyer, renommer en
+groupe, écrire les infos TMDB à côté d'un film ou d'une série), et au dossier de travail du serveur en lecture seule.
+La base de données, la configuration et les identifiants n'y apparaissent jamais. Un code de 4 à 8 chiffres est
+choisi à la première visite.
 
 ## Tester les chaînes d'un bouquet
 

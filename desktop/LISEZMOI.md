@@ -1,5 +1,7 @@
 # Luciole pour ordinateur
 
+*[English version](README.md)*
+
 Lecteur de votre serveur Luciole pour Linux (Windows ensuite) : direct, guide, films, séries,
 enregistrements. La lecture passe par **mpv** (tous les formats, décodage matériel) ; la configuration
 reste dans la page web du serveur.
@@ -7,8 +9,8 @@ reste dans la page web du serveur.
 ## Arch Linux
 
 ```sh
-tar xzf luciole-desktop-0.1.0-arch.tar.gz
-cd luciole-desktop-0.1.0-arch
+tar xzf luciole-desktop-0.4.0-arch.tar.gz
+cd luciole-desktop-0.4.0-arch
 makepkg -si          # installe aussi pyside6 et mpv si besoin
 ```
 
@@ -16,6 +18,8 @@ Puis lancez **Luciole** depuis les applications GNOME (ou `luciole` dans un term
 
 Essai sans installer : `sudo pacman -S --needed pyside6 mpv`, puis dans le dossier des sources :
 `python -m luciole_desktop`.
+
+Le paquet se fabrique depuis le dépôt avec `sh outils/paquet-desktop.sh`.
 
 ## Touches
 

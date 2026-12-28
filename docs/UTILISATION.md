@@ -1,63 +1,92 @@
 # Utiliser Luciole sur le téléviseur
 
+*[English version](USAGE.md)*
+
 Tout se fait à la télécommande. Les flèches déplacent la sélection, **OK** valide, **Retour** revient en arrière.
-Sur l'écran d'accueil, deux appuis sur Retour ferment Luciole.
+Sur l'accueil, deux appuis sur Retour ferment Luciole.
 
 ## Premier lancement
 
-Luciole demande l'adresse du serveur sur votre réseau, par exemple `192.168.1.20`.
-Le port 8765 est ajouté tout seul. Le mot de passe ne sert que si vous en avez mis un dans la configuration
-du serveur (`token`). Laissez-le vide sinon.
+Luciole demande comment travailler :
 
-L'adresse se change plus tard dans **Réglages › Serveur Luciole**.
+- **Avec un serveur** : tapez l'adresse de votre serveur Luciole, par exemple `192.168.1.20`. Le port 8765 est
+  ajouté tout seul. Le mot de passe ne sert que si vous en avez mis un sur le serveur (`token`). Laissez-le vide sinon.
+- **Sans serveur (lecteur simple)** : ajoutez un abonnement Xtream ou une liste M3U ; la TV le lit elle-même.
 
-![Premier lancement : l'adresse du serveur](../images/06-premier-lancement.png)
+Les deux se changent plus tard dans les **Réglages**.
+
+![Premier lancement](../images/tv-first-launch.png)
+
+## Ajouter un abonnement depuis le téléphone
+
+**Réglages › Ajouter un abonnement** affiche un code QR. Scannez-le avec le téléphone (sur le même Wi-Fi que le
+serveur), choisissez **Xtream** ou **M3U**, tapez l'adresse et les identifiants de votre fournisseur, puis
+**Ajouter à Luciole**. Le catalogue arrive tout seul sur la TV quelques minutes plus tard.
+
+![Ajouter un abonnement avec le code QR](../images/tv-add-subscription.png)
+
+## Le menu de gauche
+
+Toujours là : **Accueil**, **TV**, **Enregistrés**, **Films**, **Séries**, **Favoris**, **Historique**,
+**Bibliothèque**, **Téléchargés**, **Recherche** et **Réglages**. Sans serveur, Enregistrés, Bibliothèque et
+Téléchargés n'apparaissent pas. Droite entre dans la page, Gauche revient au menu.
 
 ## L'accueil
 
-En haut, les rubriques : **Accueil**, **En direct**, **Films**, **Séries**, **Bibliothèque**, puis la recherche
-et les réglages. Le grand bandeau montre les **nouveautés de vos abonnements** : quatre films et quatre séries, pris dans
-le bouquet « Nouveautés » du fournisseur s'il en a un, sinon les derniers ajoutés. Votre médiathèque n'y figure pas. Gauche et droite font défiler le bandeau ; **Regarder** lance le film
-(ou la série, là où vous en êtes), **Voir la fiche** l'ouvre. Ce que vous regardiez est juste en dessous,
-dans « Reprendre la lecture ».
+En haut, un grand bandeau montre les **nouveautés de vos abonnements**, l'une après l'autre : image, résumé,
+**Regarder** et la fiche. En dessous : la TV en direct récemment regardée, **Reprendre la lecture**, les nouveaux
+films, les nouvelles séries et vos chaînes favorites.
 
-En dessous : vos chaînes favorites avec leur programme en cours, les lectures à reprendre,
-les films ajoutés récemment et les séries mises à jour.
+![L'accueil](../images/tv-home.png)
 
-## En direct : le guide
+## La TV en direct
 
-La colonne de gauche liste vos bouquets : **Favoris**, **Toutes les chaînes**, **Avec replay**,
-vos bouquets personnels, puis ceux des fournisseurs.
+À gauche, les catégories : **Favoris**, **Toutes les chaînes**, **Avec replay**, vos bouquets, puis ceux de vos
+fournisseurs. OK ouvre une catégorie, Gauche ou Retour revient à la liste des catégories.
 
-Les chaînes s'affichent en **vignettes** : le programme en cours avec son image quand le guide XMLTV
-en fournit une (sinon la couleur et le logo de la chaîne), sa progression, et l'heure du suivant.
-La première ligne de la colonne de gauche, **Affichage**, passe des vignettes à la **grille horaire**
-(trois heures de programmes, pour aller dans le temps et vers le replay) et inversement ; le choix est retenu.
-Arrêtez-vous sur une chaîne : elle se lance en petit, en haut à droite (réglable dans les Réglages).
+Dans une catégorie, les chaînes s'affichent avec le programme en cours et sa progression. Arrêtez-vous sur une
+chaîne : elle démarre dans le grand aperçu à droite, avec le programme, son résumé et la suite. **OK** une seconde
+fois la passe en plein écran. Sous l'aperçu : **Plein écran**, **Guide TV**, **Replay**, favori et la page de la chaîne.
 
-| Touche | Dans le guide |
+| Touche | Dans la TV en direct |
 |---|---|
-| OK | regarder la chaîne (dans la grille, sur un programme passé : le replay, s'il existe) |
+| OK | aperçu, puis plein écran |
 | Jaune | ajouter ou retirer des favoris |
 | Vert | replay de la chaîne |
-| Bleu | changer le numéro ou le nom de la chaîne (sur un bouquet : le renommer) |
+| Bleu | changer le numéro ou le nom de la chaîne (sur un de vos bouquets : le renommer) |
 | Info | page de la chaîne |
+| Guide | guide en grille |
 | 0 à 9 | aller à un numéro de chaîne |
+
+**Réglages › Catégorie à l'ouverture** choisit ce que TV ouvre directement : le choix du serveur, la liste des
+catégories, la dernière utilisée, Favoris, Toutes les chaînes ou un bouquet.
 
 ### Plusieurs abonnements
 
-Avec plusieurs abonnements, chaque chaîne porte une **pastille** : la lettre de son abonnement
-sur sa couleur. Toutes les chaînes sont mélangées dans une seule liste, rangées par numéro.
+Avec plusieurs abonnements, chaque chaîne porte une **pastille** : la lettre de son abonnement sur sa couleur.
+Toutes les chaînes sont mélangées dans une seule liste, rangées par numéro. Lettre et couleur se choisissent sur
+la page web.
 
-Sous « Affichage », la colonne de gauche commence par le **filtre** : « Tous les serveurs ».
-OK passe à l'abonnement suivant, puis au suivant, puis revient à tous.
-Les bouquets et les chaînes affichés suivent le filtre.
+![La TV en direct](../images/tv-live.png)
 
-Lettre et couleur de chaque abonnement se choisissent sur la page web, section Abonnements.
+## Le guide en grille
 
-![Le guide filtré sur un seul abonnement](../images/07-guide-filtre-serveur.png)
+La touche **Guide**, ou le bouton **Guide TV**, ouvre le guide en plein écran : les chaînes en colonne, les heures
+en ligne. Gauche et Droite passent d'un programme à l'autre, Haut et Bas (ou P+ et P−) d'une chaîne à l'autre.
+OK sur un programme ouvre sa fiche : regarder, **Enregistrer**, ou le replay d'un programme passé quand la chaîne en a un.
 
-## En direct : le lecteur
+| Touche | Dans le guide |
+|---|---|
+| Flèches | se déplacer dans la grille |
+| OK | fiche du programme |
+| Jaune | chaîne favorite |
+| Vert | replay |
+| Info | page de la chaîne |
+| Guide ou Retour | fermer le guide |
+
+![Le guide en grille](../images/tv-guide.png)
+
+## Regarder une chaîne
 
 Au lancement d'une chaîne, une barre discrète montre la chaîne, le programme et le temps restant.
 Elle s'efface au bout de quelques secondes.
@@ -67,31 +96,29 @@ Elle s'efface au bout de quelques secondes.
 | Haut, P+ | chaîne suivante : 1, 2, 3… En fin de liste, on revient à la première |
 | Bas, P− | chaîne précédente |
 | 0 à 9 | aller à un numéro |
-| Gauche | liste rapide des chaînes, à gauche de l'écran |
-| Droite | la mosaïque |
-| OK | barre complète : Accueil, Guide, Mosaïque, Depuis le début, Replay, format de l'image, pistes audio et sous-titres |
-| Gauche, puis la première ligne | changer de bouquet (la mosaïque : touche bleue) |
-| Guide | guide des programmes de la chaîne |
+| Gauche | la liste des chaînes, sur l'image |
+| Droite | la **mosaïque** |
+| OK | la barre complète : Accueil, Guide, Mosaïque, Depuis le début, Replay, Enregistrer, page de la chaîne, favori, audio et sous-titres |
+| Guide | le guide de la chaîne, sur l'image |
+| Rouge | enregistrer la chaîne tout de suite (Rouge encore : arrêter) |
 | Jaune | favori |
 | Vert | replay |
 | Info | page de la chaîne |
 | Retour | replier la barre, puis quitter le lecteur |
 
-Haut et Bas parcourent toute la liste d'où vous êtes parti : la catégorie choisie dans le guide,
-et seulement l'abonnement filtré s'il y en a un.
+Haut et Bas parcourent la liste d'où vous êtes parti : la catégorie choisie dans la TV en direct. En tête de la
+liste des chaînes (Gauche), on **change de bouquet** sans quitter la lecture.
 
-![Le lecteur, barre complète](../images/08-lecteur-direct.png)
+La liste et le guide flottants laissent voir l'image ; **Réglages › Transparence des fenêtres** règle combien.
+Si une chaîne coupe, Luciole la relance, puis passe sur une **source de secours** quand il y en a une (autre
+abonnement ou autre qualité).
 
-![La liste rapide, à la touche gauche](../images/09-menu-rapide.png)
+![Le lecteur](../images/tv-player.png)
 
 ## La mosaïque
 
-En direct, la **touche droite** ouvre la mosaïque : toutes les chaînes de la liste en vignettes,
-avec le programme en cours, sa progression et l'heure du suivant. En haut, la fiche de la vignette choisie :
-titre, horaire, résumé, et ce qui vient ensuite.
-
-La chaîne que vous regardiez continue dans le cadre en haut à droite. Le téléviseur ne sait lire qu'une vidéo à la fois :
-les vignettes montrent donc l'image du programme quand le guide en fournit une, pas la vidéo de chaque chaîne.
+En direct, la **touche droite** ouvre la mosaïque : toutes les chaînes de la liste en vignettes, avec le programme,
+sa progression et le suivant. La chaîne que vous regardiez continue dans le cadre en haut à droite.
 
 | Touche | Dans la mosaïque |
 |---|---|
@@ -100,111 +127,45 @@ les vignettes montrent donc l'image du programme quand le guide en fournit une, 
 | 0 à 9 | aller directement à un numéro, puis OK |
 | P+ / P− | une rangée plus bas ou plus haut |
 | Jaune | favori |
+| Bleu | changer de bouquet |
 | Retour | revenir au direct |
 
-## La page d'une chaîne
+![La mosaïque](../images/tv-mosaic.png)
 
-Touche **Info** sur une chaîne. Le programme en cours et le suivant, avec leur image quand le guide en a une,
-le bouquet et l'abonnement d'où vient la chaîne, et d'autres chaînes du même bouquet.
-
-![La page d'une chaîne](../images/10-page-chaine.png)
-
-## Le replay
+## Replay et enregistrements
 
 Pour les chaînes dont le fournisseur garde les émissions passées : les jours en haut, les programmes en dessous.
-Ce qui n'a pas été enregistré par le fournisseur est grisé.
+Sur un programme en cours, **Depuis le début** le reprend à son début.
 
-Sur un programme en cours, **Depuis le début** reprend l'émission à son début.
-
-![Le replay d'une chaîne](../images/11-replay.png)
+**Enregistrer** (dans le guide, sur la fiche d'un programme, ou la touche Rouge pendant le direct) enregistre sur le
+serveur, jamais sur le téléviseur. **Enregistrés**, dans le menu, liste ce qui est enregistré, par chaîne et par
+date, avec la reprise, « vu » et **Supprimer**, ainsi que ce qui est programmé.
 
 ## Films et séries
 
-Les catégories en haut, le catalogue en dessous. Les deux premières tuiles mènent à l'**Historique**
-et à la liste **À regarder plus tard**. Touche **jaune** sur une affiche : la mettre de côté.
+Les catégories en haut, le catalogue en dessous, avec une puce de tri. **Favoris**, dans le menu, réunit vos favoris
+et les titres mis de côté ; **Historique**, les films et séries vus ou commencés.
 
-Avec plusieurs abonnements, chaque catégorie porte la pastille de son abonnement.
+La fiche d'un film propose **Regarder** (ou **Reprendre**), **Depuis le début**, **Bande-annonce** quand il y en a une,
+**Bibliothèque**, **Télécharger** et **Regarder et garder** (avec un serveur), et le favori. La fiche d'une série
+reprend là où vous en étiez ou passe à l'épisode suivant, avec les saisons et les épisodes en dessous. À la fin d'un
+épisode, le suivant démarre après dix secondes.
 
-![Le catalogue des films](../images/12-films.png)
+![La fiche d'un film](../images/tv-movie.png)
 
-## La fiche d'un film
-
-**Regarder** (ou **Reprendre**), **Depuis le début**, **Bande-annonce** quand il y en a une,
-puis le bouton **Bibliothèque**, le signet « À regarder plus tard » et l'étoile des favoris.
-
-![La fiche d'un film](../images/13-fiche-film.png)
+![La fiche d'une série](../images/tv-series.png)
 
 ### Un film en plusieurs versions
 
-Les films de votre médiathèque qui existent en plusieurs fichiers (4K, 1080p, 720p…) n'ont qu'**une fiche**.
-Les versions sont reconnues par l'identifiant TMDB (`{tmdb-…}` dans le nom du dossier, ou trouvé par le serveur),
-ou par le même titre et la même année dans le même dossier : `Dune (2021).mkv`, `Dune (2021) - 4K.mkv`.
-
-La fiche montre un bouton de plus, la version qui démarrera (« 1080p · H.264 — 3 versions »). OK dessus pour choisir :
-
-- **Automatique** (par défaut) : la meilleure version que le téléviseur sait lire. Un 4K au son DTS est écarté
-  au profit d'un 1080p lisible ;
-- ou une version précise, retenue pour ce film.
-
-Si la version lancée ne démarre pas, Luciole passe tout seul à la suivante et le dit.
-La reprise, l'historique et la Bibliothèque sont communs à toutes les versions.
-
-![La fiche d'un film en trois versions](../images/35-fiche-film-versions.png)
-
-![Choisir la version qui démarre](../images/36-fiche-film-choix-version.png)
+Les films de votre médiathèque en plusieurs fichiers (4K, 1080p, 720p…) n'ont qu'**une fiche**. Elle montre la
+version qui démarrera (« 1080p · H.264 — 3 versions ») ; OK dessus pour en choisir une autre, ou **Automatique** :
+la meilleure version que le téléviseur sait lire. Si une version ne démarre pas, Luciole passe tout seul à la suivante.
 
 ### Bonus, bande-annonce et logo
 
-Pour les films et séries de votre médiathèque rangés à la manière de Kodi, Plex ou Jellyfin :
-
-- **Bande-annonce** : un fichier `…-trailer.mp4` à côté du film (ou un dossier `Trailers`) est lu directement,
-  avant celle de YouTube ;
-- **Bonus** : les sous-dossiers `Deleted Scenes`, `Interviews`, `Featurettes`, `Behind The Scenes`, `Extras`…
-  et les fichiers `…-featurette`, `…-interview`, `…-deleted` apparaissent dans un bouton **Bonus** de la fiche ;
-  ils ne se mélangent plus aux films ;
-- **Logo** : un `…-clearlogo.png` remplace le titre écrit en haut de la fiche ; `…-poster` et `…-fanart`
-  donnent l'affiche et le fond. Sans fichier, et avec une clé TMDB, Luciole prend le logo de TMDB, pour les films
-  et séries de la médiathèque comme pour ceux de vos abonnements.
-
-![Un logo à la place du titre](../images/37-fiche-film-logo.png)
-
-![Les bonus d'un film](../images/38-fiche-film-bonus.png)
-
-## La Bibliothèque
-
-La Bibliothèque est **votre sélection** : les films et séries que vous voulez garder sous la main,
-rangés dans vos catégories (action, science-fiction, comédie…). Le catalogue complet des fournisseurs,
-lui, reste dans Films et Séries.
-
-**Ajouter** : sur la fiche d'un film ou d'une série, bouton **Bibliothèque**. Luciole cherche le genre
-du titre (sur TMDB si une clé est configurée, sinon d'après le fournisseur) et le range dans la catégorie
-correspondante. La catégorie est créée au besoin, sous le nom du genre. Le bouton affiche ensuite la catégorie choisie.
-
-**Changer de catégorie** : appuyez de nouveau sur ce bouton. La liste des catégories s'ouvre,
-avec **Nouvelle catégorie…** et **Retirer de la Bibliothèque**.
-
-Dans la rubrique Bibliothèque, en haut : **Films** ou **Séries**, puis la puce du **tri** (OK pour passer de
-l'un à l'autre : ajout récent, date de sortie, de A à Z ; le choix est retenu), puis les catégories.
-
-| Touche | Sur une affiche | Sur une catégorie |
-|---|---|---|
-| OK | ouvrir la fiche | afficher cette catégorie |
-| Jaune | changer de catégorie | |
-| Bleu | | renommer la catégorie |
-| Rouge | retirer de la Bibliothèque | |
-
-Pour ranger les catégories dans un autre ordre, en supprimer, ou reprendre plusieurs titres d'un coup :
-page web, section Bibliothèque.
-
-![Choisir la catégorie d'un titre](../images/14-categorie-bibliotheque.png)
-
-## La fiche d'une série
-
-Le bouton principal reprend là où vous en étiez, ou passe à l'épisode suivant.
-Les saisons sont en dessous, puis les épisodes, avec leur progression.
-À la fin d'un épisode, le suivant démarre après dix secondes.
-
-![La fiche d'une série](../images/15-fiche-serie.png)
+Pour les titres de la médiathèque rangés à la manière de Kodi, Plex ou Jellyfin : un fichier `…-trailer.mp4` est lu
+avant YouTube, les dossiers `Deleted Scenes`, `Interviews`, `Featurettes`… apparaissent derrière un bouton **Bonus**,
+et un `…-clearlogo.png` remplace le titre écrit sur la fiche.
 
 ## Pendant un film ou un épisode
 
@@ -213,85 +174,85 @@ Les saisons sont en dessous, puis les épisodes, avec leur progression.
 | OK | pause, lecture |
 | Gauche, Droite sur la barre de temps | reculer de 10 s, avancer de 30 s |
 | ◀◀, ▶▶ | idem, sans passer par la barre |
-| **Bas** | ouvrir le volet du **résumé** : année, genre, durée, réalisation, histoire, acteurs |
+| **Bas** | le volet du **résumé** : année, genre, durée, réalisation, histoire, acteurs |
 | Haut ou Retour | refermer le résumé |
 | P− | épisode suivant |
 
-Le volet reste ouvert tant que vous ne le refermez pas ; le film continue derrière.
+## La Bibliothèque
 
-![Le résumé d'un film, touche Bas](../images/32-lecteur-film-resume.png)
+La Bibliothèque est **votre sélection** : les films et séries que vous voulez garder sous la main, rangés dans vos
+catégories. Le catalogue complet des fournisseurs reste dans Films et Séries.
+
+**Ajouter** : sur la fiche d'un film ou d'une série, bouton **Bibliothèque**. Luciole cherche le genre du titre et le
+range dans la catégorie correspondante, créée au besoin. Un nouvel appui sur le bouton change la catégorie ou retire le titre.
+
+| Touche | Sur une affiche | Sur une catégorie |
+|---|---|---|
+| OK | ouvrir la fiche | afficher cette catégorie |
+| Jaune | changer de catégorie | |
+| Bleu | | renommer la catégorie |
+| Rouge | retirer de la Bibliothèque | |
+
+Pour ranger les catégories autrement, en supprimer ou ranger beaucoup de titres d'un coup : l'éditeur de la
+bibliothèque, sur la page web.
+
+![La Bibliothèque](../images/tv-library.png)
 
 ## La recherche
 
 Chaînes, films et séries d'un coup, dès deux lettres. Les accents ne comptent pas.
 
-![La recherche](../images/16-recherche.png)
-
 ## Les réglages
 
-- **Serveur Luciole** : l'adresse du serveur.
-- **Une ligne par abonnement** : état, date d'expiration, connexions utilisées sur le nombre permis.
-  Les jours restants passent à l'orange à un mois de l'échéance, au rouge à une semaine.
+- **Serveur Luciole** : l'adresse du serveur, ou **Sans serveur (lecteur simple)**.
+- **Ajouter un abonnement** : le code QR pour le téléphone.
+- Une ligne par abonnement : état, date d'expiration, connexions utilisées sur le nombre permis.
 - **Démarrage automatique** : voir plus bas.
-- **Langue** : français ou anglais. Les titres des programmes, films et séries restent dans la langue du fournisseur.
-- **Thème** : Luciole (vert) ou Ambre.
-- **Langue audio et sous-titres** : une langue audio et un choix de sous-titres (désactivés, ceux du flux, ou une langue)
-  pour le direct, les films et les séries. Si la langue manque dans le flux, il garde la sienne.
-  Dans une série, un changement fait pendant un épisode suit les épisodes suivants.
-- **Mémoire tampon du direct** : 3 s par défaut ; 8, 15 ou 30 s si une chaîne se coupe souvent.
-  Le démarrage et le zapping prennent alors un peu plus de temps.
-- **Taille des sous-titres** : petite, moyenne, grande ou très grande.
-- **Qualité des films de la médiathèque** : la meilleure lisible (par défaut), 1080p au plus, ou 720p au plus.
-  Pour un film en plusieurs versions ; utile si le réseau peine avec le 4K.
-- **Aperçu vidéo dans le guide** : la chaîne se lance en petit quand on s'arrête dessus.
+- **Langue** (français ou anglais), **Thème** (six couleurs), **Logos des chaînes** (couleurs d'origine ou couleur du
+  thème), **Transparence des fenêtres**, **Économiseur d'écran** (les nouveaux films et séries en plein écran quand
+  la télécommande ne sert plus).
+- **Langue audio et sous-titres**, choisis d'avance pour le direct, les films et les séries.
+- **Mémoire tampon du direct** : minimale pour le zapping le plus rapide, plus longue pour moins de coupures sur un
+  flux irrégulier.
+- **Taille des sous-titres**, **Qualité des films de la médiathèque**, **Aperçu vidéo dans le guide**,
+  **Catégorie à l'ouverture**.
+- **Code parental** : refermer les bouquets verrouillés.
 - **Mettre à jour le catalogue maintenant**.
 
-Langue et thème du téléviseur sont indépendants de ceux de la page web.
+La langue suit celle du téléviseur : français si la TV est en français, anglais sinon, tant que vous n'en choisissez pas.
 
-![Les réglages sur le téléviseur](../images/17-reglages-tv.png)
+![Les réglages](../images/tv-settings.png)
 
 ## Code parental
 
-Pour les chaînes, films ou séries pour adultes : sur la page web, section **Bouquets du fournisseur**,
-choisissez un code de 4 à 8 chiffres, puis cliquez **Verrouiller** sur les bouquets concernés
-(ou sur vos propres bouquets, dans **Mes bouquets**).
+Sur la page web (Éditeur IPTV › Code parental), choisissez un code de 4 à 8 chiffres, puis verrouillez des bouquets
+ou des chaînes. Sur la TV, un bouquet verrouillé garde son nom avec un cadenas. Ses chaînes et ses titres
+n'apparaissent nulle part ailleurs : ni dans Toutes les chaînes, ni dans la recherche, l'accueil, la reprise ou les
+favoris. L'ouvrir demande le code, tapé avec les chiffres de la télécommande. Une fois tapé, tout reste ouvert
+jusqu'à la fermeture de Luciole ; **Réglages › Code parental** referme plus tôt.
 
-Sur la TV, un bouquet verrouillé garde son nom avec un cadenas. Ses chaînes et ses titres n'apparaissent
-nulle part ailleurs : ni dans « Toutes les chaînes », ni dans la recherche, l'accueil, la reprise ou les favoris.
-L'ouvrir avec OK demande le code, à taper avec les chiffres de la télécommande. Une fois tapé, tout reste ouvert
-jusqu'à la fermeture de Luciole ; **Réglages › Code parental** permet de tout refermer plus tôt.
-
-C'est un contrôle parental, pas un coffre-fort : il empêche d'y arriver avec la télécommande. La page web,
-elle, voit tout (c'est de là qu'on règle), et changer un verrou ou le code demande le code actuel.
+C'est un contrôle parental, pas un coffre-fort : il empêche d'y arriver avec la télécommande. La page web voit
+tout (c'est de là qu'on règle), et changer un verrou ou le code demande le code actuel.
 
 ## Démarrage automatique
 
-Tizen ne laisse pas une appli installée en mode développeur s'ouvrir toute seule à l'allumage :
-c'est Samsung TV Plus qui démarre. Le serveur contourne cela : il surveille le téléviseur et,
-dès qu'il s'allume, lui demande d'ouvrir Luciole.
+Tizen ne laisse pas une appli installée en mode développeur s'ouvrir toute seule à l'allumage. Le serveur contourne
+cela : il surveille le téléviseur et, dès qu'il s'allume, lui demande d'ouvrir Luciole.
 
 Dans **Réglages › Démarrage automatique** :
 
-1. **Adresse du téléviseur** : OK reprend l'adresse de ce téléviseur, vue par le serveur.
-   Donnez-lui une adresse fixe dans votre modem, sinon elle changera un jour.
-2. **Autoriser le serveur** : une fenêtre Samsung s'ouvre, acceptez-la avec la télécommande. Une seule fois.
+1. **Adresse du téléviseur** : OK reprend l'adresse de ce téléviseur, vue par le serveur. Donnez-lui une adresse
+   fixe dans votre modem, sinon elle changera un jour.
+2. **Autoriser le serveur** : une fenêtre Samsung s'ouvre ; acceptez-la avec la télécommande. Une seule fois.
 3. **Ouvrir Luciole quand le téléviseur s'allume** : OK pour activer.
 
 **Attente après l'allumage** et **Essais** se changent par OK. Si Samsung TV Plus reste à l'écran au réveil,
-augmentez les essais. Si l'appel arrive trop tôt, augmentez l'attente.
+augmentez les essais. Si l'appel arrive trop tôt, augmentez l'attente. Les mêmes réglages sont sur la page web
+(Configuration › Téléviseur).
 
-Ces réglages sont aussi sur la page web, section Téléviseur.
+## Économiseur d'écran
 
-![Le démarrage automatique, réglé depuis le téléviseur](../images/18-demarrage-auto-tv.png)
+Quand la télécommande ne sert plus depuis un moment (5 minutes par défaut), les nouveaux films et séries de vos
+abonnements défilent en plein écran. N'importe quelle touche vous ramène où vous étiez.
 
-## Thème Ambre
-
-Le second thème reprend l'accent ambre des premières versions. Même interface, autre lumière.
-
-![Le thème Ambre](../images/19-theme-ambre.png)
-
-## En anglais
-
-Toute l'interface existe en anglais : rubriques, boutons, messages et aides.
-
-![L'interface en anglais](../images/20-anglais.png)
+![L'économiseur d'écran](../images/tv-screensaver.png)
