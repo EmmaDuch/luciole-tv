@@ -175,7 +175,16 @@ var API = {
       }, function (e) {
         throw new Error(e && e.name === 'AbortError' ? tr('le serveur ne répond pas') : tr('serveur injoignable'));
       })
-      .then(function (d) { clearTimeout(timer); return d; }, function (e) { clearTimeout(timer); throw e; });
+      .then(function (d) {
+        clearTimeout(timer);
+        // 1.1.0 : dans un navigateur de PC (essais, captures d'écran), le flux du fournisseur passe par la copie MP4
+        // du serveur, que le navigateur sait lire ; sur le téléviseur, rien ne change
+        if (!IS_TV && method === 'GET' && /^\/api\/play\?/.test(path) && d && d.url && !d.local && /^https?:\/\//i.test(d.url)) {
+          d.url = (base || self.base) + '/relay?' + path.split('?')[1] + '&mode=mp4' +
+            (self.token ? '&token=' + encodeURIComponent(self.token) : '');
+        }
+        return d;
+      }, function (e) { clearTimeout(timer); throw e; });
   },
   get: function (p) { return this.req('GET', p); },
   post: function (p, b) { return this.req('POST', p, b || {}); },
