@@ -19,14 +19,18 @@ install the new server over the old one and the new app over the old one.
 - **Player**: floating channel list and floating guide over the picture (adjustable transparency), quick menu,
   **Record** button, programme sheets with a short summary and the full one in large type, a "next episode" screen,
   cleaner subtitles (no more `{\an8}` codes, top-aligned subtitles shown at the top).
+- **Without a server**: the app can also read your Xtream subscriptions or M3U playlists by itself, as a simple player
+  (live TV, provider guide, movies and series, favourites, resume, backup sources). Recordings, downloads and the
+  Library need the server.
+- **Add a subscription from your phone**: the TV shows a QR code, you type the address and credentials on the phone.
 - **Screensaver**, and a subscription gauge in the theme colour that turns orange 30 days before the end and red 7 days before.
 - Sorting for movies, series and the Library; actors and video quality on the sheets; the programme picture while zapping.
 - The language follows the TV: French if the TV is in French, English otherwise (it can still be changed in Settings).
 
 ### Web page
 
-- **Redesigned**: an icon bar to watch (Dashboard, Live TV, Favourite channels, Movies, Series, Library),
-  a top bar with search (Ctrl+K), theme and language. Everything else is under the cog, in **Configuration**.
+- **Redesigned**: an icon bar to watch (Dashboard, Live TV, Favourite channels, TV guide, Catch-up, Recordings,
+  Movies, Series, Library, Downloads), a top bar with search (Ctrl+K), theme and language. Everything else is under the cog, in **Configuration**.
 - **Dashboard**: a carousel of the new titles and the last channel watched in large (programme, summary, progress).
 - **Watch in the browser**: live TV, replay, movies and series, with three players to choose from (HTML5, Video.js,
   ArtPlayer), a direct relay for a fast start and ffmpeg as a fallback (AC3 sound, .mkv…), audio language and
@@ -44,7 +48,8 @@ install the new server over the old one and the new app over the old one.
 - **Built-in guide grabber** (iptv-org/epg): the channels' country, test and ranking of the guide sites, choice per channel.
 - Logos tinted in the theme colour (per device), four more colour themes, and the `luciole-tester-chaines` tool,
   which tests every channel of a bouquet on all its sources.
-- The language follows the browser: French if the browser is in French, English otherwise.
+- The language follows the browser: French if the browser is in French, English otherwise. The whole page is now
+  translated into English, the file manager and the phone page for adding a subscription included.
 
 ### Server
 

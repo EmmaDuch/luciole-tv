@@ -3567,7 +3567,7 @@ function DownloadsScreen() {
   }
   function render() {
     var h = '';
-    if (data.problem) h += '<div class="dl-warn">' + esc(tr('Dossier des téléchargements : {e}', { e: data.problem })) + '<br>' +
+    if (data.problem) h += '<div class="dl-warn">' + esc(tr('Dossier des téléchargements : {e}', { e: tr(data.problem) })) + '<br>' +
       esc(tr('À régler dans la page web : Configuration › Stockage.')) + '</div>';
     var sort = data.jobs.filter(function (j) { return j.watch && (j.keep === '' || j.keep === 'trier') && j.state !== 'annule'; });
     if (sort.length) h += '<div class="set-title">' + tr('À trier') + (data.window ? '' : '') + '</div>' + sort.map(jobRow).join('');
@@ -3762,7 +3762,7 @@ function downloadMenu(kind, item, seasons, keep) {
   (seasons || []).forEach(function (sn) { asks.push(API.get('/api/downloads/estimate?kind=season&id=' + item.id + '&season=' + sn)); });
   Promise.all(asks).then(function (r) {
     Toast.hide && Toast.hide();
-    if (!r[0].ready) return Toast.show(tr('Dossier des téléchargements : {e}', { e: r[0].problem }) + ' — ' + tr('Configuration › Stockage, dans la page web'));
+    if (!r[0].ready) return Toast.show(tr('Dossier des téléchargements : {e}', { e: tr(r[0].problem) }) + ' — ' + tr('Configuration › Stockage, dans la page web'));
     var size = function (e) { return e.size ? (e.estimated ? '≈ ' : '') + fmtSize(e.size) : tr('taille inconnue'); };
     var opts = [];
     if (keep) opts.push(['keep', keep.label]);

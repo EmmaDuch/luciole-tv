@@ -1198,7 +1198,7 @@
     seasons.forEach(function (sn) { asks.push(api('GET', '/api/downloads/estimate?kind=season&id=' + m.id + '&season=' + sn)); });
     Promise.all(asks).then(function (r) {
       if (!r[0].ready) {
-        box.innerHTML = '<h4>' + tr('Télécharger sur le serveur') + '</h4><p class="dlp">' + esc(tr('Dossier des téléchargements : {e}', { e: r[0].problem })) +
+        box.innerHTML = '<h4>' + tr('Télécharger sur le serveur') + '</h4><p class="dlp">' + esc(tr('Dossier des téléchargements : {e}', { e: tr(r[0].problem) })) +
           '<br><a class="tok" href="' + esc(S.link('reglages#stock')) + '">' + tr('Configuration › Stockage') + '</a></p>';
         return;
       }
@@ -1278,7 +1278,7 @@
     api('GET', '/api/downloads').then(function (d) {
       dlData = d;
       $('dlwarn').hidden = !d.problem;
-      $('dlwarn').innerHTML = d.problem ? esc(tr('Dossier des téléchargements : {e}', { e: d.problem })) + ' — <a class="tok" href="' + esc(S.link('reglages#stock')) + '">' +
+      $('dlwarn').innerHTML = d.problem ? esc(tr('Dossier des téléchargements : {e}', { e: tr(d.problem) })) + ' — <a class="tok" href="' + esc(S.link('reglages#stock')) + '">' +
         tr('Configuration › Stockage') + '</a>' : '';
       $('dlwin').textContent = d.window ? tr('plage horaire {w}', { w: d.window }) + (d.in_window ? '' : ' · ' + tr('en dehors de la plage')) : '';
       var sort = d.jobs.filter(function (j) { return j.watch && (j.keep === '' || j.keep === 'trier') && j.state !== 'annule'; });

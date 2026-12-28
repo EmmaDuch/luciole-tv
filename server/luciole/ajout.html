@@ -107,9 +107,11 @@
     <p class="muted">Vous pouvez fermer cette page.</p>
   </section>
 </div>
+<script src="/i18n.js"></script>
 <script>
 (function () {
   'use strict';
+  if (LANG === 'en') { translatePage(); document.title = tr('Luciole – Ajouter un abonnement'); }
   var $ = function (id) { return document.getElementById(id); };
   var qs = new URLSearchParams(location.search), code = qs.get('c') || '', token = qs.get('token') || '';
   var S = { admin: '', type: 'xtream' };
@@ -140,20 +142,20 @@
   }
   function ready() {
     var e = sub();
-    if (S.type === 'm3u') return e.m3u ? '' : 'Collez l’adresse de la liste.';
-    return e.server && e.username && e.password ? '' : 'Renseignez l’adresse, l’identifiant et le mot de passe.';
+    if (S.type === 'm3u') return e.m3u ? '' : tr('Collez l’adresse de la liste.');
+    return e.server && e.username && e.password ? '' : tr('Renseignez l’adresse, l’identifiant et le mot de passe.');
   }
   function form(type) {
     S.type = type; $('fx').hidden = type !== 'xtream'; $('fm').hidden = type !== 'm3u';
-    $('ftitle').textContent = type === 'm3u' ? 'Liste M3U' : 'Abonnement Xtream';
-    $('test').textContent = type === 'm3u' ? 'Lire la liste' : 'Tester la connexion';
+    $('ftitle').textContent = tr(type === 'm3u' ? 'Liste M3U' : 'Abonnement Xtream');
+    $('test').textContent = tr(type === 'm3u' ? 'Lire la liste' : 'Tester la connexion');
     say(''); show('s-form');
     setTimeout(function () { (type === 'm3u' ? $('m3u') : $('server')).focus(); }, 50);
   }
   function hello() {
-    if (!code) { $('errtxt').textContent = 'Il manque le code : scannez le code QR affiché sur la TV ou dans les réglages.'; show('s-err'); return; }
+    if (!code) { $('errtxt').textContent = tr('Il manque le code : scannez le code QR affiché sur la TV ou dans les réglages.'); show('s-err'); return; }
     api('POST', '/api/pair/hello', { c: code }).then(function (d) {
-      $('have').textContent = d.subs.length ? 'Déjà sur ce serveur : ' + d.subs.join(', ') + '. Le nouvel abonnement s’y ajoute.' : '';
+      $('have').textContent = d.subs.length ? tr('Déjà sur ce serveur : {s}. Le nouvel abonnement s’y ajoute.', { s: d.subs.join(', ') }) : '';
       show(d.admin && !S.admin ? 's-admin' : 's-pick');
     }).catch(function (e) { if (!fail(e)) { $('errtxt').textContent = e.message; show('s-err'); } });
   }
@@ -168,23 +170,23 @@
     var u = new URL($('m3u').value.trim());
     $('server').value = u.protocol + '//' + u.host; $('user').value = u.searchParams.get('username'); $('pass').value = u.searchParams.get('password');
     $('m3u').value = ''; $('isxt').hidden = true; form('xtream');
-    say('Réglages Xtream remplis à partir de l’adresse de la liste. Testez, puis ajoutez.', 'ok');
+    say(tr('Réglages Xtream remplis à partir de l’adresse de la liste. Testez, puis ajoutez.'), 'ok');
   };
   $('test').onclick = function () {
     var miss = ready(); if (miss) { say(miss, 'bad'); return; }
-    var b = this; b.disabled = true; say(S.type === 'm3u' ? 'Lecture de la liste…' : 'Connexion…');
+    var b = this; b.disabled = true; say(tr(S.type === 'm3u' ? 'Lecture de la liste…' : 'Connexion…'));
     api('POST', '/api/pair/test', { c: code, admin: S.admin, xtream: sub() }).then(function (r) {
-      if (!r.ok) { say('Refusé : ' + r.error, 'bad'); return; }
-      if (r.m3u) say('Liste lue : ' + r.m3u.live + ' chaînes, ' + r.m3u.vod + ' films, ' + r.m3u.series + ' séries.', 'ok');
-      else say('Connexion réussie' + (r.status ? ' · ' + r.status : '') + (r.exp ? ' · expire le ' + new Date(r.exp * 1000).toLocaleDateString('fr-FR') : '') +
-               (r.max ? ' · ' + (r.active || 0) + '/' + r.max + ' connexions' : '') + '.', 'ok');
+      if (!r.ok) { say(tr('Refusé : {e}', { e: r.error }), 'bad'); return; }
+      if (r.m3u) say(tr('Liste lue : {l} chaînes, {v} films, {s} séries.', { l: r.m3u.live, v: r.m3u.vod, s: r.m3u.series }), 'ok');
+      else say(tr('Connexion réussie') + (r.status ? ' · ' + r.status : '') + (r.exp ? ' · ' + tr('expire le {d}', { d: new Date(r.exp * 1000).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'fr-FR') }) : '') +
+               (r.max ? ' · ' + tr('{a}/{m} connexions', { a: r.active || 0, m: r.max }) : '') + '.', 'ok');
     }).catch(function (e) { if (!fail(e)) say(e.message, 'bad'); }).then(function () { b.disabled = false; });
   };
   $('add').onclick = function () {
     var miss = ready(); if (miss) { say(miss, 'bad'); return; }
-    var b = this; b.disabled = true; say('Enregistrement…');
+    var b = this; b.disabled = true; say(tr('Enregistrement…'));
     api('POST', '/api/pair/add', { c: code, admin: S.admin, xtream: sub() }).then(function (r) {
-      $('dtitle').textContent = '« ' + r.name + ' » ajouté'; show('s-done');
+      $('dtitle').textContent = tr('« {n} » ajouté', { n: r.name }); show('s-done');
     }).catch(function (e) { if (!fail(e)) say(e.message, 'bad'); b.disabled = false; });
   };
   hello();

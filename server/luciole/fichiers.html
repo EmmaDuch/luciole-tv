@@ -203,6 +203,7 @@
 </div>
 <div id="ups"></div>
 
+<script src="/i18n.js"></script>
 <script>
 (function () {
   'use strict';
@@ -817,6 +818,49 @@
   };
 
   api('GET', '/api/files/state').then(function (d) { if (d.ok) start(); else gate(); }).catch(function () { gate(); });
+})();
+</script>
+<script>
+/* 1.1.0 : la page en anglais quand le navigateur n'est pas en français (texte fixe, fenêtres et messages) */
+(function () {
+  'use strict';
+  if (typeof LANG === 'undefined' || LANG !== 'en') return;
+  var EXACT = {"Fichiers": "Files", "Entrer": "Enter", "Choisir un code": "Choose a code", "Tapez le code du gestionnaire de fichiers.": "Type the file manager code.", "Première visite : choisissez un code de 4 à 8 chiffres. Il sera demandé à chaque nouveau navigateur.": "First visit: choose a code of 4 to 8 digits. It will be asked for in every new browser.", "Retapez le code": "Type the code again", "Nouveau code": "New code", "Enregistrer le code": "Save the code", "Les deux codes ne sont pas pareils.": "The two codes are not the same.", "Dossiers Luciole": "Luciole folders", "Partages": "Shares", "Serveur": "Server", "lecture": "read-only", "Aucun dossier accessible : aucun partage monté ?": "No folder available: no share mounted?", "Nouveau dossier": "New folder", "Envoyer des fichiers": "Upload files", "Renommer plusieurs fichiers et dossiers d'un coup": "Rename several files and folders at once", "Infos TMDB pour ce dossier : affiche, fond, logo, .nfo": "TMDB info for this folder: poster, backdrop, logo, .nfo", "Infos TMDB de tous les dossiers de films et de séries ouverts ici": "TMDB info for every movie and series folder open here", "Actualiser": "Refresh", "Changer le code": "Change the code", "Dossier de travail du serveur, en lecture seule. La base de données, la configuration et les identifiants n'y sont pas affichés.": "The server's working folder, read-only. The database, the configuration and the credentials are not shown here.", "Déposer ici pour envoyer": "Drop here to upload", "Infos TMDB en groupe": "TMDB info in bulk", "Dossier vide": "Empty folder", "Dossier vide — déposez des fichiers ici pour les envoyer": "Empty folder — drop files here to upload them", "Nom": "Name", "Taille": "Size", "Modifié": "Modified", "Sans infos": "No info", "Infos": "Info", "Pas encore d’infos TMDB (.nfo, affiche, fond) dans ce dossier": "No TMDB info (.nfo, poster, backdrop) in this folder yet", "Infos TMDB présentes (.nfo)": "TMDB info present (.nfo)", "Infos de la vidéo": "Video info", "Infos TMDB : affiche, fond, logo, .nfo": "TMDB info: poster, backdrop, logo, .nfo", "Télécharger": "Download", "Renommer": "Rename", "Déplacer": "Move", "Supprimer": "Delete", "Le dossier et tout ce qu’il contient seront supprimés définitivement du disque.": "The folder and everything in it will be permanently deleted from the disk.", "Le fichier sera supprimé définitivement du disque.": "The file will be permanently deleted from the disk.", "Choisissez le dossier de destination.": "Choose the destination folder.", "Annuler": "Cancel", "Déplacer ici": "Move here", ".. (dossier parent)": ".. (parent folder)", "Si la vidéo ne démarre pas (son AC3/DTS, certains MKV), téléchargez-la et ouvrez-la avec mpv.": "If the video does not start (AC3/DTS sound, some MKV files), download it and open it with mpv.", "Retour à la ligne": "Wrap lines", "Fermer": "Close", "mono": "mono", "stéréo": "stereo", "français": "French", "anglais": "English", "allemand": "German", "espagnol": "Spanish", "italien": "Italian", "néerlandais": "Dutch", "portugais": "Portuguese", "japonais": "Japanese", "arabe": "Arabic", "russe": "Russian", "polonais": "Polish", "turc": "Turkish", "Durée": "Duration", "Débit total": "Total bitrate", "Conteneur": "Container", "Titre interne": "Internal title", "Résolution": "Resolution", "Images/s": "Frames/s", "non (SDR)": "no (SDR)", "Couleurs": "Colours", "Format d’image": "Aspect ratio", "Débit": "Bitrate", "par défaut": "default", "forcés": "forced", "Sous-titres": "Subtitles", "Aucun sous-titre intégré.": "No built-in subtitles.", "Vidéo": "Video", "Choisissez le bon titre, puis les images. Les anciennes images et les anciens .nfo du dossier seront supprimés puis remplacés. Film : movie.nfo, poster.jpg, fanart.jpg, clearlogo.png (noms standard, reconnus par Luciole, Jellyfin, Plex et Kodi). Série : tvshow.nfo, poster.jpg, fanart.jpg, clearlogo.png, affiches des saisons, .nfo et vignette de chaque épisode. Les vidéos et les sous-titres ne sont pas touchés.": "Choose the right title, then the pictures. The old pictures and .nfo files in the folder will be deleted and replaced. Movie: movie.nfo, poster.jpg, fanart.jpg, clearlogo.png (standard names, recognised by Luciole, Jellyfin, Plex and Kodi). Series: tvshow.nfo, poster.jpg, fanart.jpg, clearlogo.png, season posters, .nfo and thumbnail for each episode. Videos and subtitles are not touched.", "Film": "Movie", "Série": "Series", "Titre à chercher": "Title to search", "Chercher": "Search", "Remplacer les infos": "Replace the info", "Rien trouvé sur TMDB. Corrigez le titre ou changez Film / Série.": "Nothing found on TMDB. Fix the title or switch Movie / Series.", "Chargement des images…": "Loading the pictures…", "Affiche": "Poster", "Fond (fanart)": "Backdrop (fanart)", "Logo (clearlogo)": "Logo (clearlogo)", "‹ Autre titre": "‹ Another title", "aucune sur TMDB": "none on TMDB", "sans texte": "no text", "Fichier .nfo (titre, résumé, acteurs, genres…)": ".nfo file (title, summary, cast, genres…)", "Affiches des saisons": "Season posters", "Épisodes : .nfo et vignette": "Episodes: .nfo and thumbnail", "Seulement les dossiers « Sans infos »": "Only folders with “No info”", "Tout cocher / décocher": "Tick / untick all", "Aucun titre sûr trouvé": "No reliable title found", "a déjà des infos": "already has info", "Aucun dossier à traiter ici.": "No folder to process here.", "Renommer en groupe": "Rename in bulk", "Retirer les {…}": "Remove the {…}", "Rechercher / remplacer": "Search / replace", "Rechercher": "Search", "Remplacer par (vide = supprimer)": "Replace with (empty = delete)", "Expression régulière": "Regular expression", "Respecter les majuscules": "Match case", "Sous-dossiers aussi": "Subfolders too", "Dossiers": "Folders", "Ne pas toucher à l’extension": "Leave the extension alone", "Aperçu": "Preview", "Calcul de l’aperçu…": "Working out the preview…", "Aucun nom ne change.": "No name changes.", "Envoyer": "Upload", "Infos TMDB": "TMDB info", "Créer": "Create", "Changer": "Change", "Nouveau code de 4 à 8 chiffres. Les autres navigateurs devront le retaper.": "New code of 4 to 8 digits. Other browsers will have to type it again.", "Code": "Code", "Dossier du serveur Luciole": "Luciole server folder", "Téléchargements": "Downloads", "Enregistrements": "Recordings", "Films gardés": "Kept movies", "Séries gardées": "Kept series", "code demandé": "code required"};
+  var PATTERNS = [["^Supprimer « (.+) » \\?$", "Delete “$1”?"], ["^Déplacer « (.+) »$", "Move “$1”"], ["^Récupération de « (.+) »…$", "Fetching “$1”…"], ["^(\\d+) fichier\\(s\\) écrit\\(s\\), (\\d+) ancien\\(s\\) supprimé\\(s\\)$", "$1 file(s) written, $2 old one(s) deleted"], ["^Terminé : (\\d+) fichier\\(s\\) écrit\\(s\\), (\\d+) ancien\\(s\\) supprimé\\(s\\)\\.$", "Done: $1 file(s) written, $2 old one(s) deleted."], ["^Erreur : (.*)$", "Error: $1"], ["^Dans « (.+) »\\. Luciole cherche chaque dossier sur TMDB\\..*$", "In “$1”. Luciole looks up each folder on TMDB. Check the titles found, untick the wrong ones or fix them with “Choose…”, then start. For each ticked folder: old pictures and old .nfo files are replaced, and the best pictures are chosen automatically. Videos are not touched."], ["^Dans « (.+) »\\. Rien n’est renommé.*$", "In “$1”. Nothing is renamed until you have seen the preview and clicked “Rename”."], ["^À vérifier : (.*)$", "To check: $1"], ["^(\\d+) dossier\\(s\\), (\\d+) titre\\(s\\) trouvé\\(s\\)$", "$1 folder(s), $2 title(s) found"], ["^Remplacer les infos \\((\\d+)\\)$", "Replace the info ($1)"], ["^Recherche (\\d+) / (\\d+)…$", "Searching $1 / $2…"], ["^(.*) · (\\d+) fichier\\(s\\) écrit\\(s\\)$", "$1 · $2 file(s) written"], ["^Terminé : (\\d+) dossier\\(s\\) traité\\(s\\), (\\d+) fichier\\(s\\) écrit\\(s\\), (\\d+) erreur\\(s\\)\\.$", "Done: $1 folder(s) processed, $2 file(s) written, $3 error(s)."], ["^Terminé : (\\d+) dossier\\(s\\) traité\\(s\\), (\\d+) fichier\\(s\\) écrit\\(s\\)\\.$", "Done: $1 folder(s) processed, $2 file(s) written."], ["^Renommer \\((\\d+)\\)$", "Rename ($1)"], ["^(\\d+) élément\\(s\\) à renommer \\(liste limitée\\)$", "$1 item(s) to rename (list limited)"], ["^(\\d+) élément\\(s\\) à renommer$", "$1 item(s) to rename"], ["^(\\d+) élément\\(s\\) renommé\\(s\\)\\. (\\d+) erreur\\(s\\) :$", "$1 item(s) renamed. $2 error(s):"], ["^(\\d+) élément\\(s\\) renommé\\(s\\)\\.$", "$1 item(s) renamed."], ["^(\\d+) au choix$", "$1 to choose from"], ["^(\\d+) canaux$", "$1 channels"], ["^Vidéo (\\d+)$", "Video $1"], ["^Son \\((\\d+)\\)$", "Sound ($1)"], ["^Sous-titres \\((\\d+)\\)$", "Subtitles ($1)"], ["^(.+) libres sur (.+)$", "$1 free of $2"], ["^sans texte( · .*)$", "no text$1"]].map(function (p) { return [new RegExp(p[0]), p[1]]; });
+  var UNITS = { Ko: 'KB', Mo: 'MB', Go: 'GB', To: 'TB', o: 'B' };
+  function units(v) { return v.replace(/([\d.,]+) (Ko|Mo|Go|To)\b/g, function (m, n, u) { return n.replace(',', '.') + ' ' + UNITS[u]; }); }
+  function tx(v) {
+    var key = v.replace(/\s+/g, ' ').trim();
+    if (!key) return null;
+    if (EXACT[key] !== undefined) return EXACT[key];
+    if (typeof EN !== 'undefined' && EN[key] !== undefined) return EN[key];
+    for (var i = 0; i < PATTERNS.length; i++) if (PATTERNS[i][0].test(key)) return units(key.replace(PATTERNS[i][0], PATTERNS[i][1]));
+    var u = key.match(/^([\d.,]+) (Ko|Mo|Go|To|o)$/);
+    if (u) return u[1].replace(',', '.') + ' ' + UNITS[u[2]];
+    return null;
+  }
+  function node(n) {
+    if (n.nodeType === 3) {
+      var p = n.parentNode && n.parentNode.nodeName;
+      if (p === 'SCRIPT' || p === 'STYLE' || p === 'PRE' || (n.parentNode && n.parentNode.closest && n.parentNode.closest('td.nm, .pick, .crumbs button:not(:first-child)'))) return;
+      var t = tx(n.nodeValue);
+      if (t !== null && t !== n.nodeValue.trim()) n.nodeValue = (/^\s/.test(n.nodeValue) ? ' ' : '') + t + (/\s$/.test(n.nodeValue) ? ' ' : '');
+      return;
+    }
+    if (n.nodeType !== 1) return;
+    ['title', 'placeholder'].forEach(function (a) { var v = n.getAttribute(a); if (v) { var t = tx(v); if (t !== null) n.setAttribute(a, t); } });
+    for (var c = n.firstChild; c; c = c.nextSibling) node(c);
+  }
+  document.documentElement.lang = 'en';
+  document.title = 'Luciole – Files';
+  node(document.body);
+  new MutationObserver(function (ms) {
+    ms.forEach(function (m) {
+      if (m.type === 'characterData') node(m.target);
+      else if (m.type === 'attributes') { var v = m.target.getAttribute(m.attributeName); var t = v && tx(v); if (t && t !== v) m.target.setAttribute(m.attributeName, t); }
+      else m.addedNodes.forEach(node);
+    });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder'] });
 })();
 </script>
 </body>

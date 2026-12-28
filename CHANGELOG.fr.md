@@ -19,14 +19,18 @@ ceux de la 1.0 : installez le nouveau serveur par-dessus l'ancien et la nouvelle
 - **Lecteur** : liste des chaînes et guide flottants sur l'image (transparence réglable), menu rapide, bouton
   **Enregistrer**, fiches de programme avec un résumé court et le complet en grand, écran « épisode suivant »,
   sous-titres plus propres (plus de codes `{\an8}`, les sous-titres « en haut » s'affichent en haut).
+- **Sans serveur** : l'appli peut aussi lire elle-même vos abonnements Xtream ou listes M3U, en lecteur simple
+  (direct, guide du fournisseur, films et séries, favoris, reprise, sources de secours). Les enregistrements,
+  les téléchargements et la Bibliothèque demandent le serveur.
+- **Ajouter un abonnement depuis le téléphone** : la TV affiche un code QR, l'adresse et les identifiants se tapent sur le téléphone.
 - **Économiseur d'écran**, et une jauge d'abonnement dans la couleur du thème, orange 30 jours avant la fin, rouge 7 jours avant.
 - Tris pour les films, les séries et la Bibliothèque ; acteurs et qualité vidéo sur les fiches ; l'image du programme pendant le zapping.
 - La langue suit celle du téléviseur : français si la TV est en français, anglais sinon (toujours modifiable dans les Réglages).
 
 ### Page web
 
-- **Refaite** : une barre d'icônes pour regarder (Tableau de bord, TV en direct, Chaînes favorites, Films, Séries,
-  Bibliothèque), une barre du haut avec la recherche (Ctrl+K), le thème et la langue. Tout le reste est sous la
+- **Refaite** : une barre d'icônes pour regarder (Tableau de bord, TV en direct, Chaînes favorites, Guide TV, Replay,
+  Enregistrements, Films, Séries, Bibliothèque, Téléchargements), une barre du haut avec la recherche (Ctrl+K), le thème et la langue. Tout le reste est sous la
   roue dentée, dans **Configuration**.
 - **Tableau de bord** : un carrousel des nouveautés et la dernière chaîne regardée en grand (programme, résumé, progression).
 - **Regarder dans le navigateur** : direct, replay, films et séries, avec trois lecteurs au choix (HTML5, Video.js,
@@ -46,7 +50,8 @@ ceux de la 1.0 : installez le nouveau serveur par-dessus l'ancien et la nouvelle
 - **Récupérateur de guide intégré** (iptv-org/epg) : pays des chaînes, test et classement des sites de guide, choix chaîne par chaîne.
 - Logos teintés dans la couleur du thème (par appareil), quatre thèmes de couleur en plus, et l'outil
   `luciole-tester-chaines`, qui teste toutes les chaînes d'un bouquet sur toutes leurs sources.
-- La langue suit celle du navigateur : français si le navigateur est en français, anglais sinon.
+- La langue suit celle du navigateur : français si le navigateur est en français, anglais sinon. Toute la page est
+  désormais traduite en anglais, gestionnaire de fichiers et page d'ajout d'abonnement sur le téléphone compris.
 
 ### Serveur
 
