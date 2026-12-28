@@ -1,0 +1,23 @@
+# Luciole pour ordinateur — paquet Arch Linux
+# Construire et installer :  makepkg -si
+pkgname=luciole-desktop
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Luciole : lecteur IPTV (direct, guide, films, séries) du serveur Luciole, avec mpv"
+arch=('any')
+url="https://github.com/EmmaDuch/luciole-tv"
+license=('GPL-3.0-or-later')
+depends=('python' 'pyside6' 'mpv')
+optdepends=('qt6-wayland: fenêtre directement sous Wayland (GNOME), plus fluide')
+source=("luciole-desktop-${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  cd "luciole-desktop-${pkgver}"
+  install -d "${pkgdir}/usr/lib/luciole-desktop"
+  cp -r luciole_desktop "${pkgdir}/usr/lib/luciole-desktop/"
+  find "${pkgdir}/usr/lib/luciole-desktop" -name '__pycache__' -prune -exec rm -rf {} +
+  install -Dm755 packaging/luciole.sh "${pkgdir}/usr/bin/luciole"
+  install -Dm644 packaging/luciole.desktop "${pkgdir}/usr/share/applications/luciole.desktop"
+  install -Dm644 luciole_desktop/icon.png "${pkgdir}/usr/share/icons/hicolor/512x512/apps/luciole.png"
+}

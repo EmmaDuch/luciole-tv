@@ -56,7 +56,44 @@ class H(BaseHTTPRequestHandler):
                                "iso_639_1": langs[i % 3], "vote_average": rnd.random() * 10} for i in range(9)],
                 "posters": [{"file_path": "/p%d.jpg" % rnd.randrange(1, 999), "width": 1000, "height": 1500,
                              "iso_639_1": langs[i % 3], "vote_average": rnd.random() * 10} for i in range(12)]}).encode())
+        if u.path.startswith(("/3/movie/", "/3/tv/")) and u.path.count("/") == 3:
+            rnd = random.Random(u.path)
+            names = ["Camille Laurent", "Hugo Mercier", "Léa Fontaine", "Nathan Roche", "Inès Moreau", "Paul Garnier",
+                     "Sarah Lambert", "Lucas Dubois", "Emma Girard", "Jules Bonnet", "Chloé Martin", "Adam Faure"]
+            roles = ["Elle-même", "Le commissaire", "Marie", "Thomas", "La voisine", "Le père", "Julie", "Le chef", "Alex"]
+            cast = [{"name": n, "character": rnd.choice(roles),
+                     "profile_path": ("/p%d.jpg" % rnd.randrange(1, 999)) if i % 5 != 4 else None}
+                    for i, n in enumerate(rnd.sample(names, 10))]
+            # résumé : en français pour les numéros impairs, en anglais seulement pour les pairs (comme sur TMDB)
+            tid = int(u.path.rsplit("/", 1)[-1])
+            lang = (q.get("language") or "fr-FR")[:2]
+            ov = ("Résumé en français de la fiche TMDB n° %d : une histoire pleine de rebondissements." % tid if tid % 2
+                  else ("" if lang == "fr" else "English overview of TMDB entry %d: a story full of twists." % tid))
+            return self.send("application/json", json.dumps({"overview": ov, "poster_path": "/p%d.jpg" % tid,
+                "backdrop_path": "/b%d.jpg" % tid, "vote_average": 7.3,
+                "genres": [{"id": 18, "name": "Drame"}, {"id": 80, "name": "Policier"}],
+                "credits": {"cast": cast, "crew": [{"name": "Claire Vidal", "job": "Director"}]}}).encode())
+        # faux TheTVDB (v4) : tvdb_api = "http://127.0.0.1:9201/tvdb"
+        if u.path == "/tvdb/search":
+            if self.headers.get("Authorization") != "Bearer jeton-demo":
+                self.send_response(401); self.end_headers(); return
+            term = (q.get("query") or "").strip()
+            return self.send("application/json", json.dumps({"data": [
+                {"tvdb_id": "4242", "name": term + " (UK)", "year": "2001", "overview": "Wrong one."},
+                {"tvdb_id": "4243", "name": term, "year": "2010", "overview": "An English overview.",
+                 "overviews": {"fra": "Le magazine « %s » en français, d'après TheTVDB." % term},
+                 "translations": {"fra": term}, "image_url": "http://127.0.0.1:9201/img/tv%d.jpg" % len(term),
+                 "genres": ["Documentaire", "Voyage"]}]}).encode())
         self.send("application/json", b"{}")
+
+    def do_POST(self):
+        if self.path == "/tvdb/login":
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+            if body.get("apikey") != "tvdb-demo":
+                self.send_response(401); self.end_headers(); return
+            return self.send("application/json", json.dumps({"data": {"token": "jeton-demo"}}).encode())
+        self.send_response(404); self.end_headers()
 
 
 if __name__ == "__main__":

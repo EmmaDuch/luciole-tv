@@ -56,9 +56,11 @@ Puis, dans la console du conteneur (`pct enter 105`) :
 ```sh
 cd /root && tar xzf luciole-server-1.0.1.tar.gz && cd luciole-server
 sh install.sh
-nano /etc/luciole/config.toml        # vos abonnements, voir plus bas
-systemctl start luciole luciole-sync.timer
 ```
+
+À la fin, le script affiche une adresse comme `http://192.168.1.x:8765/assistant` : ouvrez-la dans un navigateur,
+l'**assistant d'installation** demande l'abonnement, la clé TMDB (facultative), le dossier des téléchargements
+et explique le réglage du téléviseur. Rien à éditer avec `nano`.
 
 ## Exemple 2 : un Raspberry Pi ou un PC
 
@@ -67,9 +69,9 @@ Sur un Raspberry Pi OS 64 bits ou une Debian fraîchement installée, en root :
 ```sh
 cd /root && tar xzf luciole-server-1.0.1.tar.gz && cd luciole-server
 sh install.sh
-nano /etc/luciole/config.toml
-systemctl start luciole luciole-sync.timer
 ```
+
+puis l'assistant dans le navigateur, comme ci-dessus.
 
 C'est tout : le script installe les paquets, crée l'utilisateur `luciole`, les services et l'adresse `luciole.local`.
 Le Raspberry Pi garde son propre nom ; `luciole.local` pointe vers lui en plus.
@@ -83,7 +85,9 @@ Le Raspberry Pi garde son propre nom ; `luciole.local` pointe vers lui en plus.
 - demande, à la première installation, si la médiathèque reste **en lecture seule** (par défaut) ou si Luciole
   peut **écrire** dans vos dossiers pour convertir le son (voir « Conversion du son ») ; dans ce cas il installe `ffmpeg`.
   Sans question : `LUCIOLE_ECRITURE=oui sh install.sh` ou `=non` ;
-- installe les services `luciole`, `luciole-sync` (toutes les 6 heures) et, si besoin, `luciole-mdns`.
+- installe les services `luciole`, `luciole-sync` (toutes les 6 heures) et, si besoin, `luciole-mdns` ;
+- installe `cifs-utils` et `nfs-common`, crée `/mnt/luciole` et le petit service root `luciole-partages`
+  qui monte les partages réseau choisis dans la page web (voir « Stockage »).
 
 Pour ne pas publier `luciole.local` : `LUCIOLE_MDNS=non sh install.sh`.
 
@@ -92,7 +96,8 @@ et réglages sont conservés ; la base se met à niveau toute seule.
 
 ## Configurer vos abonnements
 
-Tout est dans `/etc/luciole/config.toml`, un bloc `[[xtream]]` par abonnement :
+Le plus simple : la page web, onglet **Configuration** (voir plus bas), sans terminal.
+Sinon, tout est dans `/etc/luciole/config.toml`, un bloc `[[xtream]]` par abonnement :
 
 ```toml
 [[xtream]]
@@ -187,7 +192,10 @@ Vos propres listes, pour le **direct**, les **films** et les **séries** (trois 
 Sur le téléviseur, elles passent avant celles des fournisseurs. Un bouquet peut mélanger des chaînes de plusieurs abonnements.
 
 - **Nouveau bouquet** puis **Ajouter des chaînes** : recherche, filtre par catégorie, cases à cocher.
-- **Depuis une catégorie** reprend d'un coup toute une catégorie d'un fournisseur.
+- **Fusionner** réunit une ou plusieurs catégories, de un ou de plusieurs fournisseurs, dans un bouquet au nom
+  de votre choix (par exemple les deux « Nouveautés films », ou « Policier » chez l'un et « Thriller » chez l'autre
+  sous le nom « Films de flics et de voyous »). Voir **Bouquets fusionnés** ci-dessous. Décocher « Suivre les mises
+  à jour » en fait une simple copie, qui ne bougera plus.
 - Les lignes se rangent au glisser-déposer. Pour le direct, **Renuméroter** attribue les numéros dans cet ordre.
 - **Chaque bouquet a sa propre numérotation** : la même chaîne peut être la 2 dans « Mes chaînes » et la 105
   dans « Belgique ». Sur la TV, le numéro affiché et les touches 0–9 suivent le bouquet ouvert.
@@ -196,6 +204,33 @@ Sur le téléviseur, elles passent avant celles des fournisseurs. Un bouquet peu
 - Supprimer un bouquet n'efface ni les chaînes, ni les films, ni les séries.
 
 ![Mes bouquets](../images/23-web-mes-bouquets.png)
+
+#### Bouquets fusionnés
+
+Un bouquet fusionné suit ses catégories : **à chaque synchronisation**, il est refait à partir d'elles. Ce que le
+fournisseur ajoute arrive, ce qu'il retire disparaît.
+
+- **Sans doublon** (case cochée par défaut) : un même titre présent chez les deux fournisseurs, ou en plusieurs
+  qualités, n'apparaît qu'une fois. Films et séries : même titre et même année (« Dune » 1984 et 2021 restent deux
+  films). Chaînes : même nom une fois le pays et la qualité retirés (« FR | TF1 FHD » et « TF1 HD »).
+- Un doublon est aussi reconnu quand un nom porte deux titres (« Wśród nocnej ciszy / Douce Nuit ») ou quand deux
+  titres ont le même numéro TMDB (lu en arrière-plan dans la fiche du fournisseur), même si leurs noms diffèrent.
+- **En cas de doublon, garder** : la meilleure qualité (FHD d'abord, puis 4K, HD, sans mention, SD), ou un
+  fournisseur en priorité.
+- **Versions** (films et séries) : toutes, françaises seulement (sans les VOST) ou VOST seulement, d'après le nom
+  du titre chez le fournisseur. Deux bouquets suivant la même catégorie « Nouveautés » séparent ainsi le français
+  et la VOST ; un doublon garde la version française.
+- **Ordre** : les plus récents d'abord (films, séries), l'ordre du fournisseur, ou alphabétique. Glisser une ligne
+  passe en « Mon ordre » : votre ordre est gardé, ce qui arrive se place en tête.
+- Pour les chaînes, les doublons écartés deviennent les **sources de secours** de la chaîne gardée (la TV y passe
+  toute seule si l'image coupe), sauf pour une chaîne dont vous avez déjà choisi les sources.
+- **Vos retouches restent** : un titre retiré à la main ne revient pas (même s'il réapparaît chez l'autre
+  fournisseur) ; un titre ajouté à la main reste. La fenêtre **Règle** liste les titres retirés, avec **Remettre**.
+- **Ne plus suivre** (dans **Règle**) garde le contenu tel quel et arrête les mises à jour.
+- Un bouquet dont le nom contient « Nouveautés » sert au carrousel des nouveautés (accueil TV et web,
+  économiseur), avant les catégories « Nouveautés » des fournisseurs. Vous pouvez donc masquer ces dernières
+  et ne garder que votre bouquet réuni.
+- Comme tout bouquet personnel, il peut être choisi comme catégorie ouverte au démarrage sur la TV.
 
 ### Chaînes
 
@@ -304,6 +339,85 @@ et recommence jusqu'au nombre d'**essais**. L'autorisation est gardée dans `/va
 | rien au réveil, mais « Lancer maintenant » fonctionne | le téléviseur se coupe du réseau en veille : augmentez le délai |
 
 ![Le téléviseur sur la page web](../images/30-web-televiseur.png)
+
+### Configuration
+
+Le fichier `config.toml`, sans terminal :
+
+- **Abonnements** : nom, adresse, identifiant, mot de passe, format du direct (TS ou M3U8) et, dans
+  *Réglages avancés*, guide XMLTV, lettre, couleur et replay. **Tester la connexion** essaie l'abonnement
+  avant d'enregistrer (état, expiration, connexions). **Ajouter un abonnement**, **Retirer**.
+- **Réseau** : adresse d'écoute et port. Après un changement de port, réglez la nouvelle adresse sur le téléviseur.
+- **TMDB** : clé, langue, délai. **Synchronisation** : heures de guide, délai.
+
+Les mots de passe et la clé TMDB ne reviennent jamais vers la page : un champ vide garde celui enregistré.
+**Enregistrer et redémarrer le serveur** vérifie tout comme au démarrage, garde l'ancienne version dans
+`/var/lib/luciole/config.toml.bak`, réécrit le fichier puis redémarre le serveur. Les commentaires du fichier
+d'origine ne sont pas conservés. Le téléviseur (onglet Téléviseur), le dossier des données, le jeton d'accès,
+l'écriture dans la médiathèque et les filtres restent réglés comme avant ; ce que la page ne connaît pas est recopié tel quel.
+
+Un **mot de passe d'administration**, facultatif, protège cet onglet : sans lui, tout appareil de votre réseau
+peut l'ouvrir. Oublié, il se retire sur le serveur :
+
+```
+runuser -u luciole -- python3 -c "import sqlite3; d=sqlite3.connect('/var/lib/luciole/luciole.db'); d.execute(\"DELETE FROM meta WHERE k='admin_pw'\"); d.commit()"
+```
+
+Le service doit pouvoir écrire `config.toml` : `install.sh` le règle (une mise à jour suffit).
+
+### Stockage : partages réseau, téléchargements et enregistrements
+
+Films, séries et émissions enregistrées sont rangés **sur le serveur**, jamais sur le téléviseur.
+
+- **Partages réseau** : type (SMB pour un NAS Synology/Xpenology ou un partage Windows, ou NFS), serveur, nom du
+  partage, utilisateur et mot de passe (SMB). **Tester le serveur** vérifie qu'il répond ; **Enregistrer et monter**
+  le monte dans `/mnt/luciole/<nom>`, au démarrage aussi. Le mot de passe reste dans `/etc/luciole/partages`, lisible
+  par root seulement.
+- Dans un **conteneur LXC non privilégié** (Proxmox), le noyau refuse tout montage : montez le partage sur l'hôte
+  Proxmox, passez-le au conteneur (`pct set 105 -mp0 /mnt/pve/nas,mp=/mnt/nas`), puis choisissez simplement
+  `/mnt/nas/…` comme dossier. Pensez aux droits : l'utilisateur `luciole` du conteneur doit pouvoir y écrire.
+  Dans un conteneur **privilégié**, cochez Options › Features › SMB/CIFS et NFS : Luciole monte alors lui-même.
+- **Dossiers** : celui des téléchargements, celui des enregistrements (vide : le même), et ceux des **films gardés** et
+  **séries gardées** (par exemple les dossiers Films et Séries de votre bibliothèque sur le NAS ; vide : `Films` et
+  `Séries` du dossier des téléchargements). **Parcourir…** ouvre un petit explorateur ; **Nouveau dossier** en crée un.
+  La case « Ma bibliothèque » y ajoute les dossiers Films et Séries : ce qui est téléchargé y apparaît tout seul.
+- **Plage horaire** : par exemple de 1 h à 7 h. En dehors, les téléchargements attendent ; « Lancer maintenant » passe
+  outre. Les enregistrements gardent toujours leur heure.
+- **Format des enregistrements** : MKV (par défaut) ou TS.
+
+Rangement : `Films/Titre/Titre.mkv`, `Séries/Série/Saison 01/Série - S01E02 - Titre.mkv`,
+`Enregistrements/Chaîne/Émission - 2026-11-28 20h00.mkv`. Les fichiers en cours restent dans un dossier caché `.luciole`.
+
+**Télécharger** (fiche d'un film ou d'une série, sur la TV et sur la page web) donne la taille avant de lancer :
+le film, une saison ou toute la série, avec la place libre. Un abonnement ne permet souvent qu'une connexion à la
+fois : le téléchargement **se met en pause** quand on regarde sur cet abonnement (téléviseur, page web ou
+enregistrement), puis **reprend** où il en était. Le fournisseur met parfois une vingtaine de secondes à libérer la
+connexion : Luciole patiente et réessaie tout seul.
+
+**Regarder et garder** (fiche d'un film ou d'un épisode) : le serveur télécharge le film pendant que vous le regardez
+depuis le serveur (une seule connexion ; un saut en avant fait chercher ce passage en premier). Pour une série, les
+épisodes suivants s'enchaînent de la même façon, et le menu propose l'épisode qui suit le dernier vu ou gardé. À la
+fin, une seule question : **Garder** (rangé dans Films gardés / Séries gardées, puis il quitte Téléchargements),
+**Supprimer**, ou **Plus tard** : il attend dans « À trier » et s'efface au bout de 30 jours. Un titre déjà gardé se
+relit sans être téléchargé une deuxième fois. Garder demande d'avoir choisi Films gardés / Séries gardées.
+
+**Enregistrer** (guide de la TV, fiche d'un programme, TV en direct › Enregistrer sur la page web) :
+- **Enregistrer** : en direct sur le serveur, de 2 minutes avant à 5 minutes après. L'abonnement est occupé, mais la
+  chaîne se regarde **depuis l'enregistrement en cours**, avec quelques secondes de retard (et depuis le début de
+  l'émission, dans Enregistrés). Sur la TV, en regardant une chaîne : touche **rouge** pour l'enregistrer tout de
+  suite (la TV passe aussitôt par l'enregistrement) ; un point rouge clignotant **REC** s'affiche, et la touche rouge
+  **arrête** l'enregistrement. Sur une chaîne avec replay, le début d'une émission déjà commencée est récupéré depuis
+  le replay et collé devant ;
+- **Récupérer après la diffusion** (chaînes avec replay) : rien n'est bloqué pendant l'émission ; elle est récupérée
+  depuis le replay une dizaine de minutes après la fin, comme un téléchargement. Interrompue, elle reprend à la minute
+  près ;
+- **Récupérer** une émission passée : depuis le replay (écran Replay de la page web, replay ou fiche d'un programme
+  passé sur la TV), tant que le fournisseur la garde.
+
+À la fin, l'enregistrement est rangé en MKV, coupé juste avant la première image complète : VLC et les autres lecteurs
+l'ouvrent proprement et on peut y avancer. Les émissions ont leur propre écran, **Enregistrés** sur la TV (sous TV) et
+**Enregistrements** sur la page web (sous Replay) : par chaîne et par date, avec reprise de la lecture, « vu » et
+**Supprimer** (efface le fichier). Ce qui est programmé y figure aussi ; **Téléchargés** ne montre que les films et les séries.
 
 ### Médiathèque
 
@@ -511,3 +625,25 @@ Pour l'appli TV, et pour qui voudrait s'en servir ailleurs. Tout est en JSON.
 
 Les identifiants des chaînes, films, séries et épisodes sont propres à Luciole :
 `numéro de l'abonnement × 10 000 000 000 + identifiant du fournisseur`. Les catégories s'écrivent `abonnement:identifiant`.
+
+
+## Gestionnaire de fichiers
+
+La page `http://<adresse du serveur>:8765/fichiers` n'a pas de lien dans le menu. Elle donne accès aux dossiers de
+Luciole et aux partages montés (parcourir, télécharger, renommer, déplacer, supprimer, envoyer), et au dossier de
+travail du serveur en lecture seule. La base de données, la configuration et les identifiants n'y apparaissent jamais.
+Un code de 4 à 8 chiffres est choisi à la première visite.
+
+## Tester les chaînes d'un bouquet
+
+Sur la machine du serveur, de préférence quand personne ne regarde :
+
+```sh
+luciole-tester-chaines                # liste vos bouquets
+luciole-tester-chaines "MA TV"        # teste chaque chaîne sur sa source principale et ses secours
+luciole-tester-chaines "MA TV" --chaine RTL
+```
+
+Pour chaque source : réponse, vidéo (H.264/HEVC, définition), pistes son et pistes **muettes**
+(la TV fige l'image quand la première piste son est muette). Le rapport conseille la meilleure source
+principale ; les changements se font ensuite dans l'éditeur. Aucune adresse ni identifiant n'est affiché.

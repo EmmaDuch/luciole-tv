@@ -5,6 +5,7 @@ fichier, va chercher la fiche sur TMDB, puis publie le résultat dans les mêmes
 tables que le catalogue du fournisseur. L'application TV n'a rien à savoir de tout
 cela : pour elle, ce sont des films et des séries comme les autres.
 """
+import difflib
 import json
 import logging
 import os
@@ -17,7 +18,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 from . import UA
-from .common import norm, now, to_int
+from .common import norm, now, to_int, year_of
 
 log = logging.getLogger("luciole.medias")
 
@@ -102,9 +103,9 @@ def extra_of(root_path, path, cache):
     stem = os.path.splitext(os.path.basename(path))[0]
     folder = os.path.dirname(path)
     # d'abord un sous-dossier de bonus, à l'intérieur du dossier d'un film
-    root = os.path.abspath(root_path).rstrip("/")
+    root = os.path.abspath(root_path).rstrip("/\\")
     cur = folder
-    while cur.startswith(root + "/"):
+    while cur.startswith(root + os.sep):
         name = norm(os.path.basename(cur)).strip()
         parent = os.path.dirname(cur)
         if name in EXTRA_KINDS and parent != root and _has_movie(parent, cache):
@@ -200,7 +201,10 @@ def read_nfo(video_path):
     """Fiche Kodi/tinyMediaManager déposée à côté du fichier, si elle existe."""
     nfo = os.path.splitext(video_path)[0] + ".nfo"
     if not os.path.isfile(nfo):
-        return None
+        # nom standard (Jellyfin, Plex, Kodi) : « movie.nfo » dans le dossier du film
+        nfo = os.path.join(os.path.dirname(video_path), "movie.nfo")
+        if not os.path.isfile(nfo):
+            return None
     try:
         root = ET.parse(nfo).getroot()
     except Exception:
@@ -457,11 +461,84 @@ class Tmdb:
     def season(self, tid, n):
         return self._get("/tv/%d/season/%d" % (tid, n))
 
+    def overview(self, kind, tid, lang=None):
+        """Le résumé d'un titre (kind : movie ou tv) dans une langue donnée ('' s'il n'existe pas)."""
+        d = self._get("/%s/%d" % (kind, tid), language=lang or self.lang)
+        return (d.get("overview") or "").strip()
+
     def images(self, kind, tid):
         """Toutes les jaquettes et tous les fonds d'un titre (kind : movie ou tv)."""
         # sans « language », TMDB renvoie toutes les langues retenues ici ; null = image sans texte
         return self._get("/%s/%d/images" % (kind, tid), language="",
                          include_image_language="%s,en,null" % (self.lang or "fr")[:2])
+
+
+def _cmp(text):
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", norm(text or "")).split())
+
+
+def best_match(results, title, year=None, recent=False):
+    """Le bon titre parmi les résultats d'une recherche TMDB, ou None s'il n'y en a pas de crédible.
+    Le premier résultat ne suffit pas : chercher « Secrets » renvoie d'abord « Harry Potter et la Chambre des
+    secrets ». Le titre (ou le titre original) doit être le même, ou très proche ; l'année départage."""
+    want = _cmp(title)
+    if not want:
+        return None
+    best, score_best = None, 0.0
+    for i, r in enumerate(results or []):
+        names = {_cmp(r.get("title") or r.get("name")), _cmp(r.get("original_title") or r.get("original_name"))} - {""}
+        score = 0.0
+        for n in names:
+            if n == want:
+                sc = 3.0
+            else:
+                ratio = difflib.SequenceMatcher(None, want, n).ratio()
+                sc = 2.0 * ratio if ratio >= 0.82 else 0.0
+                # « Dune » / « Dune : Deuxième partie » : un début commun ne compte que s'il fait l'essentiel du titre
+                if not sc and (n.startswith(want + " ") or want.startswith(n + " ")):
+                    short, long_ = sorted((len(n), len(want)))
+                    sc = 1.6 if short / long_ >= 0.6 else 0.0
+            score = max(score, sc)
+        if not score:
+            continue
+        ry = to_int((r.get("release_date") or r.get("first_air_date") or "")[:4])
+        if year and ry:
+            score += 1.0 if ry == year else (0.5 if abs(ry - year) == 1 else -1.0)
+        score -= i * 0.01                               # à égalité, l'ordre de TMDB (popularité)
+        if recent and not year and ry:
+            # sans année, plusieurs titres identiques (« Alice » 1976 et 2025) : chez un fournisseur,
+            # le titre qui vient d'arriver est presque toujours le plus récent
+            score += min(ry, 2100) / 10000.0 * 5
+        if score > score_best:
+            best, score_best = r, score
+    return best if score_best >= 1.6 else None
+
+
+def match_or_year(results, title, year=None):
+    """Médiathèque : le bon titre ; sinon le premier résultat s'il est de la même année que le fichier
+    (un nom de fichier mal orthographié reste reconnu, « Secrets » ne devient plus « Harry Potter »)."""
+    found = best_match(results, title, year)
+    if found or not results or not year:
+        return found
+    first = results[0]
+    return first if to_int((first.get("release_date") or first.get("first_air_date") or "")[:4]) == year else None
+
+
+_WORDS = {
+    "fr": set("le la les des une est dans pour qui que sur avec son ses aux elle ils mais pas leur cette entre".split()),
+    "en": set("the and of to is in his her with for on that who by from their an are when after".split()),
+}
+
+
+def looks_lang(text, lang="fr"):
+    """Le texte semble-t-il écrit dans cette langue ? (petits mots les plus courants, sans dictionnaire)"""
+    words = re.findall(r"[a-zà-ÿ]+", (text or "").lower())
+    if len(words) < 4:
+        return True                                     # trop court pour juger : on ne le remplace pas
+    lang = (lang or "fr")[:2]
+    mine = sum(w in _WORDS.get(lang, set()) for w in words)
+    other = max((sum(w in ws for w in words) for k, ws in _WORDS.items() if k != lang), default=0)
+    return mine >= other
 
 
 def pick_logo(data, lang="fr"):
@@ -479,6 +556,16 @@ def _trailer(data):
         if v.get("site") == "YouTube" and v.get("type") in ("Trailer", "Teaser") and v.get("key"):
             return "https://www.youtube.com/watch?v=" + v["key"]
     return ""
+
+
+def cast_list(data, n=15, img=TMDB_IMG):
+    """Distribution avec rôles et photos : [{name, role, photo}] (photo : adresse TMDB complète ou '')."""
+    out = []
+    for p in ((data.get("credits") or {}).get("cast") or [])[:n]:
+        if p.get("name"):
+            out.append({"name": p["name"], "role": p.get("character") or "",
+                        "photo": (img + p["profile_path"]) if p.get("profile_path") else ""})
+    return out
 
 
 def _people(data):
@@ -691,10 +778,11 @@ def _movie_data(db, f, tmdb, nfo):
     if tid:
         return tmdb.movie(tid), tid
     res = tmdb.search_movie(f["title"], f["year"])
-    if not res:
+    found = match_or_year(res, f["title"], f["year"])
+    if not found:
         return None, None
-    d = tmdb.movie(to_int(res[0].get("id")))
-    return d, to_int(res[0].get("id"))
+    d = tmdb.movie(to_int(found.get("id")))
+    return d, to_int(found.get("id"))
 
 
 # ---------------------------------------------------------------- versions d'un même film
@@ -937,9 +1025,9 @@ def publish_movies(db, tmdb, force=False, only=None):
         rating = (data or {}).get("vote_average") or (nfo or {}).get("rating") or 0
         with db:
             db.execute("INSERT OR REPLACE INTO vod(id, name, norm, poster, cat, rating, added, ext, orig_name,"
-                       " orig_poster) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                       " orig_poster, year) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                        (BASE + f["id"], label, norm(label), poster or "", "local", rating, f["mtime"] or now(),
-                        os.path.splitext(f["path"])[1].lstrip(".").lower() or "mkv", label, poster or ""))
+                        os.path.splitext(f["path"])[1].lstrip(".").lower() or "mkv", label, poster or "", to_int(year)))
             db.execute("INSERT OR REPLACE INTO info_cache VALUES ('vod', ?, ?, ?)",
                        (BASE + f["id"],
                         json.dumps(_movie_info(f, data, nfo, tmdb, poster, back), ensure_ascii=False), now()))
@@ -951,12 +1039,24 @@ def publish_movies(db, tmdb, force=False, only=None):
     return done, miss
 
 
-def publish_shows(db, tmdb, force=False):
-    """Même chose pour les séries : une fiche par série, les épisodes depuis les fichiers."""
+def publish_shows(db, tmdb, force=False, only=None):
+    """Même chose pour les séries : une fiche par série, les épisodes depuis les fichiers.
+    only : seulement ces séries (« Corriger la fiche » ne refait pas toute la médiathèque)."""
     done = miss = 0
-    for show in [dict(r) for r in db.execute("SELECT * FROM media_show")]:
+    shows = db.execute("SELECT * FROM media_show" + (" WHERE id IN (%s)" % ",".join("?" * len(only)) if only else ""),
+                       list(only or ()))
+    for show in [dict(r) for r in shows]:
         files = [dict(r) for r in db.execute(
             "SELECT * FROM media_file WHERE show=? ORDER BY season, episode", (show["id"],))]
+        # corrections faites dans l'éditeur de la bibliothèque (remix 106)
+        for f in files:
+            o = db.execute("SELECT season, episode, title FROM ep_override WHERE file=?", (f["id"],)).fetchone()
+            if o:
+                f["season"] = o["season"] if o["season"] is not None else f["season"]
+                f["episode"] = o["episode"] if o["episode"] is not None else f["episode"]
+                f["eptitle"] = o["title"] or f["eptitle"]
+                f["_eptitle_manual"] = bool(o["title"])
+        files.sort(key=lambda f: (f["season"] or 0, f["episode"] or 0))
         if not files:
             continue
         if show["matched"] and not force and not show["tmdb"]:
@@ -973,8 +1073,9 @@ def publish_shows(db, tmdb, force=False):
                 data = tmdb.tv(tid)
             elif tmdb.ready():
                 res = tmdb.search_tv(show["name"], show["year"])
-                if res:
-                    tid = to_int(res[0].get("id"))
+                found = match_or_year(res, show["name"], show["year"])
+                if found:
+                    tid = to_int(found.get("id"))
                     data = tmdb.tv(tid)
         except TmdbError as e:
             log.warning("TMDB (%s) : %s", show["name"], e)
@@ -1008,7 +1109,8 @@ def publish_shows(db, tmdb, force=False):
                 "id": BASE + f["id"],
                 "season": f["season"],
                 "episode_num": f["episode"],
-                "title": meta.get("name") or enfo.get("title") or f["eptitle"] or ("Épisode %s" % f["episode"]),
+                "title": (f["eptitle"] if f.get("_eptitle_manual") else None) or meta.get("name") or enfo.get("title")
+                         or f["eptitle"] or ("Épisode %s" % f["episode"]),
                 "container_extension": os.path.splitext(f["path"])[1].lstrip(".").lower() or "mkv",
                 "info": {"plot": meta.get("overview") or enfo.get("plot") or "",
                          "duration_secs": int(f["dur"] or 0),
@@ -1022,11 +1124,12 @@ def publish_shows(db, tmdb, force=False):
                    "episodes": episodes}
         with db:
             db.execute("INSERT OR REPLACE INTO series(id, name, norm, poster, backdrop, cat, plot, genre, rating,"
-                       " updated, orig_name, orig_poster, orig_backdrop, orig_plot)"
-                       " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       " updated, orig_name, orig_poster, orig_backdrop, orig_plot, year)"
+                       " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                        (BASE + show["id"], name, norm(name), poster or "", back or "", "local", plot, genres,
                         (data or {}).get("vote_average") or (nfo or {}).get("rating") or 0, now(), name,
-                        poster or "", back or "", plot))
+                        poster or "", back or "", plot,
+                        year_of(name, (data or {}).get("first_air_date"), (nfo or {}).get("year"))))
             db.execute("INSERT OR REPLACE INTO info_cache VALUES ('series', ?, ?, ?)",
                        (BASE + show["id"], json.dumps(payload, ensure_ascii=False), now()))
             db.execute("UPDATE media_show SET matched=?, tmdb=? WHERE id=?",

@@ -5,7 +5,7 @@ import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from . import UA
+from . import PLAYER_UAS, UA, set_ua, ua_for, ua_value
 
 
 class XtreamError(Exception):
@@ -24,22 +24,49 @@ class Xtream:
         self.replay_tz = x.get("replay_timezone") or ""
         self.epg_url = x.get("epg_url") or ""
         self.timeout = timeout
+        self.fixed_ua = ua_value(x.get("user_agent"))        # imposé par la configuration
+        if self.fixed_ua:
+            set_ua(self.server, self.fixed_ua, save=False)
 
-    def _open(self, url):
-        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "identity"})
-        return urllib.request.urlopen(req, timeout=self.timeout)
+    def _open(self, url, timeout=None, ua=None):
+        req = urllib.request.Request(url, headers={"User-Agent": ua or ua_for(url), "Accept-Encoding": "identity"})
+        return urllib.request.urlopen(req, timeout=timeout or self.timeout)
 
-    def api(self, action=None, **params):
+    def _refused(self, url, timeout):
+        """401 / 403 : on se présente comme un lecteur IPTV courant ; celui qui passe est retenu."""
+        if self.fixed_ua:
+            return None
+        import logging
+        for name, ua in PLAYER_UAS:
+            if ua == ua_for(url):
+                continue
+            try:
+                with self._open(url, timeout, ua=ua) as r:
+                    data = r.read()
+            except Exception:
+                continue
+            set_ua(self.server, ua)
+            logging.getLogger("luciole").info("le fournisseur %s accepte Luciole présenté comme « %s »",
+                                              self.server.split("//")[-1].split(":")[0], name)
+            return data
+        return None
+
+    def api(self, action=None, _timeout=None, **params):
         query = {"username": self.user, "password": self.password}
         if action:
             query["action"] = action
         query.update(params)
         url = f"{self.server}/player_api.php?{urllib.parse.urlencode(query)}"
         try:
-            with self._open(url) as r:
+            with self._open(url, _timeout) as r:
                 data = r.read()
         except Exception as e:  # réseau, HTTP, délai dépassé
-            raise XtreamError(f"{action or 'login'} : {e}") from None
+            data = self._refused(url, _timeout) if getattr(e, "code", None) in (401, 403) else None
+            if data is None:
+                if getattr(e, "code", None) in (401, 403):
+                    raise XtreamError(f"{action or 'login'} : le fournisseur refuse la connexion (erreur {e.code}) : "
+                                      "vérifiez l'adresse, l'identifiant et le mot de passe, et que l'abonnement est actif") from None
+                raise XtreamError(f"{action or 'login'} : {e}") from None
         try:
             return json.loads(data or b"null")
         except ValueError:

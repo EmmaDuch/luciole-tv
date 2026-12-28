@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Luciole · Éditeur</title>
+<script>/* même thème que les autres pages, appliqué avant l'affichage (et suivi s'il change ailleurs) */
+  try { document.documentElement.className = 'theme-' + (JSON.parse(localStorage.getItem('luciole.web.theme')) || 'luciole'); }
+  catch (e) { document.documentElement.className = 'theme-luciole'; }
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'luciole.web.theme') try { document.documentElement.className = 'theme-' + (JSON.parse(e.newValue) || 'luciole'); } catch (x) { /* */ }
+  });</script>
+<style>
+  :root { --bg:#1E2221; --rail:#171B18; --panel:#242927; --card:#292F2D; --card2:#303734; --line:#3A423F;
+          --txt:#EEF2EF; --soft:#B4BDB8; --muted:#86918B; --accent:#B6F23A; --accent-rgb:182,242,58; --on-accent:#0F1A02; --red:#FF6B72; --blue:#6FB7FF; }
+  html.theme-luciole { --bg:#1E2221; --rail:#171B18; --panel:#242927; --card:#292F2D; --card2:#303734; --line:#3A423F; --accent:#B6F23A; --accent-rgb:182,242,58; --on-accent:#0F1A02; }
+  html.theme-ambre { --bg:#202121; --rail:#191918; --panel:#272727; --card:#2B2C2D; --card2:#333435; --line:#3E3F3F; --accent:#F5B544; --accent-rgb:245,181,68; --on-accent:#1A1204; }
+  html.theme-ocean { --bg:#1B2126; --rail:#14191E; --panel:#20272E; --card:#242D35; --card2:#2B343E; --line:#343F4A; --accent:#4CB8F5; --accent-rgb:76,184,245; --on-accent:#04121C; }
+  html.theme-violet { --bg:#1E1F27; --rail:#17181E; --panel:#24252F; --card:#282B35; --card2:#30323E; --line:#3A3C4B; --accent:#B18CFF; --accent-rgb:177,140,255; --on-accent:#140A2A; }
+  html.theme-corail { --bg:#201F22; --rail:#19171A; --panel:#272529; --card:#2C2A2F; --card2:#343137; --line:#3E3B42; --accent:#FF7A6B; --accent-rgb:255,122,107; --on-accent:#2A0905; }
+  html.theme-menthe { --bg:#1A2225; --rail:#131A1C; --panel:#1F292C; --card:#232E32; --card2:#2A363B; --line:#334146; --accent:#3EE0B8; --accent-rgb:62,224,184; --on-accent:#03201A; }
+
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--txt);
+               font:14px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  svg { width:18px; height:18px; flex:none; }
+
+  /* ---------- barre du haut : les éditeurs et les autres fenêtres ---------- */
+  .shell { display:grid; grid-template-rows:52px 1fr; height:100%; }
+  .tabs { display:grid; min-height:0; }
+  .tabs > main { grid-area:1 / 1; min-height:0; }
+  main.frame { display:block; }
+  main.frame iframe { width:100%; height:100%; border:0; display:block; background:var(--bg); }
+  .modal-frame { position:fixed; inset:0; width:100%; height:100%; border:0; z-index:60; background:transparent; }
+  header { display:flex; align-items:center; gap:14px; padding:0 14px; background:var(--rail); border-bottom:1px solid var(--line); }
+  .brand { display:flex; align-items:center; gap:9px; font-weight:800; font-size:16px; white-space:nowrap; }
+  .brand i { width:11px; height:11px; border-radius:50%; background:var(--accent); box-shadow:0 0 12px var(--accent); }
+  .brand small { font-weight:500; color:var(--muted); font-size:13px; }
+  nav.wins { display:flex; gap:4px; margin-left:12px; }
+  nav.wins a { display:flex; align-items:center; gap:7px; height:34px; padding:0 12px; border-radius:9px; color:var(--soft);
+               text-decoration:none; cursor:pointer; white-space:nowrap; }
+  nav.wins a:hover { background:var(--card); color:var(--txt); }
+  nav.wins a.on { background:rgba(var(--accent-rgb),.14); color:var(--accent); font-weight:600; }
+  nav.wins a .ext { width:13px; height:13px; opacity:.55; }
+  nav.wins .sep { width:1px; background:var(--line); margin:8px 6px; }
+  .grow { flex:1; }
+  #msg { font-size:13px; color:var(--soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:40vw; }
+  #msg.bad { color:var(--red); }
+  #msg.ok { color:var(--accent); }
+
+  /* ---------- colonnes ---------- */
+  main { display:grid; min-height:0; }
+  .col { display:flex; flex-direction:column; min-height:0; min-width:0; border-right:1px solid var(--line); }
+  .col:last-child { border-right:0; }
+  .col.side { background:var(--rail); }
+  .colh { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); flex-wrap:wrap; min-height:52px; }
+  .colh h2 { margin:0; font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .colh .cnt { color:var(--muted); font-size:13px; white-space:nowrap; }
+  .scroll { flex:1; overflow:auto; min-height:0; position:relative; }
+  .foot { display:flex; align-items:center; gap:8px; padding:8px 12px; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .grp { font-size:11px; font-weight:700; letter-spacing:.11em; text-transform:uppercase; color:var(--muted); padding:14px 12px 6px;
+         display:flex; align-items:center; gap:6px; }
+  .grp button { margin-left:auto; }
+
+  /* ---------- contrôles ---------- */
+  .btn { height:32px; padding:0 12px; border:1px solid var(--line); border-radius:9px; background:var(--card); cursor:pointer;
+         display:inline-flex; align-items:center; gap:7px; white-space:nowrap; font-size:13.5px; }
+  .btn:hover { border-color:rgba(var(--accent-rgb),.6); }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:700; }
+  .btn.red { color:var(--red); }
+  .btn.sm { height:28px; padding:0 9px; font-size:12.5px; }
+  .btn:disabled { opacity:.4; cursor:default; }
+  .ic { width:30px; height:30px; border:0; border-radius:8px; background:none; cursor:pointer; color:var(--soft);
+        display:inline-flex; align-items:center; justify-content:center; flex:none; }
+  .ic:hover { background:var(--card2); color:var(--txt); }
+  .ic.red:hover { color:var(--red); }
+  .ic svg { width:16px; height:16px; }
+  input.f, select.f, textarea.f { height:32px; padding:0 10px; border-radius:9px; border:1px solid var(--line); background:var(--bg);
+                                   outline:none; min-width:0; }
+  textarea.f { height:auto; padding:8px 10px; resize:vertical; line-height:1.45; }
+  input.f:focus, select.f:focus, textarea.f:focus { border-color:var(--accent); }
+  .search { flex:1 1 180px; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; flex:none; }
+  .seg button { height:30px; padding:0 12px; border:0; background:none; cursor:pointer; color:var(--soft); font-size:13px; }
+  .seg button.on { background:rgba(var(--accent-rgb),.16); color:var(--accent); font-weight:600; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; padding:4px 12px 10px; }
+  .chip { height:26px; padding:0 10px; border-radius:999px; border:1px solid var(--line); background:none; cursor:pointer; color:var(--soft); font-size:12.5px; }
+  .chip.on { border-color:var(--accent); color:var(--accent); background:rgba(var(--accent-rgb),.1); }
+
+  /* ---------- listes de gauche ---------- */
+  .nav-it { display:flex; align-items:center; gap:8px; width:100%; padding:7px 12px; border:0; background:none; cursor:pointer;
+            text-align:left; color:var(--soft); border-left:3px solid transparent; }
+  .nav-it:hover { background:var(--card); color:var(--txt); }
+  .nav-it.on { background:rgba(var(--accent-rgb),.12); color:var(--txt); border-left-color:var(--accent); }
+  .nav-it .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .nav-it .n { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+  .nav-it .lk { color:var(--muted); display:inline-flex; }
+  .nav-it .lk svg { width:13px; height:13px; }
+  .nav-it input[type=checkbox] { margin:0; accent-color:var(--accent); }
+  .nav-it.drop-on { outline:2px dashed var(--accent); outline-offset:-2px; }
+  .nav-it.bq-drag { opacity:.35; }
+  .nav-it.bq-top { box-shadow:inset 0 2px 0 var(--accent); }
+  .nav-it.bq-bot { box-shadow:inset 0 -2px 0 var(--accent); }
+  .nav-it[draggable=true] { cursor:grab; }
+  .nav-it.off .nm { color:var(--muted); text-decoration:line-through; text-decoration-color:rgba(255,255,255,.25); }
+  .prov { border-top:1px solid var(--line); }
+  .prov > button.ph { display:flex; align-items:center; gap:6px; width:100%; padding:9px 12px; border:0; background:none; cursor:pointer;
+                      color:var(--txt); font-weight:600; text-align:left; }
+  .prov > button.ph:hover { background:var(--card); }
+  .prov > button.ph .n { margin-left:auto; color:var(--muted); font-weight:400; font-size:12px; }
+  .prov > button.ph svg { width:14px; height:14px; transition:transform .15s; }
+  .prov.open > button.ph svg { transform:rotate(90deg); }
+
+  /* ---------- tableaux ---------- */
+  table.t { width:100%; border-collapse:collapse; table-layout:fixed; }
+  table.t th { text-align:left; font-size:11.5px; font-weight:600; color:var(--muted); padding:7px 8px; border-bottom:1px solid var(--line);
+               position:sticky; top:0; background:var(--bg); z-index:2; white-space:nowrap; }
+  table.t td { padding:4px 8px; border-bottom:1px solid rgba(255,255,255,.045); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; height:40px; }
+  table.t tr.r { cursor:pointer; }
+  table.t tr.r:hover td { background:var(--panel); }
+  table.t tr.r.sel td { background:rgba(var(--accent-rgb),.10); }
+  table.t tr.r.cur td { background:rgba(var(--accent-rgb),.18); }
+  table.t tr.r.in td.nmc { color:var(--muted); }
+  table.t tr.r.dim td { opacity:.5; }
+  table.t td.ck, table.t th.ck { width:30px; text-align:center; }
+  table.t td.ck input, table.t th.ck input { margin:0; accent-color:var(--accent); cursor:pointer; }
+  table.t td.lg { width:54px; }
+  table.t td.lg img { width:44px; height:28px; object-fit:contain; display:block; margin:0 auto; }
+  table.t td.ps img { width:32px; height:48px; object-fit:cover; border-radius:4px; display:block; background:var(--card2); }
+  table.t td.ps { width:44px; }
+  table.t td.nu { width:64px; font-variant-numeric:tabular-nums; color:var(--soft); }
+  table.t td.nu.own { color:var(--accent); }
+  table.t td.st { width:72px; }
+  table.t td small { color:var(--muted); }
+  table.t td.hd { width:26px; color:var(--muted); cursor:grab; text-align:center; }
+  table.t tr.drag td { opacity:.35; }
+  table.t tr.over-top td { box-shadow:inset 0 2px 0 var(--accent); }
+  table.t tr.over-bot td { box-shadow:inset 0 -2px 0 var(--accent); }
+  .tag { display:inline-block; padding:0 6px; border-radius:5px; font-size:11px; line-height:18px; background:var(--card2); color:var(--soft); margin-right:3px; }
+  .tag.a { background:rgba(var(--accent-rgb),.16); color:var(--accent); }
+  .tag.r { background:rgba(255,107,114,.16); color:var(--red); }
+  .tag.b { background:rgba(111,183,255,.16); color:var(--blue); }
+  .flags svg { width:14px; height:14px; color:var(--muted); vertical-align:-2px; margin-right:3px; }
+  .flags .h { color:var(--red); }
+  .flags .l { color:#F5B544; }
+  .more { display:block; margin:10px auto 18px; }
+  .empty { padding:36px 20px; text-align:center; color:var(--muted); }
+  .dropzone.over { background:rgba(var(--accent-rgb),.06); box-shadow:inset 0 0 0 2px var(--accent); }
+  .bulk { display:flex; align-items:center; gap:6px; padding:7px 12px; background:rgba(var(--accent-rgb),.10);
+          border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .bulk b { margin-right:6px; }
+  .num-in { width:64px; height:26px; padding:0 6px; border-radius:6px; border:1px solid var(--accent); background:var(--bg); outline:none; }
+
+  /* ---------- panneau de détail ---------- */
+  .det { padding:14px 16px 40px; display:flex; flex-direction:column; gap:16px; }
+  .det h3 { margin:0 0 8px; font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted);
+            display:flex; align-items:center; gap:8px; }
+  .det h3 .grow { flex:1; }
+  .det .box { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:9px; }
+  .det label { display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--soft); }
+  .det .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .det .row > .f { flex:1; }
+  .det .hint { font-size:12.5px; color:var(--muted); }
+  .bigl { display:flex; align-items:center; gap:14px; }
+  .bigl .logo { width:132px; height:82px; border-radius:10px; background:var(--card2); display:flex; align-items:center; justify-content:center; flex:none; overflow:hidden; }
+  .bigl .logo img { max-width:118px; max-height:70px; }
+  .bigl .ttl { font-size:19px; font-weight:800; line-height:1.2; }
+  .bigl .sub { color:var(--muted); font-size:12.5px; margin-top:3px; }
+  .toggle { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 0; }
+  .toggle span small { display:block; color:var(--muted); font-size:12px; }
+  .sw { position:relative; width:40px; height:22px; flex:none; }
+  .sw input { opacity:0; width:0; height:0; }
+  .sw i { position:absolute; inset:0; border-radius:22px; background:var(--card2); border:1px solid var(--line); transition:.15s; cursor:pointer; }
+  .sw i::after { content:''; position:absolute; left:2px; top:2px; width:16px; height:16px; border-radius:50%; background:var(--soft); transition:.15s; }
+  .sw input:checked + i { background:var(--accent); border-color:var(--accent); }
+  .sw input:checked + i::after { left:20px; background:var(--on-accent); }
+  .lst { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .lst .li { display:flex; align-items:center; gap:8px; padding:6px 8px; border-bottom:1px solid rgba(255,255,255,.05); min-height:38px; }
+  .lst .li:last-child { border-bottom:0; }
+  .lst .li .grow { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lst .li small { color:var(--muted); }
+  .lst .li img { width:36px; height:22px; object-fit:contain; }
+  .lst button.li { border:0; background:none; cursor:pointer; text-align:left; width:100%; }
+  .lst button.li:hover { background:var(--card); }
+  .now { padding:8px 10px; border-radius:9px; background:var(--card); font-size:13px; }
+  .now b { color:var(--accent); font-weight:600; margin-right:6px; }
+
+  /* ---------- bibliothèque : grille d'affiches ---------- */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); gap:14px 12px; padding:14px; }
+  .card { position:relative; cursor:pointer; border-radius:10px; padding:5px; border:2px solid transparent; }
+  .card:hover { background:var(--panel); }
+  .card.cur { border-color:var(--accent); background:rgba(var(--accent-rgb),.08); }
+  .card.sel { background:rgba(var(--accent-rgb),.12); }
+  .card .po { aspect-ratio:2/3; border-radius:7px; overflow:hidden; background:var(--card2); display:flex; align-items:center; justify-content:center;
+              color:var(--muted); font-size:12px; text-align:center; padding:0; }
+  .card .po img { width:100%; height:100%; object-fit:cover; display:block; }
+  .card .t { font-size:12.5px; margin-top:6px; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .card .y { font-size:11.5px; color:var(--muted); }
+  .card .cb { position:absolute; top:10px; left:10px; width:20px; height:20px; accent-color:var(--accent); opacity:0; cursor:pointer; }
+  .card:hover .cb, .card.sel .cb, .grid.picking .cb { opacity:1; }
+  .card .badge { position:absolute; top:10px; right:10px; padding:1px 6px; border-radius:6px; background:rgba(0,0,0,.72); font-size:10.5px; color:#fff; }
+  .hero { position:relative; border-radius:12px; overflow:hidden; background:var(--card2); aspect-ratio:16/7; }
+  .hero > img { width:100%; height:100%; object-fit:cover; display:block; opacity:.85; }
+  .hero .po { position:absolute; left:12px; bottom:12px; width:86px; aspect-ratio:2/3; border-radius:8px; overflow:hidden; box-shadow:0 6px 18px rgba(0,0,0,.5); background:var(--card); }
+  .hero .po img { width:100%; height:100%; object-fit:cover; }
+  .imgrow { display:flex; gap:8px; flex-wrap:wrap; }
+  .tm { display:flex; gap:10px; padding:7px; border:1px solid var(--line); border-radius:10px; background:none; cursor:pointer; text-align:left; width:100%; }
+  .tm:hover { border-color:rgba(var(--accent-rgb),.6); }
+  .tm.on { border-color:var(--accent); background:rgba(var(--accent-rgb),.08); }
+  .tm img, .tm .noimg { width:42px; height:63px; object-fit:cover; border-radius:5px; background:var(--card2); flex:none; }
+  .tm span { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .tm small { color:var(--muted); font-size:12px; }
+  .tm em { font-style:normal; font-size:12px; color:var(--soft); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .season { border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .season > button { display:flex; width:100%; align-items:center; gap:8px; padding:9px 10px; border:0; background:var(--card); cursor:pointer; font-weight:600; }
+  .season > button small { margin-left:auto; color:var(--muted); font-weight:400; }
+  .ep { display:grid; grid-template-columns:46px 46px 1fr 30px; gap:6px; padding:5px 8px; align-items:center; border-top:1px solid rgba(255,255,255,.05); }
+  .ep input.f { height:28px; padding:0 6px; }
+  .ep.ro { grid-template-columns:62px 1fr; color:var(--soft); }
+  .ep.man input.f { border-color:rgba(var(--accent-rgb),.5); }
+  .pickgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px; max-height:50vh; overflow:auto; }
+  .pickgrid.wide { grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); }
+  .pickgrid button { padding:0; border:2px solid transparent; border-radius:8px; background:var(--card2); cursor:pointer; overflow:hidden; }
+  .pickgrid button:hover { border-color:var(--accent); }
+  .pickgrid img { width:100%; display:block; }
+
+  /* ---------- boîtes de dialogue ---------- */
+  .back { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; z-index:50; }
+  .dlg { width:min(520px, 94vw); max-height:88vh; overflow:auto; padding:20px; border-radius:16px; background:var(--panel); border:1px solid var(--line);
+         display:flex; flex-direction:column; gap:12px; }
+  .dlg.wide { width:min(900px, 96vw); }
+  .dlg h2 { margin:0; font-size:17px; }
+  .dlg p { margin:0; color:var(--soft); }
+  .dlg .acts { display:flex; gap:8px; justify-content:flex-end; margin-top:4px; }
+  .dlg .err { color:var(--red); min-height:18px; font-size:13px; }
+
+  /* ---------- mises en page des trois éditeurs ---------- */
+  main.bq { grid-template-columns:290px minmax(380px, 1fr) minmax(380px, 1fr); }
+  main.ch { grid-template-columns:270px minmax(520px, 1fr) 400px; }
+  main.lib { grid-template-columns:260px minmax(420px, 1fr) 440px; }
+  /* grabber du guide : une seule colonne qui défile */
+  main.gr { display:block; overflow:auto; padding:18px 22px 40px; }
+  main.gr .box { max-width:1100px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-bottom:16px; }
+  main.gr h2 { margin:0 0 6px; font-size:17px; }
+  main.gr p.soft { margin:0 0 10px; color:var(--soft); }
+  main.gr .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  main.gr .stat { font-size:13.5px; color:var(--soft); }
+  main.gr .stat b { color:var(--txt); }
+  main.gr pre { background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:8px 10px; max-height:180px; overflow:auto;
+                font-size:12px; color:var(--soft); margin:10px 0 0; white-space:pre-wrap; }
+  main.gr select.f { height:32px; border:1px solid var(--line); border-radius:8px; background:var(--card); padding:0 8px; max-width:100%; }
+  main.gr td.ok { color:var(--accent); } main.gr td.no { color:var(--muted); }
+  main.gr table.t { max-width:1100px; } main.gr table.t td { height:46px; }
+  main.gr table.t th:nth-child(1) { width:28%; } main.gr table.t th:nth-child(3) { width:20%; }
+  main.gr table.t select.f { width:100%; }
+  main.gr input.f { height:34px; border:1px solid var(--line); border-radius:9px; background:var(--card); padding:0 12px; width:280px; margin:10px 0; color:var(--txt); }
+  main.gr .cgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:8px; }
+  main.gr button.ctry { display:grid; grid-template-columns:34px 1fr; grid-template-rows:auto auto; align-items:center; text-align:left;
+    background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 10px; cursor:pointer; color:var(--txt); }
+  main.gr button.ctry:hover { border-color:var(--soft); }
+  main.gr button.ctry.on { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, var(--card)); }
+  main.gr .ctry .fl { grid-row:1 / 3; font-size:24px; line-height:1; }
+  main.gr .ctry .nm { font-weight:600; font-size:14px; }
+  main.gr .ctry .ct { font-size:12px; color:var(--soft); }
+  main.gr button.chip { border:1px solid var(--accent); background:color-mix(in srgb, var(--accent) 15%, var(--card)); color:var(--txt);
+    border-radius:999px; padding:5px 12px; cursor:pointer; font-size:13.5px; }
+  main.gr h2.grow, main.gr .grow { flex:1; }
+  @media (max-width:1250px) {
+    main.ch { grid-template-columns:240px 1fr 360px; }
+    main.lib { grid-template-columns:230px 1fr 380px; }
+    main.bq { grid-template-columns:250px 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand"><i></i>Luciole <small id="brand-sub"></small></div>
+    <nav class="wins" id="wins"></nav>
+    <span class="grow"></span>
+    <span id="msg"></span>
+  </header>
+  <div class="tabs" id="tabs"></div>
+</div>
+<script src="/i18n.js"></script>
+<script>
+(function () {
+  'use strict';
+  var token = new URLSearchParams(location.search).get('token') || '';
+  // deux pages : l'éditeur IPTV (/editeur) et celui de la bibliothèque (/editeur/bibliotheque) ; on passe d'un onglet
+  // à l'autre dans la page, sans ouvrir d'autre fenêtre
+  var sub = (location.pathname.split('/')[2] || '').replace(/\/$/, '');
+  var PAGE = sub === 'bibliotheque' ? 'bibliotheque' : 'iptv';
+  var FIRST = { bouquets: 'bouquets', chaines: 'chaines' }[sub];
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ================= outils ================= */
+  var ICON = {
+    ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+    bq: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M17 15v6M14 18h6"/></svg>',
+    tv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+    lib: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 2 15.5-3.5 1z"/></svg>',
+    files: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    eyeoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.2 4.1M6.1 6.1C3.8 7.7 2.5 12 2.5 12S6 19 12 19a9.4 9.4 0 0 0 4.2-1"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+    grip: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>',
+    guide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'
+  };
+  function api(method, path, body) {
+    var o = { method: method, headers: { 'X-Luciole-Admin': '1' } };
+    if (token) o.headers['X-Luciole-Token'] = token;
+    if (body instanceof Blob) { o.headers['Content-Type'] = body.type || 'application/octet-stream'; o.body = body; }
+    else if (body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
+    return fetch(path, o).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) { var e = new Error(d.error ? tr(d.error) : tr('erreur {n}', { n: r.status })); e.status = r.status; throw e; }
+        return d;
+      });
+    });
+  }
+  function mk(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function ic(name, cls, title) { var b = mk('button', 'ic' + (cls ? ' ' + cls : '')); b.innerHTML = ICON[name]; if (title) b.title = title; b.type = 'button'; return b; }
+  function btn(text, cls, onclick) { var b = mk('button', 'btn' + (cls ? ' ' + cls : ''), text); b.type = 'button'; if (onclick) b.onclick = onclick; return b; }
+  function img(u) { return u ? u + (token && u.indexOf('token=') < 0 ? (u.indexOf('?') < 0 ? '?' : '&') + 'token=' + encodeURIComponent(token) : '') : ''; }
+  function imgNode(u, cls) {
+    var i = mk('img', cls); i.alt = ''; i.loading = 'lazy';
+    if (u) { i.src = img(u); i.onerror = function () { i.style.visibility = 'hidden'; }; } else i.style.visibility = 'hidden';
+    return i;
+  }
+  var msgT;
+  function say(text, kind) {
+    var m = $('msg'); m.textContent = text || ''; m.className = kind || '';
+    clearTimeout(msgT); if (text) msgT = setTimeout(function () { m.textContent = ''; }, kind === 'bad' ? 9000 : 4000);
+  }
+  function oops(e) { say(tr('Erreur : {m}', { m: e.message }), 'bad'); }
+  // « Titre (2006) » : l'année n'est ajoutée que si le nom ne la porte pas déjà
+  function withYear(it) { return it.name + (it.year && String(it.name).indexOf(String(it.year)) < 0 ? ' (' + it.year + ')' : ''); }
+  function debounce(fn, ms) { var t; return function () { var a = arguments, s = this; clearTimeout(t); t = setTimeout(function () { fn.apply(s, a); }, ms); }; }
+
+  function dialog(title, build, onOk, okLabel, wide) {
+    var back = mk('div', 'back'), d = mk('div', 'dlg' + (wide ? ' wide' : ''));
+    d.append(mk('h2', '', title));
+    var body = mk('div'); body.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+    var err = mk('div', 'err');
+    d.append(body, err);
+    var close = function () { back.remove(); document.removeEventListener('keydown', key); };
+    var acts = mk('div', 'acts');
+    acts.append(btn(onOk ? tr('Annuler') : tr('Fermer'), '', close));
+    var ok = null;
+    if (onOk) {
+      ok = btn(okLabel || tr('Valider'), 'pri', function () {
+        ok.disabled = true; err.textContent = '';
+        Promise.resolve(onOk(body)).then(function (r) { if (r !== false) close(); else ok.disabled = false; })
+          .catch(function (e) { err.textContent = e.message; ok.disabled = false; });
+      });
+      acts.append(ok);
+    }
+    d.append(acts); back.append(d); document.body.append(back);
+    back.onmousedown = function (e) { if (e.target === back) close(); };
+    function key(e) { if (e.key === 'Escape') close(); if (e.key === 'Enter' && ok && e.target.tagName !== 'TEXTAREA') ok.click(); }
+    document.addEventListener('keydown', key);
+    build(body, close);
+    var f = body.querySelector('input, select, textarea'); if (f) setTimeout(function () { f.focus(); if (f.select) f.select(); }, 30);
+    return close;
+  }
+  function askText(title, label, value, onOk, okLabel) {
+    var inp;
+    dialog(title, function (b) {
+      var l = mk('label'); l.style.cssText = 'display:flex;flex-direction:column;gap:5px;color:var(--soft);font-size:13px';
+      l.append(label); inp = mk('input', 'f'); inp.value = value || ''; l.append(inp); b.append(l);
+    }, function () { return onOk(inp.value); }, okLabel);
+  }
+  function confirmBox(title, text, onOk, okLabel) {
+    dialog(title, function (b) { b.append(mk('p', '', text)); }, onOk, okLabel || tr('Confirmer'));
+  }
+  function askPin(onOk) {
+    var inp;
+    dialog(tr('Code parental'), function (b) {
+      b.append(mk('p', '', tr('Le code parental actuel est demandé pour changer les verrous.')));
+      inp = mk('input', 'f'); inp.type = 'password'; inp.inputMode = 'numeric'; inp.autocomplete = 'off'; b.append(inp);
+    }, function () { return onOk(inp.value); });
+  }
+  function sw(checked, onchange) {
+    var l = mk('label', 'sw'), i = mk('input'); i.type = 'checkbox'; i.checked = !!checked;
+    i.onchange = function () { onchange(i.checked, i); };
+    l.append(i, mk('i')); return l;
+  }
+  function toggleRow(label, sub, checked, onchange) {
+    var r = mk('div', 'toggle'), s = mk('span', '', label);
+    if (sub) s.append(mk('small', '', sub));
+    r.append(s, sw(checked, onchange)); return r;
+  }
+  // largeurs des colonnes (tableau à disposition fixe : le nom prend la place qui reste)
+  function cols(table, widths) {
+    var cg = mk('colgroup');
+    widths.forEach(function (w) { var c = mk('col'); if (w) c.style.width = w + 'px'; cg.append(c); });
+    table.prepend(cg);
+  }
+  // glisser les bouquets créés pour changer leur ordre, directement dans la liste de gauche
+  function sortableBouquets(box, kind, after) {
+    var drag = null;
+    function clear() { Array.prototype.forEach.call(box.querySelectorAll('.bq-top,.bq-bot'), function (x) { x.classList.remove('bq-top', 'bq-bot'); }); }
+    box.addEventListener('dragstart', function (e) {
+      var it = e.target.closest && e.target.closest('.nav-it[data-bq]'); if (!it) return;
+      drag = it; it.classList.add('bq-drag');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/x-luciole-bq', it.dataset.bq);
+    });
+    box.addEventListener('dragend', function () { if (drag) drag.classList.remove('bq-drag'); drag = null; clear(); });
+    box.addEventListener('dragover', function (e) {
+      if (!drag) return;
+      var t = e.target.closest('.nav-it[data-bq]'); if (!t || t === drag) return;
+      e.preventDefault(); e.stopPropagation(); clear();
+      var r = t.getBoundingClientRect();
+      t.classList.add(e.clientY < r.top + r.height / 2 ? 'bq-top' : 'bq-bot');
+    });
+    box.addEventListener('drop', function (e) {
+      if (!drag) return;
+      var t = e.target.closest('.nav-it[data-bq]'); if (!t || t === drag) return;
+      e.preventDefault(); e.stopPropagation();
+      var r = t.getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) t.before(drag); else t.after(drag);
+      clear();
+      var ids = Array.prototype.map.call(box.querySelectorAll('.nav-it[data-bq]'), function (x) { return Number(x.dataset.bq); });
+      api('POST', '/api/bouquets/order', { kind: typeof kind === 'function' ? kind() : kind, ids: ids }).then(function () {
+        say(tr('Ordre des bouquets enregistré'), 'ok'); changed('bouquets'); if (after) after();
+      }).catch(oops);
+    });
+  }
+  // glisser pour réordonner les lignes d'un tableau (onDrop reçoit l'ordre des data-id)
+  function sortableRows(tbody, onDrop) {
+    var drag = null;
+    tbody.addEventListener('dragstart', function (e) {
+      var tr_ = e.target.closest && e.target.closest('tr.r'); if (!tr_ || !tr_.draggable) return;
+      drag = tr_; tr_.classList.add('drag');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/x-luciole-row', tr_.dataset.id);
+    });
+    tbody.addEventListener('dragend', function () { if (drag) drag.classList.remove('drag'); drag = null; clear(); });
+    function clear() { Array.prototype.forEach.call(tbody.querySelectorAll('.over-top,.over-bot'), function (x) { x.classList.remove('over-top', 'over-bot'); }); }
+    tbody.addEventListener('dragover', function (e) {
+      if (!drag) return;
+      var t = e.target.closest('tr.r'); if (!t || t === drag) return;
+      e.preventDefault(); clear();
+      var r = t.getBoundingClientRect();
+      t.classList.add(e.clientY < r.top + r.height / 2 ? 'over-top' : 'over-bot');
+    });
+    tbody.addEventListener('drop', function (e) {
+      if (!drag) return;
+      var t = e.target.closest('tr.r'); if (!t || t === drag) return;
+      e.preventDefault(); e.stopPropagation();
+      var r = t.getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) t.before(drag); else t.after(drag);
+      clear();
+      onDrop(Array.prototype.map.call(tbody.querySelectorAll('tr.r'), function (x) { return x.dataset.id; }));
+    });
+  }
+  // sélection à la souris : clic, Ctrl+clic, Maj+clic
+  function Picker(onChange) {
+    this.ids = []; this.last = null; this.onChange = onChange;
+  }
+  Picker.prototype.has = function (id) { return this.ids.indexOf(String(id)) > -1; };
+  Picker.prototype.clear = function () { this.ids = []; this.last = null; this.onChange(); };
+  Picker.prototype.set = function (ids) { this.ids = ids.map(String); this.onChange(); };
+  Picker.prototype.toggle = function (id, on) {
+    id = String(id); var i = this.ids.indexOf(id);
+    if (on === undefined) on = i < 0;
+    if (on && i < 0) this.ids.push(id); else if (!on && i > -1) this.ids.splice(i, 1);
+    this.last = id; this.onChange();
+  };
+  Picker.prototype.range = function (order, id) {
+    id = String(id);
+    var a = order.indexOf(this.last), b = order.indexOf(id);
+    if (a < 0 || b < 0) return this.toggle(id, true);
+    var lo = Math.min(a, b), hi = Math.max(a, b), self = this;
+    order.slice(lo, hi + 1).forEach(function (x) { if (self.ids.indexOf(x) < 0) self.ids.push(x); });
+    this.last = id; this.onChange();
+  };
+
+  /* ================= onglets ================= */
+  var TABS = PAGE === 'iptv'
+    ? [{ id: 'bouquets', label: 'Bouquets', icon: 'bq' }, { id: 'chaines', label: 'Chaînes', icon: 'tv' },
+       { id: 'guide', label: 'Guide TV', icon: 'guide', embed: 'guide' }, { id: 'grabber', label: 'Grabber', icon: 'guide' },
+       { id: 'noms', label: 'Noms', icon: 'edit', embed: 'names' },
+       { id: 'code', label: 'Code parental', icon: 'lock', embed: 'lock' }]
+    : [{ id: 'bibliotheque', label: 'Bibliothèque', icon: 'lib' }, { id: 'dossiers', label: 'Mes dossiers', icon: 'files', embed: 'dossiers' }];
+  $('brand-sub').textContent = tr(PAGE === 'iptv' ? 'Éditeur IPTV' : 'Bibliothèque');
+  document.title = 'Luciole · ' + tr(PAGE === 'iptv' ? 'Éditeur IPTV' : 'Bibliothèque');
+  var built = {}, curTab = null;
+  function embedUrl(what, extra) {
+    return '/reglages?embed=' + what + (extra || '') + (token ? '&token=' + encodeURIComponent(token) : '');
+  }
+  function showTab(id) {
+    var t = TABS.filter(function (x) { return x.id === id; })[0] || TABS[0];
+    curTab = t.id;
+    Array.prototype.forEach.call($('wins').children, function (a) { a.classList.toggle('on', a.dataset.tab === t.id); });
+    if (!built[t.id]) {
+      var m = mk('main'); $('tabs').append(m); built[t.id] = m;
+      if (t.embed) {
+        m.className = 'frame';
+        var f = mk('iframe'); f.src = embedUrl(t.embed); f.title = tr(t.label); m.append(f);
+      } else ({ bouquets: pageBouquets, chaines: pageChaines, grabber: pageGrabber, bibliotheque: pageBibliotheque })[t.id](m);
+    } else if (t.embed) {
+      // revenu sur un onglet de la configuration : on le recharge (il a pu changer ailleurs)
+      try { built[t.id].firstChild.contentWindow.location.reload(); } catch (e) { /* */ }
+    }
+    Object.keys(built).forEach(function (k) { built[k].hidden = k !== t.id; });
+    if (location.hash.replace('#', '') !== t.id) history.replaceState(null, '', '#' + t.id);
+  }
+  TABS.forEach(function (t) {
+    var a = mk('a'); a.dataset.tab = t.id; a.href = '#' + t.id;
+    a.innerHTML = ICON[t.icon]; a.append(document.createTextNode(tr(t.label)));
+    a.onclick = function (ev) { ev.preventDefault(); showTab(t.id); };
+    $('wins').append(a);
+  });
+  // une boîte de dialogue de la configuration (fusion d'un bouquet, ajout d'une chaîne…) par-dessus l'éditeur
+  function embedDialog(what, extra, then) {
+    var f = mk('iframe', 'modal-frame'); f.src = embedUrl(what, extra);
+    function onMsg(e) {
+      if (e.origin !== location.origin || !e.data || e.data.luciole !== 'embed-done') return;
+      window.removeEventListener('message', onMsg); f.remove(); if (then) then();
+    }
+    window.addEventListener('message', onMsg);
+    document.body.append(f);
+  }
+  // les deux pages (et leurs onglets) se préviennent quand quelque chose change
+  var bus = null;
+  try { bus = new BroadcastChannel('luciole-editeur'); } catch (e) { /* ancien navigateur */ }
+  var listeners = [];
+  function changed(what) { if (bus) bus.postMessage({ what: what }); listeners.forEach(function (f) { f(what, true); }); }
+  if (bus) bus.onmessage = function (e) { listeners.forEach(function (f) { f(e.data.what, false); }); };
+  function onChanged(f) { listeners.push(function (w, local) { if (!local) f(w); }); }
+  // un changement venu d'un onglet de cette page : l'autre onglet se met à jour aussi
+  var localL = [];
+  function onLocal(f) { localL.push(f); }
+  listeners.push(function (w, local) { if (local) localL.forEach(function (f) { f(w); }); });
+
+  var provs = {};
+  function loadProviders() {
+    return api('GET', '/api/providers').then(function (d) {
+      (d.providers || d || []).forEach(function (p) { provs[p.src] = p; });
+    }).catch(function () {});
+  }
+  function provName(src) { return (provs[src] && (provs[src].name || provs[src].slug)) || ''; }
+
+  /* ===================================================================
+     ÉDITEUR DES BOUQUETS : catalogue au milieu, bouquet choisi à droite
+     =================================================================== */
+  function pageBouquets(main) {
+    main.className = 'bq';
+    var kind = 'live', bqs = [], cur = null, cats = [], src = { cat: 'all', name: tr('Tout le catalogue') };
+    var cat = { items: [], total: 0, offset: 0, q: '' }, content = [], inSet = {};
+    var pickC = new Picker(renderCatalog), pickB = new Picker(renderContent);
+    var UNIT = { live: 'chaînes', vod: 'films', series: 'séries' };
+
+    // ----- colonne de gauche : mes bouquets, bouquets des fournisseurs
+    var left = mk('section', 'col side');
+    var lh = mk('div', 'colh');
+    var seg = mk('div', 'seg');
+    [['live', 'Direct'], ['vod', 'Films'], ['series', 'Séries']].forEach(function (k) {
+      var b = mk('button', k[0] === kind ? 'on' : '', tr(k[1])); b.type = 'button';
+      b.onclick = function () {
+        kind = k[0]; Array.prototype.forEach.call(seg.children, function (x) { x.classList.toggle('on', x === b); });
+        cur = null; src = { cat: 'all', name: tr('Tout le catalogue') }; pickC.clear(); pickB.clear(); loadAll();
+      };
+      seg.append(b);
+    });
+    lh.append(seg);
+    var lscroll = mk('div', 'scroll');
+    left.append(lh, lscroll);
+
+    // ----- colonne du milieu : le catalogue
+    var mid = mk('section', 'col');
+    var mh = mk('div', 'colh'), mtitle = mk('h2'), mcnt = mk('span', 'cnt');
+    var mq = mk('input', 'f search'); mq.placeholder = tr('Rechercher dans le catalogue'); mq.type = 'search';
+    mh.append(mtitle, mcnt, mk('span', 'grow'), mq);
+    var mbulk = mk('div', 'bulk'); mbulk.hidden = true;
+    var mscroll = mk('div', 'scroll');
+    var mfoot = mk('div', 'foot');
+    var addSel = btn('', 'pri', function () { addTo(pickC.ids.map(Number)); });
+    var addCat = btn(tr('Ajouter toute la catégorie'), '', function () {
+      if (!cur || src.cat === 'all') return;
+      api('POST', '/api/bouquets/add', { id: cur.bouquet, cat: src.cat }).then(function (r) {
+        say(tr('{n} ajouté(s)', { n: r.added }), 'ok'); afterChange();
+      }).catch(oops);
+    });
+    mfoot.append(addSel, addCat, mk('span', 'grow'), mk('span', 'cnt', tr('Astuce : glissez des lignes sur le bouquet de droite, ou sur un bouquet à gauche.')));
+    mid.append(mh, mbulk, mscroll, mfoot);
+    mq.oninput = debounce(function () { cat.q = mq.value; loadCatalog(); }, 300);
+
+    // ----- colonne de droite : le bouquet choisi
+    var right = mk('section', 'col dropzone');
+    var rh = mk('div', 'colh'), rtitle = mk('h2'), rcnt = mk('span', 'cnt');
+    var rq = mk('input', 'f search'); rq.placeholder = tr('Filtrer'); rq.type = 'search';
+    var renum = btn(tr('Renuméroter'), 'sm', renumber);
+    rh.append(rtitle, rcnt, mk('span', 'grow'), rq, renum);
+    var rbulk = mk('div', 'bulk'); rbulk.hidden = true;
+    var rscroll = mk('div', 'scroll');
+    right.append(rh, rbulk, rscroll);
+    rq.oninput = debounce(renderContent, 200);
+    main.append(left, mid, right);
+
+    // déposer des lignes du catalogue dans le bouquet
+    right.addEventListener('dragover', function (e) {
+      if (e.dataTransfer.types.indexOf('text/x-luciole-cat') < 0 || !cur) return;
+      e.preventDefault(); right.classList.add('over');
+    });
+    right.addEventListener('dragleave', function (e) { if (!right.contains(e.relatedTarget)) right.classList.remove('over'); });
+    right.addEventListener('drop', function (e) {
+      right.classList.remove('over');
+      var d = e.dataTransfer.getData('text/x-luciole-cat'); if (!d || !cur) return;
+      e.preventDefault(); addTo(JSON.parse(d));
+    });
+
+    function unit() { return tr(UNIT[kind]); }
+    function loadAll() {
+      return Promise.all([
+        api('GET', '/api/bouquets?kind=' + kind).then(function (d) { bqs = d.bouquets; }),
+        api('GET', '/api/categories?all=1&kind=' + kind).then(function (d) { cats = d.filter(function (c) { return !c.own; }); })
+      ]).then(function () {
+        if (cur) cur = bqs.filter(function (b) { return b.bouquet === cur.bouquet; })[0] || null;
+        if (!cur && bqs.length) cur = bqs[0];
+        renderLeft(); loadCatalog(); loadContent();
+      }).catch(oops);
+    }
+    var openProv = {};
+    function renderLeft() {
+      lscroll.textContent = '';
+      var g = mk('div', 'grp', tr('Mes bouquets'));
+      var fb = mk('button', 'btn sm', tr('Depuis des catégories…')); fb.type = 'button';
+      fb.title = tr('Bouquet qui suit des catégories des fournisseurs, mis à jour à chaque synchro');
+      fb.onclick = function () { embedDialog('fusion', '&kind=' + kind, function () { changed('bouquets'); loadAll(); }); };
+      var nb = ic('plus', '', tr('Nouveau bouquet')); nb.onclick = newBouquet; g.append(nb);
+      lscroll.append(g);
+      var fr = mk('div'); fr.style.cssText = 'padding:0 12px 8px'; fr.append(fb);
+      if (!bqs.length) lscroll.append(mk('div', 'empty', tr('Aucun bouquet. « + » pour en créer un.')));
+      bqs.forEach(function (b, i) {
+        var it = mk('button', 'nav-it' + (cur && cur.bouquet === b.bouquet ? ' on' : '')); it.type = 'button';
+        it.append(mk('span', 'nm', b.name));
+        if (b.locked) { var l = mk('span', 'lk'); l.innerHTML = ICON.lock; it.append(l); }
+        if (b.follow) it.append(mk('span', 'tag b', tr('fusion')));
+        it.append(mk('span', 'n', String(b.count)));
+        it.onclick = function () { cur = b; pickB.clear(); renderLeft(); loadContent(); };
+        it.ondblclick = function () { renameBouquet(b); };
+        it.draggable = true; it.dataset.bq = b.bouquet; it.title = tr('Glisser pour changer l’ordre · double-clic pour renommer');
+        // déposer le catalogue directement sur un bouquet de la liste
+        it.addEventListener('dragover', function (e) { if (e.dataTransfer.types.indexOf('text/x-luciole-cat') > -1) { e.preventDefault(); it.classList.add('drop-on'); } });
+        it.addEventListener('dragleave', function () { it.classList.remove('drop-on'); });
+        it.addEventListener('drop', function (e) {
+          it.classList.remove('drop-on');
+          var d = e.dataTransfer.getData('text/x-luciole-cat'); if (!d) return;
+          e.preventDefault(); e.stopPropagation(); addTo(JSON.parse(d), b);
+        });
+        lscroll.append(it);
+      });
+      if (!lscroll.dataset.bqSort) { lscroll.dataset.bqSort = 1; sortableBouquets(lscroll, function () { return kind; }, function () { loadAll(); }); }
+      lscroll.append(fr);
+      // bouquets des fournisseurs, rangés par abonnement ; la case dit s'il est visible sur la TV
+      var g2 = mk('div', 'grp', tr('Bouquets des fournisseurs'));
+      lscroll.append(g2);
+      var all = mk('button', 'nav-it' + (src.cat === 'all' ? ' on' : '')); all.type = 'button';
+      all.append(mk('span', 'nm', tr('Tout le catalogue')));
+      all.onclick = function () { src = { cat: 'all', name: tr('Tout le catalogue') }; pickC.clear(); renderLeft(); loadCatalog(); };
+      lscroll.append(all);
+      if (kind !== 'live') {
+        var loc = mk('button', 'nav-it' + (src.cat === 'local' ? ' on' : '')); loc.type = 'button';
+        loc.append(mk('span', 'nm', tr('Mes dossiers')));
+        loc.onclick = function () { src = { cat: 'local', name: tr('Mes dossiers') }; pickC.clear(); renderLeft(); loadCatalog(); };
+        lscroll.append(loc);
+      }
+      var by = {};
+      cats.forEach(function (c) { (by[c.src] = by[c.src] || []).push(c); });
+      Object.keys(by).forEach(function (s) {
+        var box = mk('div', 'prov' + (openProv[kind + s] ? ' open' : ''));
+        var ph = mk('button', 'ph'); ph.type = 'button'; ph.innerHTML = ICON.chev;
+        var vis = by[s].filter(function (c) { return !c.hidden; }).length;
+        ph.append(document.createTextNode(provName(s) || (s === '0' ? tr('Ajoutées à la main') : tr('Abonnement {n}', { n: s }))),
+                  mk('span', 'n', vis + ' / ' + by[s].length));
+        ph.onclick = function () { openProv[kind + s] = !openProv[kind + s]; renderLeft(); };
+        box.append(ph);
+        if (openProv[kind + s]) {
+          by[s].forEach(function (c) {
+            var it = mk('div', 'nav-it' + (src.cat === c.id ? ' on' : '') + (c.hidden ? ' off' : ''));
+            var cb = mk('input'); cb.type = 'checkbox'; cb.checked = !c.hidden; cb.title = tr('Visible sur la TV');
+            cb.onclick = function (e) { e.stopPropagation(); };
+            cb.onchange = function () {
+              api('POST', '/api/categories/visibility', { kind: kind, ids: [c.id], hidden: !cb.checked }).then(function () {
+                c.hidden = !cb.checked; renderLeft(); changed('cats');
+              }).catch(oops);
+            };
+            it.append(cb, mk('span', 'nm', c.name));
+            if (c.locked) { var l = mk('span', 'lk'); l.innerHTML = ICON.lock; it.append(l); }
+            it.append(mk('span', 'n', String(c.count)));
+            it.style.cursor = 'pointer';
+            it.onclick = function () { src = { cat: c.id, name: c.name }; pickC.clear(); renderLeft(); loadCatalog(); };
+            box.append(it);
+          });
+        }
+        lscroll.append(box);
+      });
+    }
+    function newBouquet() {
+      askText(tr('Nouveau bouquet'), tr('Nom'), '', function (v) {
+        return api('POST', '/api/bouquets/create', { name: v, kind: kind }).then(function (r) {
+          cur = { bouquet: r.id }; changed('bouquets'); return loadAll();
+        });
+      }, tr('Créer'));
+    }
+    function renameBouquet(b) {
+      askText(tr('Renommer le bouquet'), tr('Nom'), b.name, function (v) {
+        return api('POST', '/api/bouquets/rename', { id: b.bouquet, name: v }).then(function () { changed('bouquets'); return loadAll(); });
+      });
+    }
+
+    // ----- catalogue
+    function loadCatalog(more) {
+      if (!more) { cat.offset = 0; cat.items = []; }
+      mtitle.textContent = src.name;
+      var p = '/api/editor/catalog?kind=' + kind + '&cat=' + encodeURIComponent(src.cat) + '&q=' + encodeURIComponent(cat.q) +
+              '&offset=' + cat.offset + '&limit=200';
+      return api('GET', p).then(function (d) {
+        cat.items = cat.items.concat(d.items); cat.total = d.total; cat.offset = cat.items.length;
+        renderCatalog();
+      }).catch(oops);
+    }
+    function catRow(it) {
+      var t = mk('tr', 'r' + (pickC.has(it.id) ? ' sel' : '') + (inSet[it.id] ? ' in' : ''));
+      t.dataset.id = it.id; t.draggable = true;
+      var ck = mk('td', 'ck'), cb = mk('input'); cb.type = 'checkbox'; cb.checked = pickC.has(it.id); ck.append(cb);
+      t.append(ck);
+      if (kind === 'live') {
+        var nu = mk('td', 'nu', String(it.num == null ? '' : it.num));
+        var lg = mk('td', 'lg'); lg.append(imgNode(it.logo));
+        var nm = mk('td', 'nmc'); nm.append(document.createTextNode(it.name));
+        if (it.orig_name && it.orig_name !== it.name) { nm.append(document.createTextNode(' ')); nm.append(mk('small', '', it.orig_name)); }
+        var pv = mk('td'); pv.style.width = '130px'; pv.append(mk('small', '', it.provider || ''));
+        var tg = mk('td', 'st');
+        if (it.quality) tg.append(mk('span', 'tag', it.quality));
+        if (inSet[it.id]) tg.append(mk('span', 'tag a', '✓'));
+        t.append(nu, lg, nm, pv, tg);
+      } else {
+        var ps = mk('td', 'ps'); ps.append(imgNode(it.poster));
+        var nm2 = mk('td', 'nmc'); nm2.append(document.createTextNode(withYear(it)));
+        var pv2 = mk('td'); pv2.style.width = '160px'; pv2.append(mk('small', '', it.cat_name || it.provider || ''));
+        var tg2 = mk('td', 'st'); if (inSet[it.id]) tg2.append(mk('span', 'tag a', '✓'));
+        t.append(ps, nm2, pv2, tg2);
+      }
+      return t;
+    }
+    function renderCatalog() {
+      var keep = mscroll.scrollTop;
+      mcnt.textContent = tr('{n} {u}', { n: cat.total, u: unit() });
+      mscroll.textContent = '';
+      if (!cat.items.length) { mscroll.append(mk('div', 'empty', tr('Rien à afficher.'))); }
+      else {
+        var tb = mk('table', 't'), body = mk('tbody');
+        var hd = mk('tr'), hc = mk('th', 'ck'), all = mk('input'); all.type = 'checkbox';
+        all.checked = cat.items.length && cat.items.every(function (x) { return pickC.has(x.id); });
+        all.onchange = function () { pickC.set(all.checked ? cat.items.map(function (x) { return x.id; }) : []); };
+        hc.append(all); hd.append(hc);
+        (kind === 'live' ? ['N°', '', 'Nom', 'Abonnement', ''] : ['', 'Titre', 'Catégorie', '']).forEach(function (h) { hd.append(mk('th', '', tr(h))); });
+        var th = mk('thead'); th.append(hd); tb.append(th, body);
+        cols(tb, kind === 'live' ? [34, 60, 60, 0, 130, 80] : [34, 48, 0, 170, 50]);
+        cat.items.forEach(function (it) { body.append(catRow(it)); });
+        var order = cat.items.map(function (x) { return String(x.id); });
+        body.addEventListener('click', function (e) {
+          var t = e.target.closest('tr.r'); if (!t) return;
+          if (e.shiftKey) pickC.range(order, t.dataset.id);
+          else if (e.target.type === 'checkbox' || e.ctrlKey || e.metaKey) pickC.toggle(t.dataset.id);
+          else { pickC.ids = [t.dataset.id]; pickC.last = t.dataset.id; pickC.onChange(); }
+        });
+        body.addEventListener('dblclick', function (e) { var t = e.target.closest('tr.r'); if (t && cur) addTo([Number(t.dataset.id)]); });
+        body.addEventListener('dragstart', function (e) {
+          var t = e.target.closest('tr.r'); if (!t) return;
+          var ids = pickC.has(t.dataset.id) ? pickC.ids.map(Number) : [Number(t.dataset.id)];
+          e.dataTransfer.setData('text/x-luciole-cat', JSON.stringify(ids));
+          e.dataTransfer.effectAllowed = 'copy';
+          var g = mk('div', '', tr('{n} {u}', { n: ids.length, u: unit() }));
+          g.style.cssText = 'position:fixed;top:-100px;padding:6px 12px;border-radius:8px;background:' + getComputedStyle(document.body).getPropertyValue('--accent') + ';color:#000;font-weight:700';
+          document.body.append(g); e.dataTransfer.setDragImage(g, 10, 10); setTimeout(function () { g.remove(); }, 0);
+        });
+        mscroll.append(tb);
+        if (cat.items.length < cat.total) {
+          var m = btn(tr('Afficher plus ({n} restants)', { n: cat.total - cat.items.length }), 'more', function () { loadCatalog(true); });
+          mscroll.append(m);
+        }
+      }
+      mscroll.scrollTop = keep;
+      var n = pickC.ids.length;
+      addSel.textContent = n ? tr('Ajouter {n} au bouquet →', { n: n }) : tr('Ajouter au bouquet →');
+      addSel.disabled = !n || !cur;
+      addCat.hidden = src.cat === 'all' || src.cat === 'local'; addCat.disabled = !cur;
+      mbulk.hidden = !n; mbulk.textContent = '';
+      if (n) {
+        mbulk.append(mk('b', '', tr('{n} sélectionné(s)', { n: n })), btn(tr('Tout désélectionner'), 'sm', function () { pickC.clear(); }));
+      }
+    }
+    function addTo(ids, b) {
+      b = b || cur;
+      if (!b || !ids.length) return;
+      api('POST', '/api/bouquets/add', { id: b.bouquet, channels: ids }).then(function (r) {
+        say(tr('{n} ajouté(s) à « {b} »', { n: r.added, b: b.name }), 'ok');
+        pickC.ids = []; afterChange();
+      }).catch(oops);
+    }
+    function afterChange() {
+      changed('bouquets');
+      api('GET', '/api/bouquets?kind=' + kind).then(function (d) {
+        bqs = d.bouquets;
+        if (cur) cur = bqs.filter(function (b) { return b.bouquet === cur.bouquet; })[0] || null;
+        renderLeft(); loadContent();
+      });
+    }
+
+    // ----- contenu du bouquet
+    function loadContent() {
+      inSet = {};
+      if (!cur) { content = []; renderContent(); renderCatalog(); return; }
+      api('GET', '/api/editor/bouquet?id=' + cur.bouquet).then(function (d) {
+        content = d.items; content.forEach(function (x) { inSet[x.id] = true; });
+        renderContent(); renderCatalog();
+      }).catch(oops);
+    }
+    function renderContent() {
+      rscroll.textContent = '';
+      rtitle.textContent = cur ? cur.name : tr('Aucun bouquet');
+      renum.hidden = kind !== 'live' || !cur;
+      rcnt.textContent = cur ? tr('{n} {u}', { n: content.length, u: unit() }) : '';
+      var n = pickB.ids.length;
+      rbulk.hidden = !n; rbulk.textContent = '';
+      if (n) {
+        rbulk.append(mk('b', '', tr('{n} sélectionné(s)', { n: n })),
+          btn(tr('Retirer du bouquet'), 'sm red', function () {
+            api('POST', '/api/bouquets/remove', { id: cur.bouquet, channels: pickB.ids.map(Number) }).then(function () {
+              pickB.ids = []; afterChange();
+            }).catch(oops);
+          }),
+          btn(tr('Mettre en haut'), 'sm', function () { moveSel(true); }),
+          btn(tr('Mettre en bas'), 'sm', function () { moveSel(false); }),
+          btn(tr('Tout désélectionner'), 'sm', function () { pickB.clear(); }));
+      }
+      if (!cur) {
+        var e = mk('div', 'empty'); e.append(mk('div', '', tr('Créez un bouquet pour commencer.')));
+        var b = btn(tr('Nouveau bouquet'), 'pri', newBouquet); b.style.marginTop = '12px'; e.append(b);
+        rscroll.append(e); return;
+      }
+      var head = mk('div', 'colh'); head.style.cssText = 'border:0;min-height:0;padding:8px 12px;gap:6px';
+      head.append(btn(tr('Renommer'), 'sm', function () { renameBouquet(cur); }));
+      var lockB = btn(cur.locked ? tr('Déverrouiller') : tr('Verrouiller'), 'sm', function () {
+        askPin(function (pin) {
+          return api('POST', '/api/lock/set', { kind: kind, id: 'b' + cur.bouquet, on: !cur.locked, current: pin }).then(function () {
+            changed('bouquets'); return loadAll();
+          });
+        });
+      });
+      var idx = bqs.indexOf(cur);
+      var up = ic('up', '', tr('Monter le bouquet')); up.disabled = idx <= 0;
+      up.onclick = function () { api('POST', '/api/bouquets/move', { id: cur.bouquet, delta: -1 }).then(loadAll); };
+      var dn = ic('down', '', tr('Descendre le bouquet')); dn.disabled = idx >= bqs.length - 1;
+      dn.onclick = function () { api('POST', '/api/bouquets/move', { id: cur.bouquet, delta: 1 }).then(loadAll); };
+      var del = btn(tr('Supprimer'), 'sm red', function () {
+        confirmBox(tr('Supprimer « {n} » ?', { n: cur.name }), tr('Le bouquet disparaît de la TV. Le contenu lui-même n’est pas touché.'), function () {
+          return api('DELETE', '/api/bouquets?id=' + cur.bouquet).then(function () { cur = null; changed('bouquets'); return loadAll(); });
+        }, tr('Supprimer'));
+      });
+      var fu = btn(cur.follow ? tr('Règle de fusion…') : tr('Fusionner…'), 'sm', function () {
+        embedDialog('fusion', '&kind=' + kind + '&bq=' + cur.bouquet, function () { changed('bouquets'); loadAll(); });
+      });
+      fu.title = tr('Faire suivre à ce bouquet des catégories des fournisseurs (doublons, ordre)');
+      head.append(lockB, fu, up, dn, mk('span', 'grow'), del);
+      rscroll.append(head);
+      if (cur.follow) rscroll.append(mk('div', 'hint', tr('Bouquet fusionné : refait à chaque synchro. Ce que vous retirez reste retiré, ce que vous ajoutez reste.')));
+      if (!content.length) {
+        var em = mk('div', 'empty', tr('Bouquet vide. Glissez des {u} depuis le catalogue, ou double-cliquez dessus.', { u: unit() }));
+        rscroll.append(em); return;
+      }
+      var f = (rq.value || '').toLowerCase();
+      var tb = mk('table', 't'), body = mk('tbody');
+      var hd = mk('tr');
+      ['', '', kind === 'live' ? 'N°' : '', '', kind === 'live' ? 'Nom' : 'Titre', ''].forEach(function (h, i) {
+        hd.append(mk('th', i === 1 ? 'ck' : '', tr(h)));
+      });
+      var th = mk('thead'); th.append(hd); tb.append(th, body);
+      cols(tb, [28, 34, 64, kind === 'live' ? 60 : 48, 0, 50]);
+      content.forEach(function (it) {
+        if (f && (it.name + ' ' + (it.orig_name || '')).toLowerCase().indexOf(f) < 0) return;
+        var t = mk('tr', 'r' + (pickB.has(it.id) ? ' sel' : '') + (it.hidden ? ' dim' : ''));
+        t.dataset.id = it.id; t.draggable = !f;
+        var hdc = mk('td', 'hd'); hdc.innerHTML = ICON.grip; hdc.title = tr('Glisser pour déplacer');
+        var ck = mk('td', 'ck'), cb = mk('input'); cb.type = 'checkbox'; cb.checked = pickB.has(it.id); ck.append(cb);
+        t.append(hdc, ck);
+        if (kind === 'live') {
+          var nu = mk('td', 'nu' + (it.num_own ? ' own' : ''), String(it.num == null ? '' : it.num));
+          nu.title = tr('Numéro dans ce bouquet : double-clic pour le changer');
+          nu.ondblclick = function (e) { e.stopPropagation(); editNum(nu, it); };
+          var lg = mk('td', 'lg'); lg.append(imgNode(it.logo));
+          t.append(nu, lg);
+        } else {
+          t.append(mk('td', 'nu', ''));
+          var ps = mk('td', 'ps'); ps.append(imgNode(it.poster)); t.append(ps);
+        }
+        var nm = mk('td'); nm.append(document.createTextNode(withYear(it)));
+        if (it.provider) { nm.append(document.createTextNode(' ')); nm.append(mk('small', '', it.provider)); }
+        var rm = mk('td'); rm.style.width = '40px';
+        var x = ic('x', 'red', tr('Retirer')); x.onclick = function (e) {
+          e.stopPropagation();
+          api('POST', '/api/bouquets/remove', { id: cur.bouquet, channels: [it.id] }).then(afterChange).catch(oops);
+        };
+        rm.append(x);
+        t.append(nm, rm);
+        body.append(t);
+      });
+      var order = content.map(function (x) { return String(x.id); });
+      body.addEventListener('click', function (e) {
+        var t = e.target.closest('tr.r'); if (!t || e.target.closest('.ic')) return;
+        if (e.shiftKey) pickB.range(order, t.dataset.id);
+        else if (e.target.type === 'checkbox' || e.ctrlKey || e.metaKey) pickB.toggle(t.dataset.id);
+        else { pickB.ids = [t.dataset.id]; pickB.last = t.dataset.id; pickB.onChange(); }
+      });
+      sortableRows(body, function (ids) { saveOrder(ids.map(Number)); });
+      rscroll.append(tb);
+    }
+    function saveOrder(ids) {
+      var byId = {}; content.forEach(function (x) { byId[x.id] = x; });
+      content = ids.map(function (i) { return byId[i]; }).filter(Boolean);
+      api('POST', '/api/bouquets/items', { id: cur.bouquet, channels: ids }).then(function () { say(tr('Ordre enregistré'), 'ok'); changed('bouquets'); }).catch(oops);
+    }
+    function moveSel(top) {
+      var sel = content.filter(function (x) { return pickB.has(x.id); }), rest = content.filter(function (x) { return !pickB.has(x.id); });
+      var ids = (top ? sel.concat(rest) : rest.concat(sel)).map(function (x) { return x.id; });
+      saveOrder(ids); renderContent();
+    }
+    function editNum(td, it) {
+      var inp = mk('input', 'num-in'); inp.value = it.num_own ? it.num : ''; inp.placeholder = String(it.num);
+      td.textContent = ''; td.append(inp); inp.focus();
+      var done = false;
+      function save() {
+        if (done) return; done = true;
+        api('POST', '/api/bouquets/number', { id: cur.bouquet, chan: it.id, num: inp.value.trim() }).then(function () { changed('bouquets'); loadContent(); }).catch(function (e) { oops(e); loadContent(); });
+      }
+      inp.onkeydown = function (e) { if (e.key === 'Enter') save(); if (e.key === 'Escape') { done = true; renderContent(); } };
+      inp.onblur = save;
+    }
+    function renumber() {
+      var start, step, every;
+      dialog(tr('Renuméroter « {b} »', { b: cur.name }), function (b) {
+        b.append(mk('p', '', tr('Les chaînes sont numérotées dans l’ordre du bouquet.')));
+        var r = mk('div'); r.style.cssText = 'display:flex;gap:10px';
+        start = mk('input', 'f'); start.value = '1'; start.style.width = '100px';
+        step = mk('input', 'f'); step.value = '1'; step.style.width = '100px';
+        var l1 = mk('label', '', tr('À partir de')); l1.style.cssText = 'display:flex;flex-direction:column;gap:4px'; l1.append(start);
+        var l2 = mk('label', '', tr('Pas')); l2.style.cssText = 'display:flex;flex-direction:column;gap:4px'; l2.append(step);
+        r.append(l1, l2); b.append(r);
+        var l3 = mk('label'); l3.style.cssText = 'display:flex;gap:8px;align-items:center';
+        every = mk('input'); every.type = 'checkbox'; l3.append(every, document.createTextNode(tr('Aussi en dehors du bouquet (numéro habituel)')));
+        b.append(l3);
+      }, function () {
+        return api('POST', '/api/bouquets/renumber', { id: cur.bouquet, start: Number(start.value) || 1, step: Number(step.value) || 1, everywhere: every.checked })
+          .then(function (r) { say(tr('{n} chaînes renumérotées', { n: r.renumbered }), 'ok'); changed('channels'); loadContent(); });
+      }, tr('Renuméroter'));
+    }
+    onChanged(function (w) { if (w === 'channels' || w === 'bouquets') loadAll(); });
+    onLocal(function (w) { if (w === 'channels') loadAll(); });
+    loadProviders().then(loadAll);
+  }
+
+  /* ===================================================================
+     ÉDITEUR DES CHAÎNES : liste au milieu, fiche de la chaîne à droite
+     =================================================================== */
+  /* ================= grabber du guide (remix 123, pays et test : remix 126) ================= */
+  function pageGrabber(main) {
+    main.className = 'gr';
+    var st = null, timer = null, filter = '';
+    function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    var regionNames = null;
+    try { regionNames = new Intl.DisplayNames([document.documentElement.lang || 'fr'], { type: 'region' }); } catch (e) { /* ancien navigateur */ }
+    function iso(cc) { cc = String(cc || '').toUpperCase(); return cc === 'UK' ? 'GB' : cc; }
+    function flag(cc) {
+      var c = iso(cc);
+      if (!/^[A-Z]{2}$/.test(c)) return '';
+      return String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65, 0x1F1E6 + c.charCodeAt(1) - 65);
+    }
+    function country(cc) { try { return (regionNames && regionNames.of(iso(cc))) || cc.toUpperCase(); } catch (e) { return cc.toUpperCase(); } }
+    function siteName(x) { return (st.site_names && st.site_names[x]) || x; }
+    function pct(v) { return v == null ? '—' : v + ' %'; }
+
+    // 1. état et réglages
+    var head = mk('div', 'box');
+    head.append(mk('h2', '', tr('Grabber du guide')),
+      mk('p', 'soft', tr('Luciole va chercher lui-même les programmes de vos chaînes sur les sites TV (résumés, grandes images), ' +
+        'chaque nuit. Une chaîne sans programme reprend la source suivante, puis le guide du fournisseur.')));
+    var stat = mk('div', 'stat'), acts = mk('div', 'row'), logp = mk('pre'); logp.hidden = true;
+    var on = mk('label', 'row'), cb = mk('input'); cb.type = 'checkbox';
+    on.append(cb, document.createTextNode(tr('Activer (chaque nuit)')));
+    var days = mk('select', 'f');
+    [1, 2, 3, 5, 7].forEach(function (d) { var o = mk('option', '', tr('{n} jour(s)', { n: d })); o.value = d; days.append(o); });
+    var hour = mk('select', 'f');
+    for (var h = 0; h < 24; h++) { var o = mk('option', '', (h < 10 ? '0' : '') + h + ':00'); o.value = h; hour.append(o); }
+    var runB = btn(tr('Récupérer maintenant'), 'pri', function () { start('run'); });
+    var updB = btn(tr('Mettre à jour le grabber'), '', function () { start('install', true); });
+    acts.append(on, mk('span', 'stat', tr('Durée :')), days, mk('span', 'stat', tr('Heure :')), hour, mk('span', 'grow'), updB, runB);
+    head.append(stat, acts, logp);
+
+    // 2. pays
+    var cbox = mk('div', 'box');
+    var chosen = mk('div', 'row'), csearch = mk('input', 'f'), cgrid = mk('div', 'cgrid');
+    csearch.placeholder = tr('Chercher un pays…'); csearch.type = 'search';
+    csearch.oninput = function () { filter = csearch.value.trim().toLowerCase(); renderCountries(); };
+    cbox.append(mk('h2', '', tr('Pays des chaînes')),
+      mk('p', 'soft', tr('Le grabber cherche vos chaînes parmi celles de ces pays, sur tous les sites qui les proposent ' +
+        '(une chaîne belge peut se trouver sur un site français, etc.). Choisissez-en un ou plusieurs.')),
+      chosen, csearch, cgrid);
+
+    // 3. test des sites
+    var tbox0 = mk('div', 'box'), tstat = mk('div', 'stat'), ttable = mk('table', 't');
+    var testB = btn(tr('Tester les sites'), 'pri', function () { start('test'); });
+    var trow = mk('div', 'row'); trow.append(tstat, mk('span', 'grow'), testB);
+    tbox0.append(mk('h2', '', tr('Test des sites')),
+      mk('p', 'soft', tr('Essaie chaque site possible de chacune de vos chaînes sur une journée : programmes, résumés, ' +
+        'images (taille, en largeur ou en hauteur). Le meilleur site est ensuite choisi tout seul, avec un second site ' +
+        'pour combler ce qui manque. Comptez quelques minutes ; le guide actuel n’est pas touché.')), trow, ttable);
+
+    // 4. chaînes
+    var tbox = mk('div', 'box'), table = mk('table', 't');
+    var bestB = btn(tr('Tout remettre en automatique'), '', function () {
+      var man = st.channels.filter(function (c) { return !c.auto; });
+      Promise.all(man.map(function (c) { return api('POST', '/api/grabber/map', { chan: c.chan, auto: true }); }))
+        .then(function () { say(tr('Choix automatiques rétablis'), 'ok'); load(); }).catch(oops);
+    });
+    var hrow = mk('div', 'row'); hrow.append(mk('h2', 'grow', tr('Chaînes de vos bouquets')), bestB);
+    tbox.append(hrow, mk('p', 'soft', tr('« Automatique » prend le meilleur site du test (sinon un ordre connu : Telenet, SFR, Canal+…). ' +
+      'Changez-le ici si besoin ; « Aucun » laisse cette chaîne aux autres sources du guide.')), table);
+    main.append(head, cbox, tbox0, tbox);
+
+    function save(body) { return api('POST', '/api/grabber/settings', body).then(load).catch(oops); }
+    cb.onchange = function () { save({ enabled: cb.checked }); };
+    days.onchange = function () { save({ days: Number(days.value) }); };
+    hour.onchange = function () { save({ hour: Number(hour.value) }); };
+    function start(what, update) {
+      api('POST', '/api/grabber/start', { what: what, update: !!update }).then(function () {
+        say(tr(what === 'run' ? 'Récupération lancée : quelques minutes' : what === 'test' ? 'Test lancé : quelques minutes' :
+          'Mise à jour lancée'), 'ok'); load();
+      }).catch(oops);
+    }
+    function toggleCountry(cc) {
+      var list = st.settings.countries.slice(), i = list.indexOf(cc);
+      if (i >= 0) { if (list.length === 1) return say(tr('Gardez au moins un pays'), 'err'); list.splice(i, 1); } else list.push(cc);
+      save({ countries: list });
+    }
+    function when(t) { return t ? new Date(t * 1000).toLocaleString() : tr('jamais'); }
+
+    function renderCountries() {
+      var sel = st.settings.countries;
+      chosen.textContent = '';
+      sel.forEach(function (cc) {
+        var chip = mk('button', 'chip on', flag(cc) + ' ' + country(cc) + '  ✕'); chip.type = 'button';
+        chip.title = tr('Retirer'); chip.onclick = function () { toggleCountry(cc); };
+        chosen.append(chip);
+      });
+      cgrid.textContent = '';
+      if (!st.countries.length) { cgrid.append(mk('p', 'soft', tr('La liste des pays apparaît une fois le grabber téléchargé (Récupérer maintenant ou Mettre à jour).'))); return; }
+      // les pays choisis d'abord, puis les plus fournis
+      st.countries.filter(function (c) {
+        if (!filter) return true;
+        return country(c.cc).toLowerCase().indexOf(filter) >= 0 || c.cc.indexOf(filter) === 0;
+      }).sort(function (a, b) { return (sel.indexOf(b.cc) >= 0) - (sel.indexOf(a.cc) >= 0); })
+        .slice(0, filter ? 60 : 32).forEach(function (c) {
+        var on = sel.indexOf(c.cc) >= 0;
+        var b = mk('button', 'ctry' + (on ? ' on' : '')); b.type = 'button';
+        b.append(mk('span', 'fl', flag(c.cc)), mk('span', 'nm', country(c.cc)),
+          mk('span', 'ct', tr('{n} chaînes · {s} sites', { n: c.channels, s: c.sites })));
+        b.onclick = function () { toggleCountry(c.cc); };
+        cgrid.append(b);
+      });
+      if (!filter && st.countries.length > 32) cgrid.append(mk('p', 'soft', tr('Les plus fournis sont affichés : cherchez un pays pour les autres.')));
+    }
+
+    function renderTest() {
+      var t = st.test || {};
+      tstat.innerHTML = t.when ? esc(tr('Dernier test : {d}', { d: when(t.when) })) +
+        (t.countries ? ' · ' + t.countries.map(function (cc) { return flag(cc); }).join(' ') : '') : esc(tr('Aucun test pour l’instant.'));
+      testB.disabled = !!st.busy || !st.node_ok;
+      ttable.textContent = '';
+      var sites = Object.keys(t.sites || {});
+      if (!sites.length) return;
+      sites.sort(function (a, b) {
+        var A = t.sites[a], B = t.sites[b];
+        return ((B.img || 0) + (B.desc || 0)) * (B.ok ? 1 : 0) - ((A.img || 0) + (A.desc || 0)) * (A.ok ? 1 : 0);
+      });
+      var th = mk('tr'); [tr('Site'), tr('Chaînes qui répondent'), tr('Résumés'), tr('Images'), tr('Taille des images')]
+        .forEach(function (x) { th.append(mk('th', '', x)); });
+      var thead = mk('thead'); thead.append(th); ttable.append(thead);
+      var tb = mk('tbody'); ttable.append(tb);
+      sites.forEach(function (k) {
+        var x = t.sites[k], row = mk('tr');
+        row.append(mk('td', '', siteName(k)), mk('td', x.ok ? 'ok' : 'no', x.ok + ' / ' + x.tested + (x.ok ? '' : ' — ' + tr('ne répond pas'))),
+          mk('td', '', pct(x.desc)), mk('td', '', pct(x.img)),
+          mk('td', '', x.w ? x.w + '×' + x.h + ' ' + tr(x.landscape ? '(en largeur)' : '(en hauteur)') : '—'));
+        tb.append(row);
+      });
+    }
+
+    function label(x) {
+      var t = x.test, s = siteName(x.site) + ' · ' + x.name;
+      if (t) s += t.n ? ' — ' + tr('images {i} %, résumés {d} %', { i: t.img, d: t.desc }) : ' — ' + tr('rien au test');
+      return s;
+    }
+    function renderChannels() {
+      table.textContent = '';
+      var th = mk('tr'); [tr('Chaîne'), tr('Site du guide'), tr('Programmes récupérés')].forEach(function (x) { th.append(mk('th', '', x)); });
+      var thead = mk('thead'); thead.append(th); table.append(thead);
+      var tb = mk('tbody'); table.append(tb);
+      bestB.hidden = !st.channels.some(function (c) { return !c.auto; });
+      if (!st.channels.length) { var tr0 = mk('tr'), td0 = mk('td', 'no', tr('Aucune chaîne : faites d’abord vos bouquets.')); td0.colSpan = 3; tr0.append(td0); tb.append(tr0); }
+      st.channels.forEach(function (c) {
+        var row = mk('tr'), sel = mk('select', 'f');
+        var oa = mk('option', '', c.choices.length ? tr('Automatique') : tr('Automatique (aucun site trouvé dans ces pays)')); oa.value = 'auto'; sel.append(oa);
+        c.choices.forEach(function (x, i) { var o = mk('option', '', label(x)); o.value = String(i); sel.append(o); });
+        var on0 = mk('option', '', tr('Aucun (autres sources du guide)')); on0.value = 'none'; sel.append(on0);
+        if (c.auto) sel.value = 'auto';
+        else if (!c.pick) sel.value = 'none';
+        else c.choices.forEach(function (x, i) { if (x.site === c.pick.site && x.site_id === c.pick.site_id) sel.value = String(i); });
+        if (c.auto && c.pick) oa.textContent = tr('Automatique : {s}', { s: label(c.pick) });
+        sel.onchange = function () {
+          var v = sel.value, body = { chan: c.chan };
+          if (v === 'auto') body.auto = true;
+          else if (v === 'none') { body.site = ''; body.site_id = ''; }
+          else { body.site = c.choices[Number(v)].site; body.site_id = c.choices[Number(v)].site_id; }
+          api('POST', '/api/grabber/map', body).then(function () { say(tr('Enregistré : pris en compte à la prochaine récupération'), 'ok'); load(); }).catch(oops);
+        };
+        var n = c.programmes, tdn = mk('td', n ? 'ok' : 'no', n == null ? '—' : n ? String(n) : tr('aucun (autre source)'));
+        var tdc = mk('td', '', c.name), tds = mk('td'); tds.append(sel);
+        if (c.pick && c.extra) tds.append(mk('div', 'stat', tr('complété par {s}', { s: label(c.extra) })));
+        row.append(tdc, tds, tdn); tb.append(row);
+      });
+    }
+
+    function render() {
+      var s = st.settings;
+      cb.checked = !!s.enabled; days.value = s.days || 3; hour.value = s.hour == null ? 4 : s.hour;
+      var bits = [];
+      if (!st.node_ok) bits.push('<b style="color:var(--red)">' + esc(tr('Node.js 18.18 ou plus récent manque sur le serveur : réinstallez Luciole (le script l’ajoute).')) + '</b>');
+      else bits.push(esc(tr('Node.js {v}', { v: st.node })) + ' · ' + esc(st.installed ? tr('grabber installé') : tr('grabber pas encore téléchargé (fait au premier lancement)')));
+      bits.push(esc(tr('Dernière récupération : {d}', { d: when(s.last) })) + (s.result ? ' — <b>' + esc(s.result) + '</b>' : ''));
+      if (st.busy) bits.push('<b style="color:var(--accent)">' + esc(tr(st.busy === 'install' ? 'Téléchargement du grabber en cours…' :
+        st.busy === 'test' ? 'Test des sites en cours…' : 'Récupération en cours…')) + '</b>');
+      stat.innerHTML = bits.join('<br>');
+      runB.disabled = updB.disabled = !!st.busy || !st.node_ok;
+      logp.hidden = !st.log.length; logp.textContent = st.log.join('\n');
+      renderCountries(); renderTest(); renderChannels();
+    }
+    function load() {
+      return api('GET', '/api/grabber').then(function (d) {
+        st = d; render();
+        clearTimeout(timer);
+        if (d.busy) timer = setTimeout(load, 3000);
+      }).catch(oops);
+    }
+    load();
+  }
+
+  function pageChaines(main) {
+    main.className = 'ch';
+    var src = { cat: 'all', name: tr('Toutes les chaînes') }, flt = '', q = '';
+    var list = { items: [], total: 0 }, cur = null, bqs = [], cats = [], openProv = {};
+    var pick = new Picker(renderList);
+
+    var left = mk('section', 'col side'), lscroll = mk('div', 'scroll');
+    var lh = mk('div', 'colh'); lh.append(mk('h2', '', tr('Où chercher')));
+    left.append(lh, lscroll);
+
+    var mid = mk('section', 'col');
+    var mh = mk('div', 'colh'), mtitle = mk('h2'), mcnt = mk('span', 'cnt');
+    var mq = mk('input', 'f search'); mq.type = 'search'; mq.placeholder = tr('Rechercher une chaîne (nom actuel ou du fournisseur)');
+    var addM = btn(tr('Ajouter une chaîne'), 'sm pri', function () { embedDialog('manual', '', function () { changed('channels'); loadSide(); load(); }); });
+    addM.title = tr('Un lien de flux ou une liste M3U ; ces chaînes vont dans le bouquet « Mes liens »');
+    var resetN = btn(tr('Numéros d’origine'), 'sm', function () { embedDialog('numreset', '', function () { changed('channels'); load(); }); });
+    mh.append(mtitle, mcnt, mk('span', 'grow'), mq, resetN, addM);
+    var chips = mk('div', 'chips');
+    [['', 'Toutes'], ['custom', 'Modifiées'], ['noepg', 'Sans guide'], ['backup', 'Avec secours'], ['hidden', 'Masquées'], ['locked', 'Verrouillées']].forEach(function (c) {
+      var b = mk('button', 'chip' + (c[0] === flt ? ' on' : ''), tr(c[1])); b.type = 'button';
+      b.onclick = function () { flt = c[0]; Array.prototype.forEach.call(chips.children, function (x) { x.classList.toggle('on', x === b); }); load(); };
+      chips.append(b);
+    });
+    var bulk = mk('div', 'bulk'); bulk.hidden = true;
+    var mscroll = mk('div', 'scroll');
+    mid.append(mh, chips, bulk, mscroll);
+    mq.oninput = debounce(function () { q = mq.value; load(); }, 300);
+
+    var right = mk('section', 'col'), rscroll = mk('div', 'scroll');
+    right.append(rscroll);
+    main.append(left, mid, right);
+
+    function loadSide() {
+      return Promise.all([
+        api('GET', '/api/bouquets?kind=live').then(function (d) { bqs = d.bouquets; }),
+        api('GET', '/api/categories?all=1&kind=live').then(function (d) { cats = d.filter(function (c) { return !c.own; }); })
+      ]).then(renderSide).catch(oops);
+    }
+    function sideIt(label, cat, n, extra) {
+      var it = mk('button', 'nav-it' + (src.cat === cat ? ' on' : '') + (extra && extra.hidden ? ' off' : '')); it.type = 'button';
+      it.append(mk('span', 'nm', label));
+      if (extra && extra.locked) { var l = mk('span', 'lk'); l.innerHTML = ICON.lock; it.append(l); }
+      if (n != null) it.append(mk('span', 'n', String(n)));
+      it.onclick = function () { src = { cat: cat, name: label }; pick.clear(); renderSide(); load(); };
+      return it;
+    }
+    function renderSide() {
+      lscroll.textContent = '';
+      lscroll.append(sideIt(tr('Toutes les chaînes'), 'all'), sideIt(tr('Favoris'), 'fav'));
+      lscroll.append(mk('div', 'grp', tr('Mes bouquets')));
+      bqs.forEach(function (b) {
+        var it = sideIt(b.name, b.id, b.count, b);
+        it.draggable = true; it.dataset.bq = b.bouquet; it.title = tr('Glisser pour changer l’ordre');
+        lscroll.append(it);
+      });
+      if (!lscroll.dataset.bqSort) { lscroll.dataset.bqSort = 1; sortableBouquets(lscroll, 'live', loadSide); }
+      if (!bqs.length) lscroll.append(mk('div', 'hint', '')).style.padding = '0 12px';
+      lscroll.append(mk('div', 'grp', tr('Bouquets des fournisseurs')));
+      var by = {};
+      cats.forEach(function (c) { (by[c.src] = by[c.src] || []).push(c); });
+      Object.keys(by).forEach(function (s) {
+        var box = mk('div', 'prov' + (openProv[s] ? ' open' : ''));
+        var ph = mk('button', 'ph'); ph.type = 'button'; ph.innerHTML = ICON.chev;
+        ph.append(document.createTextNode(provName(s) || (s === '0' ? tr('Ajoutées à la main') : tr('Abonnement {n}', { n: s }))), mk('span', 'n', String(by[s].length)));
+        ph.onclick = function () { openProv[s] = !openProv[s]; renderSide(); };
+        box.append(ph);
+        if (openProv[s]) by[s].forEach(function (c) { box.append(sideIt(c.name, c.id, c.count, c)); });
+        lscroll.append(box);
+      });
+    }
+
+    function load(more) {
+      if (!more) list.items = [];
+      mtitle.textContent = src.name;
+      var p = '/api/editor/channels?cat=' + encodeURIComponent(src.cat) + '&q=' + encodeURIComponent(q) + '&flt=' + flt +
+              '&offset=' + list.items.length + '&limit=300';
+      return api('GET', p).then(function (d) {
+        list.items = list.items.concat(d.items); list.total = d.total;
+        if (cur) { var again = list.items.filter(function (x) { return x.id === cur.id; })[0]; if (again) cur = again; }
+        renderList();
+      }).catch(oops);
+    }
+    function flags(it) {
+      var s = mk('span', 'flags');
+      if (it.hidden) { var h = mk('span', 'h'); h.innerHTML = ICON.eyeoff; h.title = tr('Masquée sur la TV'); s.append(h); }
+      if (it.locked) { var l = mk('span', 'l'); l.innerHTML = ICON.lock; l.title = tr('Verrouillée (code parental)'); s.append(l); }
+      return s;
+    }
+    function renderList() {
+      var keep = mscroll.scrollTop;
+      mcnt.textContent = tr('{n} chaînes', { n: list.total });
+      mscroll.textContent = '';
+      var n = pick.ids.length;
+      bulk.hidden = !n; bulk.textContent = '';
+      if (n) {
+        var ids = function () { return pick.ids.map(Number); };
+        bulk.append(mk('b', '', tr('{n} sélectionnée(s)', { n: n })),
+          btn(tr('Masquer'), 'sm', function () { setFlag(ids(), { hidden: true }); }),
+          btn(tr('Afficher'), 'sm', function () { setFlag(ids(), { hidden: false }); }),
+          btn(tr('Verrouiller'), 'sm', function () { lockMany(ids(), true); }),
+          btn(tr('Déverrouiller'), 'sm', function () { lockMany(ids(), false); }),
+          btn(tr('Ajouter à un bouquet…'), 'sm', function () { toBouquet(ids()); }),
+          btn(tr('Numéroter…'), 'sm', function () { numberMany(ids()); }),
+          btn(tr('Tout désélectionner'), 'sm', function () { pick.clear(); }));
+      }
+      if (!list.items.length) { mscroll.append(mk('div', 'empty', tr('Aucune chaîne.'))); return; }
+      var tb = mk('table', 't'), body = mk('tbody'), hd = mk('tr');
+      var hc = mk('th', 'ck'), all = mk('input'); all.type = 'checkbox';
+      all.checked = list.items.every(function (x) { return pick.has(x.id); });
+      all.onchange = function () { pick.set(all.checked ? list.items.map(function (x) { return x.id; }) : []); };
+      hc.append(all); hd.append(hc);
+      ['N°', '', 'Nom', 'Abonnement', 'Guide', 'Secours', ''].forEach(function (h) { hd.append(mk('th', '', tr(h))); });
+      var th = mk('thead'); th.append(hd); tb.append(th, body);
+      cols(tb, [34, 62, 60, 0, 120, 160, 70, 90]);
+      list.items.forEach(function (it) {
+        var t = mk('tr', 'r' + (pick.has(it.id) ? ' sel' : '') + (cur && cur.id === it.id ? ' cur' : '') + (it.hidden || it.cat_hidden ? ' dim' : ''));
+        t.dataset.id = it.id;
+        var ck = mk('td', 'ck'), cb = mk('input'); cb.type = 'checkbox'; cb.checked = pick.has(it.id); ck.append(cb);
+        var nu = mk('td', 'nu' + (it.num !== it.orig_num ? ' own' : ''), String(src.cat.charAt(0) === 'b' && it.bq_num != null ? it.bq_num : (it.num == null ? '' : it.num)));
+        nu.title = tr('Double-clic pour changer le numéro');
+        nu.ondblclick = function (e) { e.stopPropagation(); inlineEdit(nu, it, 'num'); };
+        var lg = mk('td', 'lg'); lg.append(imgNode(it.logo));
+        var nm = mk('td'); nm.append(document.createTextNode(it.name));
+        if (it.orig_name !== it.name) { nm.append(document.createTextNode(' ')); nm.append(mk('small', '', it.orig_name)); }
+        nm.title = tr('Double-clic pour renommer');
+        nm.ondblclick = function (e) { e.stopPropagation(); inlineEdit(nm, it, 'name'); };
+        var pv = mk('td'); pv.style.width = '120px'; pv.append(mk('small', '', it.provider));
+        var gd = mk('td'); gd.style.width = '150px';
+        if (it.epg) gd.append(mk('small', '', it.epg)); else if (it.epg_id) gd.append(mk('small', '', tr('du fournisseur'))); else gd.append(mk('span', 'tag r', tr('aucun')));
+        var bk = mk('td'); bk.style.width = '70px'; if (it.backups) bk.append(mk('span', 'tag b', String(it.backups)));
+        var st = mk('td', 'st'); st.append(flags(it)); if (it.quality) st.append(mk('span', 'tag', it.quality));
+        t.append(ck, nu, lg, nm, pv, gd, bk, st);
+        body.append(t);
+      });
+      var order = list.items.map(function (x) { return String(x.id); });
+      body.addEventListener('click', function (e) {
+        var t = e.target.closest('tr.r'); if (!t || e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') return;
+        if (e.shiftKey) pick.range(order, t.dataset.id);
+        else if (e.target.type === 'checkbox' || e.ctrlKey || e.metaKey) pick.toggle(t.dataset.id);
+        else { cur = list.items.filter(function (x) { return String(x.id) === t.dataset.id; })[0]; renderList(); renderDetail(); }
+      });
+      mscroll.append(tb);
+      if (list.items.length < list.total) mscroll.append(btn(tr('Afficher plus ({n} restantes)', { n: list.total - list.items.length }), 'more', function () { load(true); }));
+      mscroll.scrollTop = keep;
+    }
+    function inlineEdit(td, it, field) {
+      var inp = mk('input', 'num-in'); if (field === 'name') inp.style.width = '100%';
+      inp.value = field === 'num' ? (it.num == null ? '' : it.num) : it.name;
+      inp.placeholder = field === 'num' ? String(it.orig_num == null ? '' : it.orig_num) : it.orig_name;
+      td.textContent = ''; td.append(inp); inp.focus(); inp.select();
+      var done = false;
+      function save() {
+        if (done) return; done = true;
+        var body = { id: it.id, name: field === 'name' ? inp.value.trim() : (it.name !== it.orig_name ? it.name : ''), num: field === 'num' ? inp.value.trim() : (it.num !== it.orig_num ? it.num : '') };
+        api('POST', '/api/channels/edit', body).then(function (r) {
+          if (r.same_number) say(tr('Attention : ce numéro est aussi celui de « {n} ».', { n: r.same_number }), 'bad'); else say(tr('Enregistré'), 'ok');
+          changed('channels'); load();
+        }).catch(function (e) { oops(e); renderList(); });
+      }
+      inp.onkeydown = function (e) { if (e.key === 'Enter') save(); if (e.key === 'Escape') { done = true; renderList(); } };
+      inp.onblur = save;
+    }
+    function setFlag(ids, body) {
+      body.ids = ids;
+      return api('POST', '/api/editor/channel', body).then(function (r) {
+        say(tr('{n} chaîne(s) mise(s) à jour', { n: r.count }), 'ok'); changed('channels'); load(); if (cur) loadDetail();
+      }).catch(oops);
+    }
+    function lockMany(ids, on) {
+      askPin(function (pin) { return api('POST', '/api/editor/channel', { ids: ids, locked: on, current: pin }).then(function () { changed('channels'); load(); if (cur) loadDetail(); }); });
+    }
+    function toBouquet(ids) {
+      var sel;
+      dialog(tr('Ajouter à un bouquet'), function (b) {
+        if (!bqs.length) { b.append(mk('p', '', tr('Aucun bouquet : créez-en un dans l’éditeur des bouquets.'))); return; }
+        sel = mk('select', 'f'); bqs.forEach(function (x) { var o = mk('option', '', x.name); o.value = x.bouquet; sel.append(o); }); b.append(sel);
+      }, function () {
+        if (!sel) return;
+        return api('POST', '/api/bouquets/add', { id: Number(sel.value), channels: ids }).then(function (r) {
+          say(tr('{n} ajouté(s)', { n: r.added }), 'ok'); changed('bouquets'); loadSide();
+        });
+      }, tr('Ajouter'));
+    }
+    function numberMany(ids) {
+      var st;
+      dialog(tr('Numéroter {n} chaînes', { n: ids.length }), function (b) {
+        b.append(mk('p', '', tr('Dans l’ordre de la liste, à partir de :')));
+        st = mk('input', 'f'); st.value = '1'; b.append(st);
+      }, function () {
+        var n = Number(st.value); if (!n) throw new Error(tr('numéro invalide'));
+        var ordered = list.items.filter(function (x) { return ids.indexOf(x.id) > -1; });
+        return ordered.reduce(function (p, it, i) {
+          return p.then(function () { return api('POST', '/api/channels/edit', { id: it.id, name: it.name !== it.orig_name ? it.name : '', num: String(n + i) }); });
+        }, Promise.resolve()).then(function () { say(tr('{n} chaînes renumérotées', { n: ordered.length }), 'ok'); changed('channels'); load(); });
+      }, tr('Numéroter'));
+    }
+
+    /* ----- fiche de la chaîne ----- */
+    var det = { sources: null, now: null };
+    function loadDetail() {
+      if (!cur) return renderDetail();
+      var id = cur.id;
+      Promise.all([
+        api('GET', '/api/live/sources?id=' + id).catch(function () { return null; }),
+        api('GET', '/api/channel?id=' + id).catch(function () { return null; })
+      ]).then(function (r) { if (!cur || cur.id !== id) return; det.sources = r[0]; det.now = r[1]; renderDetail(); });
+    }
+    function renderDetail() {
+      rscroll.textContent = '';
+      if (!cur) { rscroll.append(mk('div', 'empty', tr('Choisissez une chaîne dans la liste.'))); return; }
+      var c = cur, d = mk('div', 'det');
+      // en-tête : logo et nom
+      var top = mk('div', 'bigl'), lg = mk('div', 'logo'); lg.append(imgNode(c.logo));
+      var tt = mk('div'); tt.append(mk('div', 'ttl', c.name), mk('div', 'sub', [c.provider, c.cat_name, c.quality].filter(Boolean).join(' · ')));
+      if (c.orig_name !== c.name) tt.append(mk('div', 'sub', tr('Fournisseur : {n}', { n: c.orig_name })));
+      top.append(lg, tt); d.append(top);
+      // programme en cours
+      if (det.now && det.now.now) {
+        var nw = mk('div', 'now'); nw.append(mk('b', '', tr('En ce moment')), document.createTextNode(det.now.now.title || ''));
+        d.append(nw);
+      }
+
+      // nom et numéro
+      var s1 = mk('div'); s1.append(mk('h3', '', tr('Nom et numéro')));
+      var b1 = mk('div', 'box');
+      var nameI = mk('input', 'f'); nameI.value = c.name !== c.orig_name ? c.name : ''; nameI.placeholder = c.orig_name;
+      var numI = mk('input', 'f'); numI.value = c.num !== c.orig_num && c.num != null ? c.num : ''; numI.placeholder = c.orig_num == null ? '' : String(c.orig_num); numI.style.maxWidth = '110px';
+      var l1 = mk('label', '', tr('Nom (vide : celui du fournisseur, nettoyé)')); l1.append(nameI);
+      var l2 = mk('label', '', tr('Numéro (vide : celui du fournisseur)')); l2.append(numI);
+      var save1 = btn(tr('Enregistrer'), 'pri', function () {
+        api('POST', '/api/channels/edit', { id: c.id, name: nameI.value.trim(), num: numI.value.trim() }).then(function (r) {
+          if (r.same_number) say(tr('Attention : ce numéro est aussi celui de « {n} ».', { n: r.same_number }), 'bad'); else say(tr('Enregistré'), 'ok');
+          changed('channels'); load().then(renderDetail);
+        }).catch(oops);
+      });
+      [nameI, numI].forEach(function (x) { x.onkeydown = function (e) { if (e.key === 'Enter') save1.click(); }; });
+      var r1 = mk('div', 'row'); r1.append(save1);
+      b1.append(l1, l2, r1); s1.append(b1); d.append(s1);
+
+      // logo
+      var s2 = mk('div'); s2.append(mk('h3', '', tr('Logo')));
+      var b2 = mk('div', 'box'), r2 = mk('div', 'row');
+      var file = mk('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
+      file.onchange = function () {
+        if (!file.files[0]) return;
+        api('POST', '/api/art/upload?kind=live&slot=logo&id=' + c.id, file.files[0]).then(logoDone).catch(oops);
+      };
+      r2.append(btn(tr('Depuis le PC…'), 'sm', function () { file.click(); }),
+        btn(tr('Adresse web…'), 'sm', function () {
+          askText(tr('Logo depuis le web'), tr('Adresse de l’image'), '', function (v) {
+            return api('POST', '/api/channels/logo', { id: c.id, url: v.trim() }).then(logoDone);
+          });
+        }),
+        btn(tr('Logo d’origine'), 'sm', function () { api('POST', '/api/channels/logo', { id: c.id, url: '' }).then(logoDone).catch(oops); }), file);
+      b2.append(r2, mk('div', 'hint', tr('Astuce : déposez une image sur le logo en haut.')));
+      s2.append(b2); d.append(s2);
+      lg.addEventListener('dragover', function (e) { e.preventDefault(); lg.style.outline = '2px dashed var(--accent)'; });
+      lg.addEventListener('dragleave', function () { lg.style.outline = ''; });
+      lg.addEventListener('drop', function (e) {
+        e.preventDefault(); lg.style.outline = '';
+        var f = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) api('POST', '/api/art/upload?kind=live&slot=logo&id=' + c.id, f).then(logoDone).catch(oops);
+      });
+      function logoDone() { say(tr('Logo changé'), 'ok'); changed('channels'); load().then(renderDetail); }
+
+      // guide
+      var s3 = mk('div'); s3.append(mk('h3', '', tr('Guide des programmes')));
+      var b3 = mk('div', 'box');
+      b3.append(mk('div', '', c.epg ? tr('Associée à « {n} »', { n: c.epg }) + (c.epg_manual ? ' · ' + tr('choisi à la main') : ' · ' + tr('automatique'))
+                                  : (c.epg_id ? tr('Guide du fournisseur ({n})', { n: c.epg_id }) : tr('Aucun guide associé.'))));
+      var gq = mk('input', 'f'); gq.type = 'search'; gq.placeholder = tr('Chercher dans les guides (nom de la chaîne)'); gq.value = '';
+      var gres = mk('div', 'lst'); gres.hidden = true;
+      gq.oninput = debounce(function () {
+        if (gq.value.trim().length < 2) { gres.hidden = true; return; }
+        api('GET', '/api/epg/search?q=' + encodeURIComponent(gq.value.trim())).then(function (r) {
+          gres.textContent = ''; gres.hidden = false;
+          if (!r.results.length) { gres.append(mk('div', 'li', tr('Rien trouvé.'))); return; }
+          r.results.slice(0, 30).forEach(function (x) {
+            var li = mk('button', 'li'); li.type = 'button';
+            li.append(imgNode(x.icon || x.logo), mk('span', 'grow', x.name || x.xid), mk('small', '', x.source || x.src_name || x.xid));
+            li.onclick = function () {
+              api('POST', '/api/epg/map', { chan: c.id, src: x.src, xid: x.xid }).then(function () { say(tr('Guide associé'), 'ok'); changed('channels'); load().then(renderDetail); }).catch(oops);
+            };
+            gres.append(li);
+          });
+        }).catch(oops);
+      }, 300);
+      var r3 = mk('div', 'row'); r3.append(gq);
+      if (c.epg_manual) r3.append(btn(tr('Automatique'), 'sm', function () {
+        api('POST', '/api/epg/map', { chan: c.id, auto: 1 }).then(function () { changed('channels'); load().then(renderDetail); }).catch(oops);
+      }));
+      b3.append(r3, gres); s3.append(b3); d.append(s3);
+
+      // sources de secours
+      var s4 = mk('div'), h4 = mk('h3', '', tr('Sources de secours')); s4.append(h4);
+      var b4 = mk('div', 'box');
+      if (!det.sources) b4.append(mk('div', 'hint', tr('Chargement…')));
+      else {
+        var alts = det.sources.sources.slice();
+        var lst = mk('div', 'lst');
+        function drawAlts() {
+          lst.textContent = '';
+          if (!alts.length) lst.append(mk('div', 'li', tr('Aucune. La TV ne peut pas changer de source si la chaîne coupe.')));
+          alts.forEach(function (x, i) {
+            var li = mk('div', 'li');
+            li.append(mk('span', '', String(i + 1) + '.'), mk('span', 'grow', x.name), mk('small', '', [x.provider, x.quality].filter(Boolean).join(' · ')));
+            if (x.fails) li.append(mk('span', 'tag r', tr('{n} coupure(s)', { n: x.fails })));
+            var u = ic('up', '', tr('Monter')); u.disabled = i === 0; u.onclick = function () { alts.splice(i - 1, 0, alts.splice(i, 1)[0]); saveAlts(); };
+            var dn = ic('down', '', tr('Descendre')); dn.disabled = i === alts.length - 1; dn.onclick = function () { alts.splice(i + 1, 0, alts.splice(i, 1)[0]); saveAlts(); };
+            var x_ = ic('x', 'red', tr('Retirer')); x_.onclick = function () { alts.splice(i, 1); saveAlts(); };
+            li.append(u, dn, x_); lst.append(li);
+          });
+        }
+        function saveAlts() {
+          drawAlts();
+          api('POST', '/api/live/sources', { id: c.id, alts: alts.map(function (x) { return x.id; }) }).then(function (r) {
+            alts = r.sources; drawAlts(); say(tr('Sources de secours enregistrées'), 'ok'); changed('channels');
+            cur.backups = alts.length; renderList();
+          }).catch(oops);
+        }
+        drawAlts();
+        b4.append(lst);
+        var sugg = (det.sources.suggest || []).filter(function (x) { return !alts.some(function (a) { return a.id === x.id; }); });
+        if (sugg.length) {
+          b4.append(mk('div', 'hint', tr('Même chaîne trouvée ailleurs :')));
+          var sl = mk('div', 'lst');
+          sugg.slice(0, 8).forEach(function (x) {
+            var li = mk('button', 'li'); li.type = 'button';
+            li.append(mk('span', 'grow', x.name), mk('small', '', [x.provider, x.quality].filter(Boolean).join(' · ')), mk('span', 'tag a', '+'));
+            li.onclick = function () { alts.push(x); li.remove(); saveAlts(); };
+            sl.append(li);
+          });
+          b4.append(sl);
+        }
+        var aq = mk('input', 'f'); aq.type = 'search'; aq.placeholder = tr('Ajouter une autre chaîne comme secours (recherche)');
+        var ares = mk('div', 'lst'); ares.hidden = true;
+        aq.oninput = debounce(function () {
+          if (aq.value.trim().length < 2) { ares.hidden = true; return; }
+          api('GET', '/api/editor/channels?limit=20&q=' + encodeURIComponent(aq.value.trim())).then(function (r) {
+            ares.textContent = ''; ares.hidden = false;
+            r.items.filter(function (x) { return x.id !== c.id; }).forEach(function (x) {
+              var li = mk('button', 'li'); li.type = 'button';
+              li.append(imgNode(x.logo), mk('span', 'grow', x.name), mk('small', '', [x.provider, x.quality].filter(Boolean).join(' · ')));
+              li.onclick = function () {
+                if (!alts.some(function (a) { return a.id === x.id; })) alts.push({ id: x.id, name: x.name, provider: x.provider, quality: x.quality });
+                aq.value = ''; ares.hidden = true; saveAlts();
+              };
+              ares.append(li);
+            });
+          }).catch(oops);
+        }, 300);
+        b4.append(aq, ares);
+      }
+      s4.append(b4); d.append(s4);
+
+      // visibilité
+      var s5 = mk('div'); s5.append(mk('h3', '', tr('Sur la TV')));
+      var b5 = mk('div', 'box');
+      b5.append(toggleRow(tr('Masquer cette chaîne'), tr('Elle disparaît de la TV et de la page web (listes, guide, recherche).'), c.hidden, function (on) {
+        setFlag([c.id], { hidden: on });
+      }));
+      b5.append(toggleRow(tr('Verrouiller (code parental)'), tr('Elle n’apparaît sur la TV qu’une fois le code parental tapé.'), c.locked, function (on, inp) {
+        inp.checked = !on;
+        askPin(function (pin) {
+          return api('POST', '/api/editor/channel', { ids: [c.id], locked: on, current: pin }).then(function () { changed('channels'); load().then(renderDetail); });
+        });
+      }));
+      if (c.cat_hidden) b5.append(mk('div', 'hint', tr('Son bouquet du fournisseur est masqué : elle n’apparaît que dans vos bouquets.')));
+      s5.append(b5); d.append(s5);
+
+      rscroll.append(d);
+    }
+    var lastDetail = null;
+    var _render = renderList;
+    renderList = function () {
+      _render();
+      if ((cur && cur.id) !== lastDetail) { lastDetail = cur && cur.id; det = { sources: null, now: null }; renderDetail(); rscroll.scrollTop = 0; loadDetail(); }
+    };
+    pick.onChange = renderList;
+    onChanged(function (w) { if (w === 'channels' || w === 'bouquets') { loadSide(); load(); } });
+    onLocal(function (w) { if (w === 'bouquets') { loadSide(); load(); } });
+    loadProviders().then(function () { loadSide(); load(); renderDetail(); });
+  }
+
+  /* ===================================================================
+     ÉDITEUR DE LA BIBLIOTHÈQUE : collections, affiches, fiche
+     =================================================================== */
+  function pageBibliotheque(main) {
+    main.className = 'lib';
+    var kind = 'movie', cats = [], view = { k: 'lib', cat: 0, name: tr('Toute la bibliothèque') }, q = '', sort = 'added';
+    var items = [], total = 0, cur = null, detail = null;
+    var pick = new Picker(renderGrid);
+    var IK = function () { return kind === 'movie' ? 'vod' : 'series'; };
+
+    var left = mk('section', 'col side'), lh = mk('div', 'colh'), lscroll = mk('div', 'scroll');
+    var seg = mk('div', 'seg');
+    [['movie', 'Films'], ['series', 'Séries']].forEach(function (k) {
+      var b = mk('button', k[0] === kind ? 'on' : '', tr(k[1])); b.type = 'button';
+      b.onclick = function () { kind = k[0]; Array.prototype.forEach.call(seg.children, function (x) { x.classList.toggle('on', x === b); }); cur = null; pick.ids = []; loadCats().then(loadItems); };
+      seg.append(b);
+    });
+    lh.append(seg); left.append(lh, lscroll);
+
+    var mid = mk('section', 'col'), mh = mk('div', 'colh'), mtitle = mk('h2'), mcnt = mk('span', 'cnt');
+    var mq = mk('input', 'f search'); mq.type = 'search'; mq.placeholder = tr('Rechercher un titre');
+    var ms = mk('select', 'f'); [['added', 'Ajoutés récemment'], ['name', 'Titre'], ['year', 'Année']].forEach(function (o) { var x = mk('option', '', tr(o[1])); x.value = o[0]; ms.append(x); });
+    mh.append(mtitle, mcnt, mk('span', 'grow'), mq, ms);
+    var bulk = mk('div', 'bulk'); bulk.hidden = true;
+    var mscroll = mk('div', 'scroll');
+    mid.append(mh, bulk, mscroll);
+    mq.oninput = debounce(function () { q = mq.value; loadItems(); }, 300);
+    ms.onchange = function () { sort = ms.value; loadItems(); };
+
+    var right = mk('section', 'col'), rscroll = mk('div', 'scroll');
+    right.append(rscroll);
+    main.append(left, mid, right);
+
+    function loadCats() {
+      return api('GET', '/api/library?kind=' + kind + '&cat=-1').then(function (d) { cats = d.cats; renderSide(d.total); }).catch(oops);
+    }
+    function sideIt(label, v, n) {
+      var it = mk('button', 'nav-it' + (view.k === v.k && view.cat === v.cat ? ' on' : '')); it.type = 'button';
+      it.append(mk('span', 'nm', label)); if (n != null) it.append(mk('span', 'n', String(n)));
+      it.onclick = function () { view = v; view.name = label; pick.ids = []; renderSide(); loadItems(); };
+      return it;
+    }
+    var libTotal = 0;
+    function renderSide(t) {
+      if (t != null) libTotal = t;
+      lscroll.textContent = '';
+      lscroll.append(sideIt(tr('Toute la bibliothèque'), { k: 'lib', cat: 0 }, libTotal));
+      var g = mk('div', 'grp', tr('Collections'));
+      var nb = ic('plus', '', tr('Nouvelle collection')); nb.onclick = function () {
+        askText(tr('Nouvelle collection'), tr('Nom'), '', function (v) {
+          return api('POST', '/api/library/cats', { name: v }).then(function () { changed('library'); return loadCats(); });
+        }, tr('Créer'));
+      };
+      g.append(nb); lscroll.append(g);
+      cats.forEach(function (c, i) {
+        var it = sideIt(c.name, { k: 'lib', cat: c.id }, c.count);
+        it.ondblclick = function () { renameCat(c); };
+        // déposer des affiches sur une collection : elles y sont rangées
+        it.addEventListener('dragover', function (e) { if (e.dataTransfer.types.indexOf('text/x-luciole-lib') > -1) { e.preventDefault(); it.classList.add('drop-on'); } });
+        it.addEventListener('dragleave', function () { it.classList.remove('drop-on'); });
+        it.addEventListener('drop', function (e) {
+          it.classList.remove('drop-on'); var d = e.dataTransfer.getData('text/x-luciole-lib'); if (!d) return;
+          e.preventDefault(); moveTo(JSON.parse(d), c.id);
+        });
+        lscroll.append(it);
+        if (view.k === 'lib' && view.cat === c.id) {
+          var acts = mk('div', 'row'); acts.style.cssText = 'display:flex;gap:2px;padding:2px 12px 8px 20px';
+          var up = ic('up', '', tr('Monter')); up.disabled = i === 0; up.onclick = function () { api('POST', '/api/library/cats/move', { id: c.id, delta: -1 }).then(loadCats); };
+          var dn = ic('down', '', tr('Descendre')); dn.disabled = i === cats.length - 1; dn.onclick = function () { api('POST', '/api/library/cats/move', { id: c.id, delta: 1 }).then(loadCats); };
+          var rn = ic('edit', '', tr('Renommer')); rn.onclick = function () { renameCat(c); };
+          var del = ic('trash', 'red', tr('Supprimer la collection')); del.onclick = function () { deleteCat(c); };
+          acts.append(up, dn, rn, del); lscroll.append(acts);
+        }
+      });
+      lscroll.append(mk('div', 'grp', tr('Ajouter des titres')));
+      lscroll.append(sideIt(tr('Mes dossiers, pas encore rangés'), { k: 'out', cat: 0 }));
+      lscroll.append(sideIt(tr('Tout le catalogue'), { k: 'cat', cat: 0 }));
+    }
+    function renameCat(c) {
+      askText(tr('Renommer la collection'), tr('Nom'), c.name, function (v) {
+        return api('POST', '/api/library/cats/rename', { id: c.id, name: v }).then(function () { changed('library'); return loadCats(); });
+      });
+    }
+    function deleteCat(c) {
+      var sel;
+      dialog(tr('Supprimer « {n} »', { n: c.name }), function (b) {
+        b.append(mk('p', '', tr('Ses titres restent dans la bibliothèque. Les ranger dans :')));
+        sel = mk('select', 'f'); var o0 = mk('option', '', tr('(aucune collection)')); o0.value = ''; sel.append(o0);
+        cats.filter(function (x) { return x.id !== c.id; }).forEach(function (x) { var o = mk('option', '', x.name); o.value = x.id; sel.append(o); });
+        b.append(sel);
+      }, function () {
+        return api('DELETE', '/api/library/cats?id=' + c.id + (sel.value ? '&into=' + sel.value : '')).then(function () {
+          view = { k: 'lib', cat: 0, name: tr('Toute la bibliothèque') }; changed('library'); return loadCats().then(loadItems);
+        });
+      }, tr('Supprimer'));
+    }
+
+    function loadItems() {
+      mtitle.textContent = view.name;
+      var p;
+      if (view.k === 'lib') p = api('GET', '/api/library?kind=' + kind + (view.cat ? '&cat=' + view.cat : '') + '&sort=' + sort).then(function (d) {
+        var list = d.items;
+        if (q) { var n = q.toLowerCase(); list = list.filter(function (x) { return (x.name || '').toLowerCase().indexOf(n) > -1; }); }
+        if (sort === 'year') list.sort(function (a, b) { return (b.year || 0) - (a.year || 0); });
+        if (sort === 'name') list.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+        return { items: list.map(function (x) { return { id: x.id, name: x.name, poster: x.poster, year: x.year, lib: true, lib_cat: x.lib_cat }; }), total: list.length };
+      });
+      else if (view.k === 'out') p = api('GET', '/api/medias/titles?kind=' + kind + '&state=out&q=' + encodeURIComponent(q)).then(function (d) {
+        var list = d.items || d.titles || d;
+        return { items: list.map(function (x) { return { id: x.id, name: x.name, poster: x.poster, year: x.year, lib: false }; }), total: list.length };
+      });
+      else p = api('GET', '/api/editor/catalog?kind=' + IK() + '&q=' + encodeURIComponent(q) + '&limit=300' + (sort === 'added' ? '&sort=added' : '')).then(function (d) {
+        return { items: d.items.map(function (x) { return { id: x.id, name: x.name, poster: x.poster, year: x.year, sub: x.cat_name || x.provider }; }), total: d.total };
+      });
+      return p.then(function (r) { items = r.items; total = r.total; renderGrid(); }).catch(oops);
+    }
+    function renderGrid() {
+      var keep = mscroll.scrollTop;
+      mcnt.textContent = tr('{n} titres', { n: total });
+      mscroll.textContent = '';
+      var n = pick.ids.length;
+      bulk.hidden = !n; bulk.textContent = '';
+      if (n) {
+        bulk.append(mk('b', '', tr('{n} sélectionné(s)', { n: n })));
+        if (view.k === 'lib') {
+          bulk.append(btn(tr('Ranger dans…'), 'sm', function () { chooseCat(function (cid) { moveTo(pick.ids.map(Number), cid); }); }),
+                      btn(tr('Retirer de la bibliothèque'), 'sm red', function () { removeMany(pick.ids.map(Number)); }));
+        } else {
+          bulk.append(btn(tr('Ajouter à la bibliothèque…'), 'sm pri', function () { chooseCat(function (cid) { addMany(pick.ids.map(Number), cid); }, true); }));
+        }
+        bulk.append(btn(tr('Tout désélectionner'), 'sm', function () { pick.clear(); }));
+      }
+      if (!items.length) {
+        mscroll.append(mk('div', 'empty', view.k === 'cat' && !q ? tr('Tapez un titre pour chercher dans le catalogue.') : tr('Aucun titre.')));
+        return;
+      }
+      var g = mk('div', 'grid' + (n ? ' picking' : ''));
+      items.forEach(function (it) {
+        var c = mk('div', 'card' + (pick.has(it.id) ? ' sel' : '') + (cur && cur.id === it.id ? ' cur' : ''));
+        c.dataset.id = it.id; c.draggable = view.k === 'lib';
+        var po = mk('div', 'po');
+        if (it.poster) po.append(imgNode(it.poster)); else po.textContent = it.name;
+        var cb = mk('input', 'cb'); cb.type = 'checkbox'; cb.checked = pick.has(it.id);
+        c.append(po, cb, mk('div', 't', it.name), mk('div', 'y', [it.year, it.sub].filter(Boolean).join(' · ')));
+        if (it.id >= 9e14) c.append(mk('span', 'badge', tr('dossier')));
+        g.append(c);
+      });
+      var order = items.map(function (x) { return String(x.id); });
+      g.addEventListener('click', function (e) {
+        var c = e.target.closest('.card'); if (!c) return;
+        if (e.shiftKey) pick.range(order, c.dataset.id);
+        else if (e.target.classList.contains('cb') || e.ctrlKey || e.metaKey) pick.toggle(c.dataset.id);
+        else { cur = items.filter(function (x) { return String(x.id) === c.dataset.id; })[0]; renderGrid(); loadDetail(); }
+      });
+      g.addEventListener('dragstart', function (e) {
+        var c = e.target.closest('.card'); if (!c) return;
+        var ids = pick.has(c.dataset.id) ? pick.ids.map(Number) : [Number(c.dataset.id)];
+        e.dataTransfer.setData('text/x-luciole-lib', JSON.stringify(ids));
+      });
+      mscroll.append(g);
+      mscroll.scrollTop = keep;
+    }
+    function chooseCat(then, allowAuto) {
+      var sel;
+      dialog(tr('Choisir une collection'), function (b) {
+        sel = mk('select', 'f');
+        if (allowAuto) { var a = mk('option', '', tr('Selon le genre (automatique)')); a.value = ''; sel.append(a); }
+        cats.forEach(function (x) { var o = mk('option', '', x.name); o.value = x.id; sel.append(o); });
+        b.append(sel);
+      }, function () { then(sel.value ? Number(sel.value) : 0); });
+    }
+    function moveTo(ids, cid) {
+      ids.reduce(function (p, id) { return p.then(function () { return api('POST', '/api/library/move', { kind: kind, id: id, cat: cid }); }); }, Promise.resolve())
+        .then(function () { say(tr('{n} titre(s) rangé(s)', { n: ids.length }), 'ok'); pick.ids = []; changed('library'); loadCats().then(loadItems); if (cur) loadDetail(); })
+        .catch(oops);
+    }
+    function addMany(ids, cid) {
+      api('POST', '/api/library/add_many', { kind: kind, ids: ids, cat: cid || null, lang: LANG }).then(function (r) {
+        say(tr('{n} titre(s) ajouté(s)', { n: r.added }), 'ok'); pick.ids = []; changed('library'); loadCats().then(loadItems);
+      }).catch(oops);
+    }
+    function removeMany(ids) {
+      confirmBox(tr('Retirer de la bibliothèque'), tr('{n} titres quittent la bibliothèque. Les fichiers ne sont pas touchés.', { n: ids.length }), function () {
+        return api('POST', '/api/library/remove_many', { kind: kind, ids: ids }).then(function () { pick.ids = []; cur = null; changed('library'); loadCats().then(loadItems); renderDetail(); });
+      }, tr('Retirer'));
+    }
+
+    /* ----- fiche ----- */
+    function loadDetail() {
+      if (!cur) { detail = null; return renderDetail(); }
+      var id = cur.id; detail = null; renderDetail(); rscroll.scrollTop = 0;
+      api('GET', '/api/editor/item?kind=' + IK() + '&id=' + id).then(function (d) { if (cur && cur.id === id) { detail = d; renderDetail(); } }).catch(oops);
+    }
+    function renderDetail() {
+      rscroll.textContent = '';
+      if (!cur) { rscroll.append(mk('div', 'empty', tr('Choisissez un titre.'))); return; }
+      if (!detail) { rscroll.append(mk('div', 'empty', tr('Chargement…'))); return; }
+      var t = detail, d = mk('div', 'det');
+      var hero = mk('div', 'hero');
+      if (t.backdrop) hero.append(imgNode(t.backdrop));
+      var hp = mk('div', 'po'); if (t.poster) hp.append(imgNode(t.poster)); hero.append(hp);
+      d.append(hero);
+      if (t.path) d.append(mk('div', 'hint', t.path));
+
+      // fiche
+      var s1 = mk('div'); s1.append(mk('h3', '', tr('Fiche')));
+      var b1 = mk('div', 'box');
+      var nI = mk('input', 'f'); nI.value = t.manual.name ? t.name : ''; nI.placeholder = t.name;
+      var yI = mk('input', 'f'); yI.value = t.year_manual ? t.year : ''; yI.placeholder = String(t.year || ''); yI.style.maxWidth = '100px'; yI.inputMode = 'numeric';
+      var pI = mk('textarea', 'f'); pI.rows = 6; pI.value = t.manual.plot ? t.plot : ''; pI.placeholder = t.plot || tr('Pas de résumé');
+      var l1 = mk('label', '', tr('Titre (vide : celui d’origine)')); l1.append(nI);
+      var l2 = mk('label', '', tr('Année')); l2.append(yI);
+      var l3 = mk('label', '', tr('Résumé (vide : celui d’origine)')); l3.append(pI);
+      var sv = btn(tr('Enregistrer'), 'pri', function () {
+        sv.disabled = true;
+        api('POST', '/api/editor/item', { kind: t.kind, id: t.id, name: nI.value.trim(), plot: pI.value.trim(), year: yI.value.trim() }).then(function (r) {
+          detail = r; say(tr('Fiche enregistrée'), 'ok'); changed('library'); cur.name = r.name; cur.year = r.year; renderGrid(); renderDetail();
+        }).catch(function (e) { sv.disabled = false; oops(e); });
+      });
+      var rr = mk('div', 'row'); rr.append(sv);
+      b1.append(l1, l2, l3, rr); s1.append(b1); d.append(s1);
+
+      // images
+      var s2 = mk('div'); s2.append(mk('h3', '', tr('Images')));
+      var b2 = mk('div', 'box');
+      [['poster', 'Jaquette'], ['backdrop', 'Fond']].forEach(function (sl) {
+        var r = mk('div', 'row'); r.append(mk('span', '', tr(sl[1]))); r.firstChild.style.width = '80px';
+        var file = mk('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
+        file.onchange = function () { if (file.files[0]) api('POST', '/api/art/upload?kind=' + t.kind + '&slot=' + sl[0] + '&id=' + t.id, file.files[0]).then(artDone).catch(oops); };
+        r.append(
+          btn(tr('TMDB…'), 'sm', function () { tmdbImages(sl[0]); }),
+          btn(tr('PC…'), 'sm', function () { file.click(); }),
+          btn(tr('Web…'), 'sm', function () {
+            askText(tr('Image depuis le web'), tr('Adresse de l’image'), '', function (v) {
+              return api('POST', '/api/art/fetch', { kind: t.kind, slot: sl[0], id: t.id, url: v.trim() }).then(artDone);
+            });
+          }),
+          btn(tr('D’origine'), 'sm', function () { api('POST', '/api/art/reset', { kind: t.kind, slot: sl[0], id: t.id }).then(artDone).catch(oops); }), file);
+        b2.append(r);
+      });
+      s2.append(b2); d.append(s2);
+      function artDone() { say(tr('Image changée'), 'ok'); changed('library'); loadItems(); loadDetail(); }
+      function tmdbImages(slot) {
+        if (!t.tmdb) { say(tr('Identifiez d’abord le titre sur TMDB (plus bas).'), 'bad'); return; }
+        dialog(slot === 'poster' ? tr('Jaquettes TMDB') : tr('Fonds TMDB'), function (b, close) {
+          var g = mk('div', 'pickgrid' + (slot === 'poster' ? '' : ' wide')); g.append(mk('div', 'hint', tr('Chargement…'))); b.append(g);
+          api('GET', '/api/art/images?kind=' + t.kind + '&slot=' + slot + '&tmdb=' + t.tmdb).then(function (r) {
+            g.textContent = '';
+            if (!r.images.length) g.append(mk('div', 'hint', tr('Aucune image.')));
+            r.images.forEach(function (im) {
+              var bb = mk('button'); bb.type = 'button'; bb.append(imgNode(im.img)); bb.title = im.lang || '';
+              bb.onclick = function () { close(); api('POST', '/api/art/fetch', { kind: t.kind, slot: slot, id: t.id, url: im.url }).then(artDone).catch(oops); };
+              g.append(bb);
+            });
+          }).catch(function (e) { g.textContent = e.message; });
+        }, null, null, true);
+      }
+
+      // identification TMDB
+      var s3 = mk('div'); s3.append(mk('h3', '', tr('Identification TMDB')));
+      var b3 = mk('div', 'box');
+      b3.append(mk('div', '', t.tmdb ? tr('Titre TMDB n° {n}', { n: t.tmdb }) : tr('Pas encore identifié.')));
+      b3.append(mk('div', 'hint', t.local ? tr('Titre de vos dossiers : la fiche entière est refaite depuis TMDB.')
+                                          : tr('Titre du fournisseur : le titre, l’année, le résumé et les images de TMDB remplacent les siens.')));
+      var tq = mk('input', 'f'); tq.type = 'search'; tq.placeholder = tr('Chercher sur TMDB'); tq.value = t.name.replace(/\s*\(\d{4}\)\s*$/, '');
+      var tres = mk('div'); tres.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+      var go = btn(tr('Chercher'), 'sm', search);
+      var rt = mk('div', 'row'); rt.append(tq, go);
+      tq.onkeydown = function (e) { if (e.key === 'Enter') search(); };
+      function search() {
+        tres.textContent = ''; tres.append(mk('div', 'hint', tr('Recherche…')));
+        api('GET', '/api/art/search?kind=' + t.kind + '&q=' + encodeURIComponent(tq.value.trim())).then(function (r) {
+          tres.textContent = '';
+          if (!r.results.length) tres.append(mk('div', 'hint', tr('Rien trouvé.')));
+          r.results.forEach(function (x) {
+            var b = mk('button', 'tm' + (x.id === t.tmdb ? ' on' : '')); b.type = 'button';
+            if (x.poster) b.append(imgNode(x.poster)); else b.append(mk('span', 'noimg'));
+            var sp = mk('span'); sp.append(mk('b', '', x.title), mk('small', '', x.year || ''), mk('em', '', x.plot || ''));
+            b.append(sp);
+            b.onclick = function () {
+              confirmBox(tr('Utiliser « {n} » ?', { n: x.title + (x.year ? ' (' + x.year + ')' : '') }),
+                t.local ? tr('La fiche est refaite depuis TMDB.') : tr('Le titre, l’année, le résumé et les images de TMDB remplacent ceux du fournisseur.'), function () {
+                  say(tr('Mise à jour de la fiche…'));
+                  return api('POST', '/api/editor/tmdb', { kind: t.kind, id: t.id, tmdb: x.id }).then(function (r) {
+                    detail = r; say(tr('Fiche mise à jour'), 'ok'); changed('library'); loadItems(); renderDetail();
+                  });
+                }, tr('Utiliser'));
+            };
+            tres.append(b);
+          });
+        }).catch(function (e) { tres.textContent = ''; oops(e); });
+      }
+      b3.append(rt, tres); s3.append(b3); d.append(s3);
+
+      // collection
+      var s4 = mk('div'); s4.append(mk('h3', '', tr('Collection')));
+      var b4 = mk('div', 'box'), sel = mk('select', 'f');
+      var o0 = mk('option', '', t.lib_cat ? tr('(retirer de la bibliothèque)') : tr('(pas dans la bibliothèque)')); o0.value = ''; sel.append(o0);
+      cats.forEach(function (c) { var o = mk('option', '', c.name); o.value = c.id; if (c.id === t.lib_cat) o.selected = true; sel.append(o); });
+      sel.onchange = function () {
+        var lk = kind;
+        var p = !sel.value ? api('POST', '/api/library/remove', { kind: lk, id: t.id })
+              : (t.lib_cat ? api('POST', '/api/library/move', { kind: lk, id: t.id, cat: Number(sel.value) })
+                           : api('POST', '/api/library/add', { kind: lk, id: t.id, cat: Number(sel.value), lang: LANG }));
+        p.then(function () { say(tr('Enregistré'), 'ok'); changed('library'); loadCats().then(loadItems); loadDetail(); }).catch(oops);
+      };
+      b4.append(sel); s4.append(b4); d.append(s4);
+
+      // saisons et épisodes
+      if (t.kind === 'series' && t.seasons) {
+        var s5 = mk('div'); s5.append(mk('h3', '', tr('Saisons et épisodes')));
+        if (!t.editable_eps && t.seasons.length) s5.append(mk('div', 'hint', tr('Série du fournisseur : les épisodes se lisent tels quels.')));
+        if (!t.seasons.length) s5.append(mk('div', 'hint', tr('Aucun épisode.')));
+        var openS = renderDetail.open || (renderDetail.open = {});
+        t.seasons.forEach(function (sn) {
+          var box = mk('div', 'season'); box.style.marginBottom = '6px';
+          var h = mk('button'); h.type = 'button';
+          h.append(document.createTextNode(sn.season ? tr('Saison {n}', { n: sn.season }) : tr('Hors saison')), mk('small', '', tr('{n} épisodes', { n: sn.episodes.length })));
+          var key = t.id + ':' + sn.season;
+          h.onclick = function () { openS[key] = !openS[key]; renderDetail(); };
+          box.append(h);
+          if (openS[key]) sn.episodes.forEach(function (ep) {
+            if (!t.editable_eps) {
+              var r0 = mk('div', 'ep ro'); r0.append(mk('span', '', 'S' + ep.season + 'E' + ep.episode), mk('span', '', ep.title)); box.append(r0); return;
+            }
+            var r = mk('div', 'ep' + (ep.manual ? ' man' : ''));
+            var si = mk('input', 'f'); si.value = ep.season == null ? '' : ep.season; si.title = tr('Saison');
+            var ei = mk('input', 'f'); ei.value = ep.episode == null ? '' : ep.episode; ei.title = tr('Épisode');
+            var ti = mk('input', 'f'); ti.value = ep.title || ''; ti.title = ep.path;
+            var ok = ic('edit', '', tr('Enregistrer cet épisode'));
+            function saveEp() {
+              say(tr('Mise à jour des épisodes…'));
+              api('POST', '/api/editor/episode', { file: ep.file, season: si.value.trim(), episode: ei.value.trim(), title: ti.value.trim() }).then(function (r2) {
+                detail = r2; say(tr('Épisode enregistré'), 'ok'); changed('library'); renderDetail();
+              }).catch(oops);
+            }
+            ok.onclick = saveEp;
+            [si, ei, ti].forEach(function (x) { x.onkeydown = function (e) { if (e.key === 'Enter') saveEp(); }; });
+            r.append(si, ei, ti, ok); box.append(r);
+          });
+          s5.append(box);
+        });
+        d.append(s5);
+      }
+      rscroll.append(d);
+    }
+    onChanged(function (w) { if (w === 'library') { loadCats().then(loadItems); } });
+    loadCats().then(loadItems); renderDetail();
+  }
+
+  showTab(location.hash.replace('#', '') || FIRST || TABS[0].id);
+  window.addEventListener('hashchange', function () { var h = location.hash.replace('#', ''); if (h && h !== curTab) showTab(h); });
+  if (typeof translatePage === 'function') translatePage(document.querySelector('header'));
+})();
+</script>
+</body>
+</html>

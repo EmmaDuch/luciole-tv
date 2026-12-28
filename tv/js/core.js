@@ -1,7 +1,7 @@
 /* Luciole — socle : stockage, API, touches, focus, navigation entre écrans */
 'use strict';
 
-var VERSION = '1.0.1';
+var VERSION = '1.1.0';
 var IS_TV = typeof window.tizen !== 'undefined';
 var SCALE = 1;
 
@@ -63,6 +63,8 @@ function tint(id) { return TINTS[Math.abs(Number(id) || 0) % TINTS.length]; }
 
 /* ---------- icônes (traits simples) ---------- */
 var ICON = {
+  download: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>',
+  rec: '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>',
   sort: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>',
   chevDown: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   play: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>',
@@ -93,6 +95,10 @@ var ICON = {
   home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></svg>',
   info: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
   library: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M16.5 4.6l3.8-1 3 15.4-3.8 1z" transform="translate(-2 0.5)"/></svg>',
+  tv: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 3l4 3 4-3"/></svg>',
+  series: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
+  heart: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/></svg>',
+  arrowRight: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   mosaic: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>'
 };
 
@@ -100,6 +106,11 @@ var ICON = {
 function brandHTML(extraStyle) {
   return '<div class="brand"' + (extraStyle ? ' style="' + extraStyle + '"' : '') + '><span class="brand-dot"></span>' +
     '<span class="brand-name">luciole</span></div>';
+}
+
+/* ---------- préférences communes, lues sur le serveur (bouquet ouvert d'office dans le Direct) ---------- */
+function serverPrefsInit() {
+  API.get('/api/home/prefs').then(function (d) { Store.set('srvLiveStart', d.live_start || 'cats'); }).catch(function () {});
 }
 
 /* ---------- stockage local ---------- */
@@ -122,18 +133,24 @@ var API = {
   },
   img: function (path) {
     if (!path) return '';
+    if (/^https?:\/\//i.test(path)) return path;          // sans serveur : l'image vient du fournisseur
     var u = this.base + path;
+    // remix 122 : logos d'une seule couleur, celle du thème (Réglages › Logos des chaînes)
+    if (/[?&]m=logow?(&|$)/.test(path) && Store.get('logoTint', false)) u += '&t=' + themeHex();
     if (this.token) u += '&token=' + encodeURIComponent(this.token);
     return u;
   },
   /* fichier de la médiathèque : le serveur renvoie un chemin, à nous l'adresse et le jeton */
   media: function (path) {
     if (!path) return '';
+    if (/^https?:\/\//i.test(path)) return path;
     var u = this.base + path;
     if (this.token) u += (u.indexOf('?') < 0 ? '?' : '&') + 'token=' + encodeURIComponent(this.token);
     return u;
   },
   req: function (method, path, body, base, again) {
+    // lecteur simple, sans serveur (remix 109) : la TV répond elle-même
+    if (!base && window.Local && Local.on) return Local.handle(method, path, body);
     var self = this, ctrl = window.AbortController ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 20000);
     var headers = {};
@@ -151,7 +168,7 @@ var API = {
           });
         }
         return r.json().catch(function () { return {}; }).then(function (d) {
-          if (!r.ok) throw new Error(d.error ? tr(d.error) : tr('erreur {n}', { n: r.status }));
+          if (!r.ok) { var er = new Error(d.error ? tr(d.error) : tr('erreur {n}', { n: r.status })); er.status = r.status; throw er; }
           if (d && typeof d.now === 'number') self.skew = d.now - Math.floor(Date.now() / 1000);
           return d;
         });
@@ -219,12 +236,16 @@ var Focus = {
     node.classList.add('focused');
     var g = node.closest('[data-group]');
     if (g && this.memory) this.memory.set(g, node);
+    var r = node.closest('[data-remember]');
+    if (r && r !== g && this.memory) this.memory.set(r, node);
     if (!noScroll) ensureVisible(node);
     node.dispatchEvent(new CustomEvent('focused', { bubbles: true }));
   },
   first: function (root) {
     var list = $$('.focusable', root || this.scope).filter(function (n) { return n.offsetParent !== null; });
     var pref = list.filter(function (n) { return n.hasAttribute('data-default'); })[0];
+    // sans élément par défaut : le premier du contenu, pas le menu latéral
+    if (!pref) pref = list.filter(function (n) { return !n.closest('.side'); })[0];
     this.set(pref || list[0]);
   },
   valid: function () {
@@ -299,8 +320,11 @@ var Focus = {
     if (!best) return false;
     var grp = best.closest('[data-group]');
     if (grp && !grp.contains(cur)) {
+      // le menu latéral : on arrive toujours sur l'écran affiché
+      var act = grp.getAttribute('data-enter') === 'active' && grp.querySelector('.focusable.active');
       var m = this.enterGroup(grp);
-      if (m && this.memory && this.memory.get(grp) === m) best = m;
+      if (act && act.offsetParent !== null) best = act;
+      else if (m && this.memory && this.memory.get(grp) === m) best = m;
     }
     this.set(best);
     return true;
@@ -399,43 +423,40 @@ function confirmDialog(title, text, okLabel, onOk) {
   Router.overlay(ov);
 }
 
-/* ---------- en-tête commun ---------- */
-var NAV = [['home', 'Accueil'], ['live', 'En direct'], ['vod', 'Films'], ['series', 'Séries'], ['library', 'Bibliothèque']];
+/* ---------- menu latéral, commun à tous les écrans ---------- */
+var NAV = [['home', 'Accueil', 'home'], ['live', 'TV', 'tv'], ['recordings', 'Enregistrés', 'rec'],
+  ['vod', 'Films', 'film'], ['series', 'Séries', 'series'],
+  ['later', 'Favoris', 'heart'], ['history', 'Historique', 'history24'], ['library', 'Bibliothèque', 'library'],
+  ['downloads', 'Téléchargés', 'download'], ['search', 'Recherche', 'search'], ['settings', 'Réglages', 'settings']];
 
-/* Ce qui est en train d'être regardé : sert à la pastille en haut à droite. */
+/* Ce qui est en train d'être regardé : pastille en bas du menu. */
 var Now = {
   channel: null, prog: null,
   set: function (ch, prog) { this.channel = ch; this.prog = prog || ch && ch.now || null; refreshNowPill(); },
   clear: function () { this.channel = null; this.prog = null; refreshNowPill(); }
 };
-function nowPillHTML() {
-  if (!Now.channel) return '';
-  var p = Now.prog, ch = Now.channel;
-  return '<div class="nowpill focusable" data-nav="resume" data-key="nowpill" data-group="now" data-nav-left="pills" data-nav-right="stop" data-nav-up="tools">' + logoHTML(ch, 'logo-round') +
-    '<span class="t">' + esc(p ? p.title : ch.name) + '</span>' +
-    (p ? '<span class="h">' + hhmm(p.start) + '–' + hhmm(p.stop) + '</span>' : '') +
-    '<span class="bars"><i></i><i></i><i></i><i></i></span></div>';
-}
+/* remix 33 : plus de pastille « En cours » dans le menu (l'heure prend la place) ; Now reste connu des écrans */
+function nowPillHTML() { return ''; }
 function refreshNowPill() {
-  $$('.hdr').forEach(function (h) {
+  $$('.side-now').forEach(function (h) {
     var old = $('.nowpill', h), had = old && old.classList.contains('focused');
-    if (old) old.remove();
-    if (!Now.channel) return;
-    var n = el(nowPillHTML());
-    h.appendChild(n);
-    if (had) Focus.set(n, true);
+    h.innerHTML = nowPillHTML();
+    var n = $('.nowpill', h);
+    if (had && n) Focus.set(n, true);
+    else if (had) Focus.first();
   });
 }
 function headerHTML(active) {
-  return '<header class="hdr" data-group="nav">' +
-    brandHTML() +
-    '<nav class="pills" data-group="pills" data-list="h" data-nav-right="now,tools" data-nav-left="stop">' + NAV.map(function (n) {
-      return '<div class="pill focusable' + (n[0] === active ? ' active' : '') + '" data-nav="' + n[0] + '">' + tr(n[1]) + '</div>';
+  return '<aside class="side" data-group="nav" data-list="v" data-enter="active" data-nav-right="main" data-nav-left="stop" ' +
+    'data-nav-up="stop" data-nav-down="stop">' + brandHTML() +
+    '<nav class="side-nav">' + NAV.filter(function (n) {
+      // sans serveur : ni enregistrements, ni bibliothèque, ni téléchargements
+      return !(window.Local && Local.on && (n[0] === 'recordings' || n[0] === 'library' || n[0] === 'downloads'));
+    }).map(function (n) {
+      return '<div class="side-item focusable' + (n[0] === active ? ' active' : '') + '" data-nav="' + n[0] + '" data-key="nav:' + n[0] + '">' +
+        '<span class="si-ic">' + ICON[n[2]] + '</span><span class="si-t">' + tr(n[1]) + '</span></div>';
     }).join('') + '</nav>' +
-    '<div class="hdr-tools" data-group="tools" data-list="h" data-nav-left="stop" data-nav-right="stop" data-nav-up="stop" data-nav-down="now,pills">' +
-    '<div class="icon-btn focusable' + (active === 'search' ? ' active' : '') + '" data-nav="search" aria-label="' + tr('Rechercher') + '">' + ICON.search + '</div>' +
-    '<div class="icon-btn focusable' + (active === 'settings' ? ' active' : '') + '" data-nav="settings" aria-label="' + tr('Réglages') + '">' + ICON.settings + '</div>' +
-    '<span class="clock">' + clockNow() + '</span></div>' + nowPillHTML() + '</header>';
+    '<div class="side-foot"><span class="clock">' + clockNow() + '</span></div></aside>';
 }
 
 /* logo d'une chaîne, avec repli sur les initiales.
@@ -473,9 +494,36 @@ function srcBadge(src, extra) {
     esc(p.name) + '">' + esc(p.letter) + '</span>';
 }
 
-/* ---------- thème : « luciole » (vert) ou « ambre » ---------- */
-var THEMES = ['luciole', 'ambre'];
+/* ---------- thème : la couleur d'accent (vert Luciole, ambre, océan, violet, corail, menthe) ---------- */
+var THEMES = ['luciole', 'ambre', 'ocean', 'violet', 'corail', 'menthe'];
+var THEME_HEX = { luciole: 'B6F23A', ambre: 'F5B544', ocean: '4CB8F5', violet: 'B18CFF', corail: 'FF7A6B', menthe: '3EE0B8' };
+function themeHex() { return THEME_HEX[Store.get('theme', 'luciole')] || THEME_HEX.luciole; }
+var THEME_NAMES = { luciole: 'Luciole (vert)', ambre: 'Ambre', ocean: 'Océan', violet: 'Violet', corail: 'Corail', menthe: 'Menthe' };
 function applyTheme(name) {
   if (THEMES.indexOf(name) < 0) name = 'luciole';
   THEMES.forEach(function (t) { document.body.classList.toggle('theme-' + t, t === name); });
+}
+
+/* remix : transparence des fenêtres (menus, guide, liste des chaînes) — opacité du fond */
+var GLASS = [['off', 'Opaques', 1], ['low', 'Légère', .9], ['mid', 'Moyenne', .78], ['high', 'Forte', .62]];
+function applyGlass(name) {
+  var g = GLASS.filter(function (x) { return x[0] === name; })[0] || GLASS[1];
+  document.body.style.setProperty('--win-a', g[2]);
+}
+
+/* remix : adresses des flux du direct déjà demandées au serveur (10 min), pour zapper sans attendre */
+var LiveUrls = {
+  m: {},
+  get: function (id) { var e = this.m[id]; return e && Date.now() - e.t < 600000 ? e.d : null; },
+  put: function (id, d) { if (d && d.url) this.m[id] = { d: d, t: Date.now() }; },
+  drop: function (id) { delete this.m[id]; },
+  clear: function () { this.m = {}; }
+};
+
+/* remix : taille lisible (« 4,2 Go », « 820 Mo ») */
+function fmtSize(b) {
+  if (!b) return '';
+  var dec = LANG === 'en' ? '.' : ',';
+  if (b >= 1e9) return (b / 1e9).toFixed(b >= 1e11 ? 0 : 1).replace('.', dec) + ' ' + tr('Go');
+  return Math.max(1, Math.round(b / 1e6)) + ' ' + tr('Mo');
 }

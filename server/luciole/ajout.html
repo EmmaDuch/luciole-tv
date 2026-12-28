@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1B1E23">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D1017'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23B6F23A'/%3E%3C/svg%3E">
+<title>Luciole – Ajouter un abonnement</title>
+<!-- Page ouverte en scannant le code QR de la TV ou de la page de réglages (remix 90) -->
+<style>
+  :root { --bg:#1B1E23; --card:#252931; --card2:#2C313A; --line:#353B45; --text:#EEF1F4; --muted:#98A1AD; --soft:#C6CDD6;
+          --red:#EF5B5B; --accent:#B6F23A; --accent-rgb:182,242,58; --on-accent:#0F1A02; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; min-height:100vh; color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:radial-gradient(900px 500px at 90% -10%, rgba(var(--accent-rgb),.12), transparent 60%), var(--bg); }
+  .wrap { max-width:520px; margin:0 auto; padding:28px 18px 60px; }
+  .brand { display:flex; align-items:center; gap:12px; margin-bottom:22px; }
+  .dot { width:16px; height:16px; border-radius:50%; background:var(--accent);
+    box-shadow:0 0 8px 1px rgba(var(--accent-rgb),.75), 0 0 22px 6px rgba(var(--accent-rgb),.25); }
+  .brand b { font-size:22px; } .brand span { color:var(--muted); font-size:14px; }
+  h1 { font-size:24px; line-height:1.2; margin:0 0 6px; }
+  p { margin:0 0 14px; color:var(--soft); }
+  .muted { color:var(--muted); font-size:14px; }
+  .pick { display:flex; flex-direction:column; gap:12px; margin:18px 0 8px; }
+  .pick button { display:flex; flex-direction:column; gap:4px; text-align:left; padding:18px; border-radius:16px; border:1px solid var(--line);
+    background:var(--card); color:var(--text); font:inherit; cursor:pointer; }
+  .pick button b { font-size:20px; } .pick button span { color:var(--muted); font-size:14px; line-height:1.4; }
+  .pick button:active { border-color:var(--accent); }
+  label { display:block; font-size:14px; color:var(--soft); margin:14px 0 6px; }
+  input, select { width:100%; padding:13px 14px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--text);
+    font:inherit; font-size:16px; outline:none; }
+  input:focus, select:focus { border-color:rgba(var(--accent-rgb),.8); box-shadow:0 0 0 3px rgba(var(--accent-rgb),.15); }
+  .btn { display:block; width:100%; margin-top:14px; padding:14px; border:0; border-radius:12px; font:inherit; font-weight:700;
+    background:var(--card2); color:var(--text); cursor:pointer; }
+  .btn.main { background:var(--accent); color:var(--on-accent); }
+  .btn:disabled { opacity:.5; }
+  .link { background:none; border:0; color:var(--muted); font:inherit; font-size:14px; padding:8px 0; cursor:pointer; text-decoration:underline; }
+  .msg { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--card); font-size:14.5px; }
+  .msg.ok { background:rgba(85,201,139,.14); color:#BDEFD2; }
+  .msg.bad { background:rgba(239,91,91,.14); color:#FFC2C2; }
+  .msg.warn { background:rgba(251,191,36,.12); }
+  .tag { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:6px; background:var(--card2); color:var(--soft);
+    margin-left:6px; vertical-align:3px; }
+  details { margin-top:16px; } summary { color:var(--muted); font-size:14px; cursor:pointer; }
+  .done { text-align:center; padding-top:30px; }
+  .done .big { width:76px; height:76px; margin:0 auto 18px; border-radius:50%; background:rgba(var(--accent-rgb),.16); color:var(--accent);
+    display:flex; align-items:center; justify-content:center; font-size:40px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><i class="dot"></i><b>Luciole</b><span>Ajouter un abonnement</span></div>
+
+  <section id="s-err" hidden><h1>Code expiré</h1><p id="errtxt"></p></section>
+
+  <section id="s-admin" hidden>
+    <h1>Mot de passe d'administration</h1>
+    <p>Ce serveur Luciole est protégé : tapez le mot de passe choisi dans les réglages.</p>
+    <label for="adm">Mot de passe</label><input id="adm" type="password" autocomplete="current-password">
+    <button class="btn main" id="admok">Continuer</button>
+  </section>
+
+  <section id="s-pick" hidden>
+    <h1>Quel format votre fournisseur vous a-t-il donné ?</h1>
+    <p class="muted" id="have"></p>
+    <div class="pick">
+      <button data-type="xtream"><b>Xtream</b><span>Une adresse de serveur, un identifiant et un mot de passe. Le plus complet : direct, films, séries, replay.</span></button>
+      <button data-type="m3u"><b>M3U</b><span>Une seule adresse de liste (…/liste.m3u ou get.php?…). Direct, films et séries de la liste.</span></button>
+    </div>
+  </section>
+
+  <section id="s-form" hidden>
+    <h1 id="ftitle">Abonnement Xtream</h1>
+    <p class="muted">Rien de ce que vous tapez ici n'est envoyé ailleurs qu'à votre serveur Luciole.</p>
+    <label for="nom">Nom (pour vous y retrouver)</label><input id="nom" placeholder="Mon abonnement" autocomplete="off">
+    <div id="fx">
+      <label for="server">Adresse du serveur</label>
+      <input id="server" type="url" inputmode="url" placeholder="http://fournisseur.example:8080" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="user">Identifiant</label><input id="user" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="pass">Mot de passe</label><input id="pass" type="password" autocomplete="new-password">
+      <details><summary>Réglages avancés</summary>
+        <label for="fmt">Format du direct</label>
+        <select id="fmt"><option value="ts">TS (flux continu)</option><option value="m3u8">M3U8 (HLS, par morceaux)</option></select>
+        <label for="epg1">Guide (adresse XMLTV, facultatif)</label><input id="epg1" type="url" placeholder="vide : celui du fournisseur" autocapitalize="off">
+      </details>
+    </div>
+    <div id="fm" hidden>
+      <label for="m3u">Adresse de la liste M3U</label>
+      <input id="m3u" type="url" inputmode="url" placeholder="http://fournisseur.example/liste.m3u" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="msg warn" id="isxt" hidden>Cette adresse vient d'un serveur Xtream. Avec les réglages Xtream, vous aurez en plus le replay et les fiches complètes.
+        <button class="btn main" id="toxt">Utiliser les réglages Xtream</button></div>
+      <details><summary>Réglages avancés</summary>
+        <label for="epg2">Guide (adresse XMLTV, facultatif)</label><input id="epg2" type="url" placeholder="vide : celui indiqué par la liste" autocapitalize="off">
+      </details>
+    </div>
+    <button class="btn" id="test">Tester</button>
+    <button class="btn main" id="add">Ajouter à Luciole</button>
+    <div class="msg" id="res" hidden></div>
+    <button class="link" id="back">‹ Changer de format</button>
+  </section>
+
+  <section id="s-done" class="done" hidden>
+    <div class="big">✓</div>
+    <h1 id="dtitle">Abonnement ajouté</h1>
+    <p>Le serveur redémarre et télécharge le catalogue. Suivez sur la TV : les chaînes, films et séries arrivent dans quelques minutes.</p>
+    <p class="muted">Vous pouvez fermer cette page.</p>
+  </section>
+</div>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var qs = new URLSearchParams(location.search), code = qs.get('c') || '', token = qs.get('token') || '';
+  var S = { admin: '', type: 'xtream' };
+  function api(method, path, body) {
+    var h = { 'Content-Type': 'application/json' }; if (token) h['X-Luciole-Token'] = token;
+    return fetch(path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) { var e = new Error(d.error || ('erreur ' + r.status)); e.status = r.status; throw e; }
+        return d;
+      });
+    });
+  }
+  function show(id) { ['s-err', 's-admin', 's-pick', 's-form', 's-done'].forEach(function (s) { $(s).hidden = s !== id; }); window.scrollTo(0, 0); }
+  function fail(e) {
+    if (e.status === 403) { $('errtxt').textContent = e.message; show('s-err'); return true; }
+    if (e.status === 401) { S.admin = ''; show('s-admin'); return true; }
+    return false;
+  }
+  function say(text, cls) { var r = $('res'); r.hidden = !text; r.className = 'msg' + (cls ? ' ' + cls : ''); r.textContent = text || ''; }
+  function sub() {
+    var e = { type: S.type, nom: $('nom').value.trim() };
+    if (S.type === 'm3u') { e.m3u = $('m3u').value.trim(); e.epg_url = $('epg2').value.trim(); }
+    else {
+      e.server = $('server').value.trim(); e.username = $('user').value.trim(); e.password = $('pass').value;
+      e.live_format = $('fmt').value; e.epg_url = $('epg1').value.trim(); e.replay_format = 'path'; e.decalage = 0;
+    }
+    return e;
+  }
+  function ready() {
+    var e = sub();
+    if (S.type === 'm3u') return e.m3u ? '' : 'Collez l’adresse de la liste.';
+    return e.server && e.username && e.password ? '' : 'Renseignez l’adresse, l’identifiant et le mot de passe.';
+  }
+  function form(type) {
+    S.type = type; $('fx').hidden = type !== 'xtream'; $('fm').hidden = type !== 'm3u';
+    $('ftitle').textContent = type === 'm3u' ? 'Liste M3U' : 'Abonnement Xtream';
+    $('test').textContent = type === 'm3u' ? 'Lire la liste' : 'Tester la connexion';
+    say(''); show('s-form');
+    setTimeout(function () { (type === 'm3u' ? $('m3u') : $('server')).focus(); }, 50);
+  }
+  function hello() {
+    if (!code) { $('errtxt').textContent = 'Il manque le code : scannez le code QR affiché sur la TV ou dans les réglages.'; show('s-err'); return; }
+    api('POST', '/api/pair/hello', { c: code }).then(function (d) {
+      $('have').textContent = d.subs.length ? 'Déjà sur ce serveur : ' + d.subs.join(', ') + '. Le nouvel abonnement s’y ajoute.' : '';
+      show(d.admin && !S.admin ? 's-admin' : 's-pick');
+    }).catch(function (e) { if (!fail(e)) { $('errtxt').textContent = e.message; show('s-err'); } });
+  }
+  $('admok').onclick = function () { S.admin = $('adm').value; show('s-pick'); };
+  [].forEach.call(document.querySelectorAll('.pick button'), function (b) { b.onclick = function () { form(b.getAttribute('data-type')); }; });
+  $('back').onclick = function () { show('s-pick'); };
+  $('m3u').oninput = function () {
+    var u; try { u = new URL($('m3u').value.trim()); } catch (e) { $('isxt').hidden = true; return; }
+    $('isxt').hidden = !(/get\.php$/.test(u.pathname) && u.searchParams.get('username') && u.searchParams.get('password'));
+  };
+  $('toxt').onclick = function () {
+    var u = new URL($('m3u').value.trim());
+    $('server').value = u.protocol + '//' + u.host; $('user').value = u.searchParams.get('username'); $('pass').value = u.searchParams.get('password');
+    $('m3u').value = ''; $('isxt').hidden = true; form('xtream');
+    say('Réglages Xtream remplis à partir de l’adresse de la liste. Testez, puis ajoutez.', 'ok');
+  };
+  $('test').onclick = function () {
+    var miss = ready(); if (miss) { say(miss, 'bad'); return; }
+    var b = this; b.disabled = true; say(S.type === 'm3u' ? 'Lecture de la liste…' : 'Connexion…');
+    api('POST', '/api/pair/test', { c: code, admin: S.admin, xtream: sub() }).then(function (r) {
+      if (!r.ok) { say('Refusé : ' + r.error, 'bad'); return; }
+      if (r.m3u) say('Liste lue : ' + r.m3u.live + ' chaînes, ' + r.m3u.vod + ' films, ' + r.m3u.series + ' séries.', 'ok');
+      else say('Connexion réussie' + (r.status ? ' · ' + r.status : '') + (r.exp ? ' · expire le ' + new Date(r.exp * 1000).toLocaleDateString('fr-FR') : '') +
+               (r.max ? ' · ' + (r.active || 0) + '/' + r.max + ' connexions' : '') + '.', 'ok');
+    }).catch(function (e) { if (!fail(e)) say(e.message, 'bad'); }).then(function () { b.disabled = false; });
+  };
+  $('add').onclick = function () {
+    var miss = ready(); if (miss) { say(miss, 'bad'); return; }
+    var b = this; b.disabled = true; say('Enregistrement…');
+    api('POST', '/api/pair/add', { c: code, admin: S.admin, xtream: sub() }).then(function (r) {
+      $('dtitle').textContent = '« ' + r.name + ' » ajouté'; show('s-done');
+    }).catch(function (e) { if (!fail(e)) say(e.message, 'bad'); b.disabled = false; });
+  };
+  hello();
+})();
+</script>
+</body>
+</html>

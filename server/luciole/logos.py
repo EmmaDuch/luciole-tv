@@ -108,7 +108,7 @@ def _maxchannel(img):
     return ImageChops.lighter(ImageChops.lighter(r, g), b)
 
 
-def process(img, size, tight=False):
+def process(img, size, tight=False, tint=None):
     """Image PIL quelconque -> carré RGBA de size × size.
     tight : pas de carré, le logo seul au plus près (au plus size de large ou de haut),
     pour l'afficher en grand là où sa forme compte (barre du direct)."""
@@ -119,7 +119,7 @@ def process(img, size, tight=False):
         rgb = img.convert("RGB")
         if max(rgb.size) > WORK:
             rgb.thumbnail((WORK, WORK), Image.LANCZOS)
-        bg = _uniform_dark_bg(rgb)
+        bg = _uniform_bg(rgb) if tint else _uniform_dark_bg(rgb)
         work = _remove_bg(rgb, bg) if bg else rgb.convert("RGBA")
     # rognage au plus près de ce qui est visible
     box = work.getchannel("A").point(lambda v: 255 if v > 16 else 0).getbbox()
@@ -128,12 +128,19 @@ def process(img, size, tight=False):
     w, h = work.size
     if not w or not h:
         return Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    if tint:
+        work = mono(work, tint)
+        box = work.getchannel("A").point(lambda v: 255 if v > 16 else 0).getbbox()
+        if box:
+            work = work.crop(box)
+        w, h = work.size
+    dark = (lambda im: False) if tint else _too_dark      # couleur du thème : jamais de plaque claire
     if tight:
         if max(w, h) > size:
             work = work.resize((max(1, round(w * size / max(w, h))), max(1, round(h * size / max(w, h)))), Image.LANCZOS)
-        pad = max(2, max(work.size) // 40) if _too_dark(work) else 2
+        pad = max(2, max(work.size) // 40) if dark(work) else 2
         out = Image.new("RGBA", (work.width + 2 * pad, work.height + 2 * pad), (0, 0, 0, 0))
-        if _too_dark(work):
+        if dark(work):
             ImageDraw.Draw(out).rounded_rectangle((0, 0, out.width - 1, out.height - 1), radius=pad * 2,
                                                   fill=(232, 236, 242, 255))
         layer = Image.new("RGBA", out.size, (0, 0, 0, 0))
@@ -143,7 +150,7 @@ def process(img, size, tight=False):
     nw, nh = max(1, round(w * scale)), max(1, round(h * scale))
     work = work.resize((nw, nh), Image.LANCZOS)
     canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    if _too_dark(work):
+    if dark(work):
         pad = max(2, size // 14)
         plate = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         ImageDraw.Draw(plate).rounded_rectangle(
@@ -153,6 +160,90 @@ def process(img, size, tight=False):
     layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     layer.paste(work, ((size - nw) // 2, (size - nh) // 2))
     return Image.alpha_composite(canvas, layer)
+
+
+def _uniform_bg(img):
+    """Couleur du fond si le pourtour est uniforme, clair ou sombre (logos « couleur du thème »)."""
+    pts, cols = _border(img)
+    if not cols:
+        return None
+    med = tuple(sorted(c[i] for c in cols)[len(cols) // 2] for i in range(3))
+    close = sum(1 for c in cols if max(abs(c[i] - med[i]) for i in range(3)) <= TOL)
+    return med if close >= 0.85 * len(cols) else None
+
+
+def _otsu(hist):
+    """Seuil qui sépare le mieux deux tons (méthode d'Otsu) ; hist : 256 cases."""
+    total = sum(hist)
+    if not total:
+        return 128, 0.0
+    s_all = sum(i * h for i, h in enumerate(hist))
+    w0 = s0 = 0
+    best, t_best = -1.0, 128
+    for t in range(256):
+        w0 += hist[t]
+        if not w0 or w0 == total:
+            continue
+        s0 += t * hist[t]
+        m0, m1 = s0 / w0, (s_all - s0) / (total - w0)
+        v = w0 * (total - w0) * (m0 - m1) ** 2
+        if v > best:
+            best, t_best = v, t
+    return t_best, best
+
+
+def mono(img, color):
+    """Logo d'une seule couleur (celle du thème), sur fond transparent.
+
+    img : RGBA déjà traité par process() (fond sombre retiré, rogné, centré).
+    - un seul ton (logo dessiné d'une couleur) : tout ce qui est visible prend la couleur ;
+    - deux tons bien distincts (lettres claires sur une forme pleine, par exemple) : la forme prend la
+      couleur et l'autre ton devient une découpe transparente, pour que le logo reste lisible.
+    Le ton « forme » est celui qui touche le plus le contour du logo. Les bords restent adoucis.
+    """
+    img = img.convert("RGBA")
+    alpha = img.getchannel("A")
+    solid = alpha.point(lambda v: 255 if v > 128 else 0)
+    if not solid.getbbox():
+        return Image.new("RGBA", img.size, color + (0,))
+    # « ton » d'un pixel : clarté et absence de couleur mêlées, pour séparer aussi un blanc d'un jaune vif
+    # (TV blanc sur pastille jaune), pas seulement le clair du foncé
+    rgb = img.convert("RGB")
+    sat = rgb.convert("HSV").getchannel(1)
+    lum = ImageChops.add(rgb.convert("L").point(lambda v: v // 2), ImageChops.invert(sat).point(lambda v: v // 2))
+    hist = lum.histogram(mask=solid)
+    t, _var = _otsu(hist)
+    n = sum(hist)
+    lo_n = sum(hist[:t + 1])
+    hi_n = n - lo_n
+    mean_lo = sum(i * hist[i] for i in range(t + 1)) / max(1, lo_n)
+    mean_hi = sum(i * hist[i] for i in range(t + 1, 256)) / max(1, hi_n)
+    weight = None
+    if min(lo_n, hi_n) >= 0.03 * n and mean_hi - mean_lo >= 70:
+        # pourtour du logo : pixels pleins qui touchent le transparent
+        # (bordure transparente ajoutée : un logo rogné au ras touche le bord de l'image)
+        pad = Image.new("L", (solid.width + 4, solid.height + 4), 0)
+        pad.paste(solid, (2, 2))
+        edge = ImageChops.subtract(pad, pad.filter(ImageFilter.MinFilter(3))).crop((2, 2, solid.width + 2, solid.height + 2))
+        eh = lum.histogram(mask=edge)
+        e_lo, e_hi = sum(eh[:t + 1]), sum(eh[t + 1:])
+        keep_hi = e_hi >= e_lo
+        # découpe seulement si l'autre ton est À L'INTÉRIEUR de la forme (lettres dans un cadre) ;
+        # deux éléments posés côte à côte sur le transparent (texte et pastille) restent pleins tous les deux
+        r_fill = (e_hi / max(1, hi_n)) if keep_hi else (e_lo / max(1, lo_n))
+        r_other = (e_lo / max(1, lo_n)) if keep_hi else (e_hi / max(1, hi_n))
+        inside = r_other < 0.35 * r_fill
+        ramp = 22
+        if not inside:
+            weight = None
+        elif keep_hi:
+            weight = lum.point(lambda v: max(0, min(255, int((v - (t - ramp)) * 255 / (2 * ramp)))))
+        else:
+            weight = lum.point(lambda v: max(0, min(255, int(((t + ramp) - v) * 255 / (2 * ramp)))))
+    a = ImageChops.multiply(alpha, weight) if weight is not None else alpha
+    out = Image.new("RGBA", img.size, color + (0,))
+    out.putalpha(a)
+    return out
 
 
 def _too_dark(img):

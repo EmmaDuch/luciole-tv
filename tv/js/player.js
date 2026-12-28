@@ -34,6 +34,12 @@ var Player = {
     opts = opts || {};
     this.stop();
     this.url = url; this.cb = opts; this.posSec = 0; this.durationSec = 0;
+    // remix : la lecture occupe l'abonnement ; le serveur met ses téléchargements en pause tant qu'elle bat
+    if (opts.beat) {
+      var b = opts.beat;
+      this.beatId = b;
+      this.beatT = setInterval(function () { API.get('/api/beat?b=' + encodeURIComponent(b)).catch(function () {}); }, 60000);
+    }
     this.rect = opts.rect || { x: 0, y: 0, w: 1920, h: 1080 };
     $('#video-layer').style.display = '';
     this.state = 'loading';
@@ -59,7 +65,8 @@ var Player = {
           // tampon : plus long = démarrage et zapping plus lents, mais moins de coupures sur un flux irrégulier
           var buf = opts.buffer || 3;
           try { av.setBufferingParam('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', buf); } catch (e) { /* optionnel */ }
-          try { av.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', Math.max(5, buf + 2)); } catch (e) { /* optionnel */ }
+          // tampon minimal (1 s) : la reprise après une coupure garde un peu de marge, pour ne pas hacher
+          try { av.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', buf <= 1 ? 3 : Math.max(5, buf + 2)); } catch (e) { /* optionnel */ }
         }
         // certains flux ne rappellent jamais prepareAsync : on abandonne au bout de 25 s
         var myUrl = url;
@@ -140,6 +147,10 @@ var Player = {
   duration: function () { return this.durationSec; },
 
   stop: function () {
+    if (this.beatT) {
+      clearInterval(this.beatT); this.beatT = null;
+      API.get('/api/beat?stop=1&b=' + encodeURIComponent(this.beatId)).catch(function () {});
+    }
     clearTimeout(this.prepareTimer);
     this.url = ''; this.state = 'idle'; this.cb = {};
     this.showSubtitle('', 0);
@@ -234,7 +245,13 @@ var Player = {
   showSubtitle: function (text, ms) {
     var box = $('#subtitles'); if (!box) return;
     clearTimeout(this.subTimer);
-    box.textContent = (text || '').replace(/<[^>]+>/g, '');
+    // remix 132 : les sous-titres SRT ou ASS peuvent contenir des balises de mise en forme ASS ({\an8}, {\i1}…)
+    // que la TV transmet telles quelles. On les retire ; {\an7}, {\an8} ou {\an9} placent le texte en haut de l'image.
+    var t = String(text || '');
+    var pos = /\{[^}]*\\an?([0-9])[^}]*\}/.exec(t);
+    box.classList.toggle('top', !!pos && pos[1] >= '7' && pos[1] <= '9');
+    box.textContent = t.replace(/\{\\[^}]*\}/g, '').replace(/\\[Nn]/g, '\n').replace(/\\h/g, ' ')
+      .replace(/<[^>]+>/g, '').replace(/^\s+|\s+$/g, '');
     if (text && ms) this.subTimer = setTimeout(function () { box.textContent = ''; }, ms);
   },
 

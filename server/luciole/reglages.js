@@ -27,6 +27,16 @@
     else i.style.visibility = 'hidden';
     return i;
   }
+  /* logo cliquable : ouvre le choix du logo (remplace l'ancien bouton « Logo ») */
+  function logoEdit(c) {
+    var b = mk('button', 'chlogo-btn' + (c.logo ? '' : ' none'));
+    b.type = 'button'; b.title = tr('Changer le logo'); b.setAttribute('aria-label', tr('Changer le logo de {n}', { n: c.name }));
+    var i = logoNode(c); i.style.visibility = '';
+    if (!c.logo) i.removeAttribute('src');
+    b.append(i, mk('span', 'pen', '✎'));
+    b.onclick = function (e) { e.stopPropagation(); editLogo(c); };
+    return b;
+  }
   function posterNode(c) {
     var i = mk('img', 'poster-mini'); i.alt = ''; i.loading = 'lazy';
     if (c.poster) { i.src = img(c.poster); i.onerror = function () { i.style.visibility = 'hidden'; }; }
@@ -45,6 +55,7 @@
     var b = mk('span', 'srcb', p.letter); b.style.background = p.color; b.title = p.name;
     return b;
   }
+  function provName(src) { return (provBy[src] && provBy[src].name) || ''; }
   function srcPrefix(c) {
     var p = provs.length > 1 && c.src && provBy[c.src];
     return p ? '[' + p.letter + '] ' : '';
@@ -72,6 +83,7 @@
     $(p + '-title').textContent = title;
     $(p + '-body').textContent = '';
     $(p + '-ok').textContent = okLabel || tr('Valider');
+    $(p + '-ok').style.display = '';
     var ctx = buildBody($(p + '-body'));
     d.showModal();
     var first = $(p + '-body').querySelector('input, select, button');
@@ -230,7 +242,7 @@
       var st = (a.status || '').toLowerCase();
       row(tr('État'), st === 'active' ? tr('actif') : (a.status || '?'), st === 'active' ? 'state-ok' : 'state-bad');
       if (a.expires) {
-        var cls = a.days_left <= 7 ? 'state-bad' : (a.days_left <= 30 ? 'state-warn' : 'state-ok');
+        var cls = a.days_left <= 7 ? 'sub-bad' : (a.days_left <= 30 ? 'sub-warn' : 'sub-ok');   // couleur du thème, puis orange, puis rouge
         row(tr('Expire le'), day(a.expires));
         row(tr('Jours restants'), tr(a.days_left > 1 ? '{n} jours' : '{n} jour', { n: a.days_left }), cls);
       } else row(tr('Expire le'), tr('sans date d’expiration'));
@@ -390,7 +402,11 @@
       var n = mk('button', 'name link'); n.style.cssText = 'text-align:left;color:inherit;padding:0;font-size:16px';
       n.append(document.createTextNode(b.name));
       n.onclick = function () { curBq = b.bouquet; renderBouquets(); loadBqChannels(); };
-      top.append(n, mk('span', 'count', b.count + ' ' + (bqKind === 'live' ? tr('ch.') : '')));
+      if (b.follow) {
+        var ft = mk('span', 'tag fus', tr('fusion'));
+        ft.title = tr('Suit {n} catégorie(s), mis à jour à chaque synchro', { n: b.follow.cats.length });
+        top.append(n, ft, mk('span', 'count', b.count + ' ' + (bqKind === 'live' ? tr('ch.') : '')));
+      } else top.append(n, mk('span', 'count', b.count + ' ' + (bqKind === 'live' ? tr('ch.') : '')));
       li.append(top);
       var acts = mk('div', 'acts'); li.append(acts);
       var up = mk('button', 'link', '▲'); up.title = tr('Monter'); up.disabled = i === 0;
@@ -409,7 +425,10 @@
           return api('DELETE', '/api/bouquets?id=' + b.bouquet).then(function () { curBq = null; loadBouquets(); });
         }, tr('Supprimer'));
       };
-      acts.append(up, dn, rn, lockButton(bqKind, 'b' + b.bouquet, renderBouquets), del);
+      var rl = mk('button', 'link', b.follow ? tr('Règle') : tr('Fusionner…'));
+      rl.title = b.follow ? tr('Catégories suivies, doublons, ordre') : tr('Faire suivre à ce bouquet des catégories des fournisseurs');
+      rl.onclick = function () { followDialog(b); };
+      acts.append(up, dn, rn, rl, lockButton(bqKind, 'b' + b.bouquet, renderBouquets), del);
       ul.append(li);
     });
   }
@@ -429,7 +448,9 @@
     $('bq-renum').disabled = !b || bqKind !== 'live';
     $('bq-renum').classList.toggle('hidden', bqKind !== 'live');
     $('bq-add').textContent = tr('Ajouter des {u}', { u: bqUnit() });
-    $('bq-hint').textContent = bqKind === 'live'
+    $('bq-hint').textContent = b && b.follow
+      ? tr('Bouquet fusionné, refait à chaque synchro. Ce que vous retirez reste retiré, ce que vous ajoutez reste. Glisser une ligne garde votre ordre.')
+      : bqKind === 'live'
       ? tr("Glissez les lignes pour changer l'ordre. Cet ordre sert aussi à la renumérotation.")
       : tr("Glissez les lignes pour changer l'ordre d'affichage sur la TV.");
     if (!b) { ul.append(mk('li', 'empty', tr('Créez un bouquet pour commencer.'))); $('bq-sum').textContent = ''; return; }
@@ -448,13 +469,20 @@
             return api('POST', '/api/bouquets/number', { id: curBq, chan: c.id, num: v.trim() }).then(loadBqChannels);
           });
         };
-        li.append(num, srcNode(c), logoNode(c));
+        li.append(num, srcNode(c), logoEdit(c));
       }
       else li.append(posterNode(c));
       var n = mk('span', 'name'); n.append(document.createTextNode(c.name));
       if (c.orig_name && c.orig_name !== c.name) n.append(mk('small', '', tr('Fournisseur : {n}', { n: c.orig_name })));
       li.append(n);
       if (bqKind === 'live') tags(c).forEach(function (t) { li.append(t); });
+      if (bqKind === 'live') {
+        // sources de secours : la même chaîne chez l'autre fournisseur ou dans une autre qualité
+        var sb = mk('button', 'link bk-btn' + (c.backups ? ' on' : ''), c.backups ? tr('Secours ({n})', { n: c.backups }) : tr('+ Secours'));
+        sb.title = tr('Sources de secours : la TV y passe toute seule si la chaîne coupe');
+        sb.onclick = function (e) { e.stopPropagation(); editBackups(c); };
+        li.append(sb);
+      }
       var rm = mk('button', 'link', tr('Retirer')); rm.style.color = '#FF9DA1';
       rm.onclick = function () {
         api('POST', '/api/bouquets/remove', { id: curBq, channels: [c.id] }).then(function () { loadBouquets(true); });
@@ -463,6 +491,69 @@
       ul.append(li);
     });
 
+  }
+  /* ---------- sources de secours d'une chaîne ---------- */
+  function editBackups(c) {
+    var st = { list: [], sugg: [], main: null };
+    function srcLine(x) {
+      return x.name + (x.provider ? ' · ' + x.provider : '') + (x.quality ? ' · ' + x.quality : '');
+    }
+    dialog(tr('Sources de {n}', { n: c.name }), function (box) {
+      box.classList.add('bk-dlg');
+      box.append(mk('p', 'help', tr('La TV démarre sur la première source. Si l’image se coupe, se fige ou se répète, elle passe toute seule à la suivante. Une source qui a coupé {n} fois dans la journée passe en dernier.', { n: 3 })));
+      var cur = mk('ol', 'bk-list'), sug = mk('ul', 'bk-list sugg');
+      box.append(mk('label', 'lbl', tr('Ordre des sources')), cur, mk('label', 'lbl', tr('Même chaîne trouvée ailleurs')), sug);
+      var srch = mk('input', 'edit w100'); srch.placeholder = tr('Chercher une autre chaîne…');
+      var res = mk('ul', 'bk-list sugg');
+      box.append(srch, res);
+      function draw() {
+        cur.textContent = ''; sug.textContent = '';
+        var main = mk('li', 'main'); main.append(mk('span', 'nm', srcLine(st.main)), mk('span', 'tag', tr('principale')));
+        if (st.main.fails) main.append(mk('span', 'fails', tr('{n} coupure(s) aujourd’hui', { n: st.main.fails })));
+        cur.append(main);
+        st.list.forEach(function (x, i) {
+          var li = mk('li'); li.append(mk('span', 'nm', srcLine(x)));
+          if (x.fails) li.append(mk('span', 'fails', tr('{n} coupure(s) aujourd’hui', { n: x.fails })));
+          var up = mk('button', 'link', '↑'), dn = mk('button', 'link', '↓'), rm = mk('button', 'link', '✕');
+          up.disabled = !i; dn.disabled = i === st.list.length - 1; rm.style.color = '#FF9DA1';
+          up.onclick = function () { st.list.splice(i - 1, 0, st.list.splice(i, 1)[0]); draw(); };
+          dn.onclick = function () { st.list.splice(i + 1, 0, st.list.splice(i, 1)[0]); draw(); };
+          rm.onclick = function () { st.sugg.unshift(st.list.splice(i, 1)[0]); draw(); };
+          li.append(up, dn, rm); cur.append(li);
+        });
+        if (!st.list.length) cur.append(mk('li', 'empty', tr('Pas encore de source de secours.')));
+        st.sugg.forEach(function (x, i) {
+          var li = mk('li'), add = mk('button', 'btn small', tr('Ajouter'));
+          add.onclick = function () { st.list.push(st.sugg.splice(i, 1)[0]); draw(); };
+          li.append(mk('span', 'nm', srcLine(x)), add); sug.append(li);
+        });
+        if (!st.sugg.length) sug.append(mk('li', 'empty', tr('Aucune autre chaîne du même nom.')));
+      }
+      var t = null;
+      srch.oninput = function () {
+        clearTimeout(t);
+        t = setTimeout(function () {
+          var v = srch.value.trim(); res.textContent = '';
+          if (v.length < 2) return;
+          api('GET', '/api/channels/admin?q=' + encodeURIComponent(v)).then(function (d) {
+            var taken = [c.id].concat(st.list.map(function (x) { return x.id; }));
+            (d.channels || d || []).filter(function (x) { return taken.indexOf(x.id) < 0; }).slice(0, 12).forEach(function (x) {
+              var li = mk('li'), add = mk('button', 'btn small', tr('Ajouter'));
+              var item = { id: x.id, name: x.name, provider: provName(x.src), quality: x.quality || '', fails: 0 };
+              add.onclick = function () { st.list.push(item); li.remove(); draw(); };
+              li.append(mk('span', 'nm', srcLine(item)), add); res.append(li);
+            });
+          });
+        }, 300);
+      };
+      cur.append(mk('li', 'empty', tr('Chargement…')));
+      api('GET', '/api/live/sources?id=' + c.id).then(function (d) {
+        st.main = d.main; st.list = d.sources || []; st.sugg = d.suggest || []; draw();
+      }).catch(function (e) { cur.textContent = e.message; });
+      return null;
+    }, function () {
+      return api('POST', '/api/live/sources', { id: c.id, alts: st.list.map(function (x) { return x.id; }) }).then(loadBqChannels);
+    }, tr('Enregistrer'));
   }
   makeSortable($('bqchans'), function () {
     var ids = Array.prototype.map.call($('bqchans').children, function (li, i) { return bqChans[i] && bqChans[i].id; });
@@ -492,26 +583,192 @@
         .then(function (r) { curBq = r.id; return loadBouquets(true); });
     }, tr('Créer'));
   };
-  $('bq-from-cat').onclick = function () {
-    api('GET', '/api/categories?all=1&kind=' + bqKind).then(function (d) {
-      var provider = d.filter(function (c) { return !c.own; });
-      dialog(tr('Créer depuis une catégorie du fournisseur'), function (box) {
-        box.append(mk('label', 'lbl', tr('Catégorie')));
-        var sel = mk('select', 'w100');
-        provider.forEach(function (c) { var o = mk('option', '', srcPrefix(c) + c.name + ' (' + c.count + ')'); o.value = c.id; sel.append(o); });
-        box.append(sel);
-        box.append(mk('label', 'lbl', tr('Nom du bouquet')));
-        var i = mk('input', 'edit w100'); i.type = 'text';
-        i.value = provider.length ? provider[0].name : '';
-        sel.onchange = function () { i.value = provider.filter(function (c) { return c.id === sel.value; })[0].name; };
-        box.append(i);
-        return { sel: sel, i: i };
+  /* ---------- bouquets fusionnés : des catégories de un ou plusieurs fournisseurs, suivies à chaque synchro ---------- */
+  function followDialog(b) {
+    var editing = !!b;
+    Promise.all([api('GET', '/api/categories?all=1&kind=' + bqKind),
+                 editing ? api('GET', '/api/bouquets/rule?id=' + b.bouquet) : Promise.resolve(null),
+                 provs.length ? Promise.resolve(null) : api('GET', '/api/providers')]).then(function (res) {
+      if (res[2]) setProviders(res[2].providers);
+      var provider = res[0].filter(function (c) { return !c.own; });
+      var info = res[1], rule = (info && info.follow) || null;
+      var byId = {}; provider.forEach(function (c) { byId[c.id] = c; });
+      var st = { cats: rule ? rule.cats.slice() : [] };
+      // une catégorie de la règle disparue chez le fournisseur reste affichée (elle peut revenir)
+      if (info) info.cats.forEach(function (c) { if (!byId[c.id]) byId[c.id] = { id: c.id, name: c.name || tr('(catégorie disparue)'), src: c.src, count: 0, gone: true }; });
+      var title = editing ? tr('Règle de « {n} »', { n: b.name })
+                          : (bqKind === 'live' ? tr('Bouquet depuis des catégories') : tr('Bouquet depuis des catégories'));
+      dialog(title, function (box) {
+        $('dlg').classList.add('wide');
+        box.classList.add('fus-dlg');
+        var name = null;
+        if (!editing) {
+          box.append(mk('label', 'lbl', tr('Nom du bouquet')));
+          name = mk('input', 'edit w100'); name.type = 'text'; box.append(name);
+        }
+        var cols = mk('div', 'fus-cols'); box.append(cols);
+        var left = mk('div', 'fus-col'), right = mk('div', 'fus-col');
+        cols.append(left, right);
+        left.append(mk('label', 'lbl', tr('Catégories des fournisseurs')));
+        var q = mk('input', 'edit w100'); q.type = 'search'; q.placeholder = tr('Filtrer (ex. nouveau, policier)…');
+        var list = mk('ul', 'bk-list fus-list');
+        left.append(q, list);
+        right.append(mk('label', 'lbl', tr('Réunies dans ce bouquet')));
+        var chosen = mk('ol', 'bk-list fus-list'); right.append(chosen);
+
+        var follow = null;
+        if (!editing) {
+          var fl = mk('label', 'chk'); follow = mk('input'); follow.type = 'checkbox'; follow.checked = true;
+          fl.append(follow, mk('span', '', tr('Suivre les mises à jour : à chaque synchro, ce que le fournisseur ajoute arrive et ce qu’il retire disparaît')));
+          box.append(fl);
+        }
+        var opts = mk('div', 'fus-opts'); box.append(opts);
+        var dl = mk('label', 'chk'), dedupe = mk('input'); dedupe.type = 'checkbox';
+        dedupe.checked = rule ? rule.dedupe : true;
+        dl.append(dedupe, mk('span', '', bqKind === 'live' ? tr('Une même chaîne une seule fois (FHD, HD, SD ou chez l’autre fournisseur)')
+                                                           : tr('Un même titre une seule fois (chez les deux fournisseurs ou en plusieurs qualités)')));
+        opts.append(dl);
+        var row = mk('div', 'fus-row'); opts.append(row);
+        var g1 = mk('div', ''), g2 = mk('div', '');
+        g1.append(mk('label', 'lbl', tr('En cas de doublon, garder')));
+        var prefer = mk('select', 'w100');
+        [['quality', tr('La meilleure qualité (FHD d’abord)')]].concat(provs.map(function (p) {
+          return ['src:' + p.src, tr('Celui de {p} d’abord', { p: p.name })];
+        })).forEach(function (o) { var e = mk('option', '', o[1]); e.value = o[0]; prefer.append(e); });
+        prefer.value = rule ? rule.prefer : 'quality';
+        if (!prefer.value) prefer.value = 'quality';
+        g1.append(prefer);
+        g2.append(mk('label', 'lbl', tr('Ordre')));
+        var ord = mk('select', 'w100');
+        var ORD = bqKind === 'live'
+          ? [['provider', tr('Ordre des catégories, puis numéros')], ['new', tr('Par numéro')], ['alpha', tr('Alphabétique')]]
+          : [['new', tr('Les plus récents d’abord')], ['provider', tr('Ordre du fournisseur')], ['alpha', tr('Alphabétique')]];
+        if (rule && rule.ord === 'manual') ORD.push(['manual', tr('Mon ordre (fait à la main, les nouveautés en tête)')]);
+        ORD.forEach(function (o) { var e = mk('option', '', o[1]); e.value = o[0]; ord.append(e); });
+        ord.value = rule ? rule.ord : ORD[0][0];
+        g2.append(ord);
+        row.append(g1, g2);
+        var lang = null;
+        if (bqKind !== 'live') {
+          // séparer les versions françaises des VOST (lu dans le nom du titre : « (VOST) », « VOSTFR », « [VO] »…)
+          var g3 = mk('div', 'fus-lang');
+          g3.append(mk('label', 'lbl', tr('Versions')));
+          lang = mk('select', 'w100');
+          [['all', tr('Toutes (françaises et VOST)')], ['fr', tr('Françaises seulement (sans les VOST)')],
+           ['vost', tr('VOST seulement')]].forEach(function (o) { var e = mk('option', '', o[1]); e.value = o[0]; lang.append(e); });
+          lang.value = (rule && rule.lang) || 'all';
+          g3.append(lang);
+          opts.append(g3);
+        }
+        var backup = null;
+        if (bqKind === 'live') {
+          var bl = mk('label', 'chk'); backup = mk('input'); backup.type = 'checkbox';
+          backup.checked = rule ? rule.backup : true;
+          bl.append(backup, mk('span', '', tr('Les doublons écartés deviennent les sources de secours de la chaîne gardée (sauf si vous avez déjà choisi ses sources)')));
+          opts.append(bl);
+        }
+        var sum = mk('p', 'summary fus-sum'); box.append(sum);
+
+        if (info && info.excluded.length) {
+          box.append(mk('label', 'lbl', tr('Retirés à la main ({n}) : ils ne reviennent pas aux mises à jour', { n: info.excluded.length })));
+          var ex = mk('ul', 'bk-list');
+          info.excluded.forEach(function (x) {
+            var li = mk('li'), back = mk('button', 'btn small', tr('Remettre'));
+            back.onclick = function () {
+              api('POST', '/api/bouquets/restore', { id: b.bouquet, keys: [x.key] }).then(function () { li.remove(); loadBouquets(true); });
+            };
+            li.append(mk('span', 'nm', x.name), back); ex.append(li);
+          });
+          box.append(ex);
+        }
+        if (editing) {
+          var stop = mk('button', 'link', tr('Ne plus suivre (garder le contenu actuel tel quel)'));
+          stop.style.color = '#FF9DA1';
+          stop.onclick = function () {
+            api('POST', '/api/bouquets/rule', { id: b.bouquet, follow: null }).then(function () { $('dlg').close(); loadBouquets(true); });
+          };
+          box.append(stop);
+        }
+
+        // la catégorie, son fournisseur (pastille et nom) et son nombre de titres
+        function line(c) {
+          var w = mk('span', 'nm');
+          if (provs.length > 1) w.append(srcNode(c));
+          w.append(document.createTextNode(' ' + c.name));
+          var ex = [];
+          if (provs.length > 1 && provName(c.src)) ex.push(provName(c.src));
+          if (!c.gone) ex.push(String(c.count));
+          if (ex.length) w.append(mk('small', 'fus-meta', ' · ' + ex.join(' · ')));
+          return w;
+        }
+        function drawList() {
+          var v = (q.value || '').trim().toLowerCase();
+          list.textContent = '';
+          provider.filter(function (c) { return st.cats.indexOf(c.id) < 0 && (!v || (c.name + ' ' + provName(c.src)).toLowerCase().indexOf(v) >= 0); })
+            .forEach(function (c) {
+              var li = mk('li'), add = mk('button', 'btn small', tr('Ajouter'));
+              add.onclick = function () {
+                st.cats.push(c.id);
+                if (name && !name.value.trim()) name.value = c.name.replace(/^\s*[A-Z]{2,3}\s*[|:-]\s*/, '');
+                draw();
+              };
+              li.append(line(c), add); list.append(li);
+            });
+          if (!list.children.length) list.append(mk('li', 'empty', tr('Aucune catégorie.')));
+        }
+        function drawChosen() {
+          chosen.textContent = '';
+          st.cats.forEach(function (id, i) {
+            var c = byId[id] || { id: id, name: id, count: 0 };
+            var li = mk('li'); li.append(line(c));
+            var up = mk('button', 'link', '↑'), rm = mk('button', 'link', '✕');
+            up.disabled = !i; rm.style.color = '#FF9DA1';
+            up.title = tr('Monter');
+            up.onclick = function () { st.cats.splice(i - 1, 0, st.cats.splice(i, 1)[0]); draw(); };
+            rm.onclick = function () { st.cats.splice(i, 1); draw(); };
+            li.append(up, rm); chosen.append(li);
+          });
+          if (!st.cats.length) chosen.append(mk('li', 'empty', tr('Ajoutez une ou plusieurs catégories, de n’importe quel fournisseur.')));
+        }
+        var pt = null;
+        function preview() {
+          clearTimeout(pt);
+          var on = !follow || follow.checked;
+          opts.style.display = on ? '' : 'none';
+          if (!st.cats.length) { sum.textContent = ''; return; }
+          if (!on) {
+            var n = st.cats.reduce(function (a, id) { return a + ((byId[id] && byId[id].count) || 0); }, 0);
+            sum.textContent = tr('Copie unique : {n} {u}, qui ne bougeront plus.', { n: n, u: bqUnit() });
+            return;
+          }
+          sum.textContent = tr('Calcul…');
+          pt = setTimeout(function () {
+            api('POST', '/api/bouquets/preview', { kind: bqKind, follow: ctxRule(), id: editing ? b.bouquet : 0 }).then(function (r) {
+              sum.textContent = r.dups
+                ? tr('{n} {u} · {d} doublon(s) écarté(s) sur {t}', { n: r.count, u: bqUnit(), d: r.dups, t: r.total })
+                : tr('{n} {u}, aucun doublon', { n: r.count, u: bqUnit() });
+            }).catch(function (e) { sum.textContent = e.message; });
+          }, 250);
+        }
+        function ctxRule() {
+          return { cats: st.cats, dedupe: dedupe.checked, prefer: prefer.value, ord: ord.value, backup: backup ? backup.checked : true,
+                   lang: lang ? lang.value : 'all' };
+        }
+        function draw() { drawList(); drawChosen(); preview(); }
+        q.oninput = drawList;
+        [dedupe, prefer, ord, backup, follow, lang].forEach(function (e) { if (e) e.onchange = preview; });
+        draw();
+        return { name: name, follow: follow, rule: ctxRule };
       }, function (c) {
-        return api('POST', '/api/bouquets/create', { name: c.i.value.trim(), cats: [c.sel.value], kind: bqKind })
-          .then(function (r) { curBq = r.id; return loadBouquets(true); });
-      }, tr('Créer'));
-    });
-  };
+        if (!st.cats.length) return Promise.reject(new Error(tr('Choisissez au moins une catégorie.')));
+        if (editing) return api('POST', '/api/bouquets/rule', { id: b.bouquet, follow: c.rule() }).then(function () { return loadBouquets(true); });
+        var nm = c.name.value.trim() || (byId[st.cats[0]] && byId[st.cats[0]].name) || tr('Nouveau bouquet');
+        var body = c.follow.checked ? { name: nm, kind: bqKind, follow: c.rule() } : { name: nm, kind: bqKind, cats: st.cats };
+        return api('POST', '/api/bouquets/create', body).then(function (r) { curBq = r.id; return loadBouquets(true); });
+      }, editing ? tr('Enregistrer') : tr('Créer'));
+    }).catch(fail('bq-sum'));
+  }
+  $('bq-from-cat').onclick = function () { followDialog(null); };
   $('bq-renum').onclick = function () {
     dialog(tr('Renuméroter « {n} »', { n: $('bq-title').textContent }), function (box) {
       box.append(mk('p', 'help', tr('Les chaînes du bouquet sont numérotées dans leur ordre actuel, pour ce bouquet.')));
@@ -547,7 +804,7 @@
           var url = bqKind === 'live'
             ? '/api/channels/admin?cat=' + encodeURIComponent(sel.value || 'all') + '&q=' + encodeURIComponent(q.value)
             : (sel.value && sel.value !== 'all'
-                ? '/api/' + (bqKind === 'vod' ? 'vod' : 'series') + '?cat=' + encodeURIComponent(sel.value) + '&limit=200&sort=nom'
+                ? '/api/' + (bqKind === 'vod' ? 'vod' : 'series') + '?cat=' + encodeURIComponent(sel.value) + '&limit=200&sort=server&admin=1'
                 : '/api/search?q=' + encodeURIComponent(q.value));
           api('GET', url).then(function (res) {
             var list = bqKind === 'live' ? res
@@ -622,13 +879,10 @@
       wrap.append(name, mk('span', 'orig', c.manual ? tr('Ajoutée à la main · n° {n} · {o}', { n: c.orig_num, o: c.orig_name })
         : tr('Fournisseur : n° {n} · {o}', { n: c.orig_num, o: c.orig_name }) + (c.cat_name ? ' · ' + c.cat_name : '')));
       var state = mk('span', 'ok', '');
-      li.append(srcNode(c), logoNode(c), num, wrap);
+      li.append(srcNode(c), logoEdit(c), num, wrap);
       tags(c).forEach(function (t) { li.append(t); });
       if (c.epg) { var e = mk('span', 'tag epg', tr('Guide')); e.title = c.epg; li.append(e); }
       li.append(state);
-      var lg = mk('button', 'btn small', tr('Logo'));
-      lg.onclick = function () { editLogo(c); };
-      li.append(lg);
       if (c.manual) {
         var lk = mk('button', 'link', tr('Lien'));
         lk.onclick = function () { editManualUrl(c); };
@@ -909,9 +1163,18 @@
           var chosen = null;
           setTimeout(function () {
             dialog(tr('Choisir la fiche'), function (box) {
+              box.append(mk('p', 'help', tr('Cliquez sur le bon titre.')));
               d.results.forEach(function (r) {
                 var b = mk('button', 'btn wide', (r.title || '') + (r.year ? ' (' + r.year + ')' : ''));
-                b.onclick = function () { chosen = r.id; $('dlg-ok').click(); };
+                b.onclick = function () {
+                  if (chosen) return;
+                  chosen = r.id;
+                  // on montre que le choix est pris en compte pendant que la fiche s'enregistre
+                  [].forEach.call(box.querySelectorAll('button'), function (x) { x.disabled = true; });
+                  b.textContent = tr('Enregistrement de « {t} »…', { t: (r.title || '') + (r.year ? ' (' + r.year + ')' : '') });
+                  b.classList.add('main');
+                  $('dlg-ok').click();
+                };
                 if (r.plot) b.title = r.plot;
                 box.append(b);
               });
@@ -921,7 +1184,9 @@
               var body = kind === 'tv' ? { kind: 'tv', show: it.show || 0, tmdb: chosen }
                                        : { kind: 'movie', id: it.id, tmdb: chosen };
               return api('POST', '/api/medias/match', body).then(loadMediaItems);
-            }, tr('Annuler'));
+            }, tr('Choisir'));
+            // un clic sur un titre le choisit : le bouton vert ne servait à rien (il s'appelait « Annuler » et fermait)
+            $('dlg-ok').style.display = 'none';
           }, 60);
         });
     });
@@ -1340,9 +1605,10 @@
         box.append(trailer, mk('p', 'help', tr('Vide : celle du fournisseur ou de TMDB.')));
         return { name: name, plot: plot, trailer: trailer };
       }, function (c) {
-        return api('POST', '/api/items/edit', {
-          kind: iKind, id: it.id, name: c.name.value.trim(), plot: c.plot.value.trim(), trailer: c.trailer.value.trim()
-        }).then(loadItems);
+        var body = { kind: iKind, id: it.id, name: c.name.value.trim(), trailer: c.trailer.value.trim() };
+        // le résumé affiché peut venir de TMDB : il ne devient « corrigé à la main » que si on l'a changé
+        if (c.plot.value.trim() !== (d.plot || '').trim() || d.manual.plot) body.plot = c.plot.value.trim();
+        return api('POST', '/api/items/edit', body).then(loadItems);
       }, tr('Enregistrer'));
     }).catch(fail('isummary'));
   }
@@ -1457,7 +1723,7 @@
      mêmes motifs que la recherche du serveur */
   var SEPARATOR = /---|▼|►|###|===|\*\*\*|═|~~|●★|★●/;
   function loadMapping() {
-    return api('GET', '/api/channels/admin?cat=all&q=' + encodeURIComponent($('gq').value.trim())).then(function (d) {
+    return api('GET', '/api/channels/admin?cat=all&q=' + encodeURIComponent($('gmq').value.trim())).then(function (d) {
       d = d.filter(function (c) { return !SEPARATOR.test(c.name || '') && !SEPARATOR.test(c.orig_name || ''); });
       maps = $('only-unmapped').checked ? d.filter(function (c) { return !c.epg; }) : d;
       var ul = $('maplist'); ul.textContent = '';
@@ -1533,7 +1799,7 @@
       say('epgsum', tr('{n} chaînes associées', { n: r.mapped })); loadGuide();
     }).catch(fail('epgsum'));
   };
-  var mt; $('gq').oninput = function () { clearTimeout(mt); mt = setTimeout(loadMapping, 300); };
+  var mt; $('gmq').oninput = function () { clearTimeout(mt); mt = setTimeout(loadMapping, 300); };
   $('only-unmapped').onchange = loadMapping;
 
   /* ================= BOUQUETS DU FOURNISSEUR ================= */
@@ -1561,6 +1827,10 @@
         });
       };
       li.append(box, srcNode(c), name, mk('span', 'count', tr('{n} titres', { n: c.count })), lockButton(catKind, c.id, renderCats));
+      // éditeur IPTV : afficher ce bouquet dans la colonne du milieu
+      var see = mk('button', 'link see', tr('Voir ›'));
+      see.onclick = function () { if (window.edShowCat) window.edShowCat(c); };
+      li.append(see);
       if (c.name !== c.orig_name) {
         var r = mk('button', 'link', tr('Nom d’origine'));
         r.onclick = function () { api('POST', '/api/categories/rename', { kind: catKind, id: c.id, name: null }).then(loadCats); };
@@ -1656,21 +1926,569 @@
     }).catch(fail('tvpaired'));
   };
 
+  /* ================= stockage : partages réseau et dossiers ================= */
+  var st = { data: null, timer: null };
+  function stPost(path, body) { return cfPost(path, body); }
+  function adminThen(id, go) {
+    return api('POST', '/api/config/check', {}).then(function (c) {
+      if (c.admin && !cf.admin) {
+        say(id, tr('Cet onglet est protégé par un mot de passe d’administration.'));
+        return askPassword(tr('Stockage'), tr('Mot de passe d’administration'), function (v) {
+          cf.admin = v; return go().catch(function (e) { cf.admin = ''; throw e; });
+        });
+      }
+      return go();
+    }).catch(fail(id));
+  }
+  function loadStock() { $('stbody').hidden = true; return adminThen('stmsg', function () { return stPost('/api/storage').then(showStock); }); }
+  var ST_LABEL = { ok: 'Monté', erreur: 'Erreur', attente: 'En attente', retire: 'Retiré' };
+  function showStock(d) {
+    st.data = d; $('stmsg').textContent = ''; $('stbody').hidden = false;
+    var tools = [];
+    if (!d.tools.smb) tools.push(tr('cifs-utils manque (SMB)'));
+    if (!d.tools.nfs) tools.push(tr('nfs-common manque (NFS)'));
+    // l'explication LXC seulement quand un montage a échoué (ou que le service ne répond pas)
+    var failed = (d.shares || []).some(function (x) { return !x.mounted && x.state === 'erreur'; });
+    $('sthelper').textContent = (d.helper ? tr('Le service de montage a répondu le {d}.', { d: new Date(d.helper * 1000).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-BE') }) :
+      tr('Le service de montage (luciole-partages) n’a encore jamais répondu : il est installé par install.sh.')) +
+      (tools.length ? ' ' + tools.join(' · ') + '.' : '') +
+      (failed || !d.helper ? ' ' + tr('Dans un conteneur LXC non privilégié, le montage est refusé par le noyau : montez alors le partage sur l’hôte Proxmox et passez-le au conteneur (point de montage), puis choisissez simplement le dossier ci-dessous.') : '');
+    var box = $('stshares'); box.textContent = '';
+    (d.shares || []).forEach(function (x) { box.append(stCard(x)); });
+    if (!d.shares.length) box.append(mk('p', 'muted', tr('Aucun partage. Si le dossier est déjà accessible sur le serveur (disque local, montage de l’hôte), vous pouvez passer directement aux dossiers.')));
+    $('stdl').value = d.dl_dir || ''; $('strec').value = d.rec_dir || '';
+    $('stkm').value = d.keep_movies || ''; $('stks').value = d.keep_series || '';
+    $('stkm').placeholder = d.keep_movies_default || tr('Films du dossier des téléchargements');
+    $('stks').placeholder = d.keep_series_default || tr('Séries du dossier des téléchargements');
+    var w = (d.window || '').split('-');
+    $('stwin').checked = !!d.window; if (d.window) { $('stwa').value = w[0]; $('stwb').value = w[1]; }
+    $('stfmt').value = d.rec_format || 'mkv';
+    $('strecroot').hidden = !d.rec_root;
+    if (d.rec_root) {
+      var rm = mk('button', 'btn', tr('Le retirer de Ma bibliothèque')); rm.style.marginLeft = '8px';
+      $('strecroot').textContent = tr('Le dossier Enregistrements fait encore partie de « Ma bibliothèque » (version précédente) : les émissions y apparaissent parmi vos films. Elles ont maintenant leur propre écran.') + ' ';
+      $('strecroot').append(rm);
+      rm.onclick = function () {
+        api('POST', '/api/medias/remove', { id: d.rec_root }).then(function () { return stPost('/api/storage').then(showStock); }).catch(fail('stdirsres'));
+      };
+    }
+    say('stdlres', d.dl_dir ? (d.dl_problem ? tr('Problème : {m}', { m: d.dl_problem }) : tr('Prêt.')) : tr('Pas encore choisi : les téléchargements sont désactivés.'), !!d.dl_problem || !d.dl_dir);
+    say('strecres', d.rec_dir ? (d.rec_problem ? tr('Problème : {m}', { m: d.rec_problem }) : tr('Prêt.')) : tr('Vide : le dossier des téléchargements.'), !!d.rec_problem);
+    clearTimeout(st.timer);
+    if (d.pending && tab === 'stock') st.timer = setTimeout(function () { stPost('/api/storage').then(function (n) { if (tab === 'stock') showStock(n); }); }, 2500);
+    $('stsaved').textContent = d.pending ? tr('Montage en cours…') : '';
+  }
+  function stCard(x) {
+    var p = mk('div', 'panel cfsub stsh'); p._x = x;
+    var h = mk('h3'), title = mk('span', 'grow', x.name || tr('Nouveau partage'));
+    var badge = mk('span', 'stst' + (x.mounted ? ' ok' : x.state === 'erreur' ? ' bad' : ''), x.mounted ? tr('Monté') : tr(ST_LABEL[x.state] || x.state || 'Nouveau'));
+    var del = mk('button', 'link danger', tr('Retirer'));
+    del.onclick = function () {
+      confirmBox(tr('Retirer « {n} »', { n: x.name || tr('Nouveau partage') }), tr('Le partage sera démonté. Les fichiers sur le NAS ne sont pas touchés. Rien ne change tant que vous n’avez pas enregistré.'),
+        function () { p.remove(); return Promise.resolve(); }, tr('Retirer'));
+    };
+    h.append(title, x.name ? badge : mk('span'), del); p.append(h);
+    if (x.message && !x.mounted) p.append(mk('p', 'stmsg', x.message));
+    if (x.path && x.name) { var where = mk('p', 'muted', tr('Dossier sur le serveur : {p}', { p: x.path })); where.style.fontSize = '13px'; where.style.margin = '6px 0 0'; p.append(where); }
+    var f = {};
+    function row(label, el) { var l = mk('label', 'row'); l.append(mk('span', '', label), el); p.append(l); return l; }
+    function inp(key, type, ph) { var i = mk('input'); i.type = type || 'text'; if (ph) i.placeholder = ph; i.value = x[key] == null ? '' : x[key]; f[key] = i; return i; }
+    var ty = mk('select'); [['smb', 'SMB (Windows, Synology, Xpenology)'], ['nfs', 'NFS']].forEach(function (o) { var op = mk('option', '', tr(o[1])); op.value = o[0]; ty.append(op); });
+    ty.value = x.type || 'smb'; f.type = ty; row(tr('Type'), ty);
+    row(tr('Nom court'), inp('name', 'text', 'nas')).title = tr('Lettres minuscules et chiffres : le dossier sera /mnt/luciole/<nom>');
+    f.name.oninput = function () { title.textContent = f.name.value || tr('Nouveau partage'); };
+    row(tr('Serveur'), inp('host', 'text', '192.168.1.x'));
+    row(tr('Partage'), inp('share', 'text', 'video'));
+    var smbRows = [row(tr('Utilisateur'), inp('user', 'text')), row(tr('Mot de passe'), inp('password', 'password', x.has_password ? tr('●●●●●● enregistré : vide pour le garder') : ''))];
+    f.password.value = ''; f.password.autocomplete = 'new-password';
+    var ver = mk('select'); [['', 'Automatique'], ['3.1.1', '3.1.1'], ['3.0', '3.0'], ['2.1', '2.1'], ['2.0', '2.0'], ['1.0', '1.0 (ancien)']].forEach(function (o) { var op = mk('option', '', tr(o[1])); op.value = o[0]; ver.append(op); });
+    ver.value = x.vers || ''; f.version = ver; smbRows.push(row(tr('Version SMB'), ver));
+    var ro = mk('label', 'chk'); var roi = mk('input'); roi.type = 'checkbox'; roi.checked = !!x.ro; f.readonly = roi;
+    ro.append(roi, document.createTextNode(' ' + tr('Lecture seule (pour une médiathèque, pas pour les téléchargements)'))); p.append(ro);
+    function sync() { smbRows.forEach(function (r) { r.hidden = ty.value !== 'smb'; }); f.share.placeholder = ty.value === 'nfs' ? '/volume1/video' : 'video'; }
+    ty.onchange = sync; sync();
+    var tl = mk('div', 'tools'); tl.style.marginTop = '8px';
+    var tb = mk('button', 'btn', tr('Tester le serveur')), res = mk('span', 'res');
+    tb.onclick = function () {
+      res.textContent = tr('Test…');
+      stPost('/api/storage/probe', { host: f.host.value.trim(), type: ty.value }).then(function (r) {
+        res.textContent = ''; res.append(mk('span', r.ok ? 'ok' : 'msg', r.message));
+      }).catch(function (e) { res.textContent = ''; res.append(mk('span', 'msg', e.message)); });
+    };
+    tl.append(tb, res); p.append(tl);
+    p._get = function () {
+      var o = { type: ty.value, name: f.name.value.trim(), host: f.host.value.trim(), share: f.share.value.trim(), ro: roi.checked };
+      if (ty.value === 'smb') { o.user = f.user.value.trim(); o.vers = ver.value; if (f.password.value) o.password = f.password.value; }
+      return o;
+    };
+    return p;
+  }
+  $('stadd').onclick = function () {
+    var box = $('stshares'); var empty = box.querySelector('p.muted'); if (empty) empty.remove();
+    var c = stCard({ type: 'smb' }); box.append(c); c.querySelector('input').focus();
+  };
+  $('stsave').onclick = function () {
+    var list = [].map.call($('stshares').querySelectorAll('.stsh'), function (c) { return c._get(); });
+    $('stsaved').textContent = tr('Enregistrement…');
+    stPost('/api/storage/shares', { shares: list }).then(function () {
+      $('stsaved').textContent = tr('Montage en cours…');
+      return stPost('/api/storage').then(showStock);
+    }).catch(function (e) { $('stsaved').textContent = ''; $('stsaved').append(mk('span', 'msg', e.message)); });
+  };
+  $('stdirs').onclick = function () {
+    $('stdirsres').textContent = tr('Vérification…');
+    stPost('/api/storage/dirs', { dl_dir: $('stdl').value.trim(), rec_dir: $('strec').value.trim(), library: $('stlib').checked,
+      keep_movies: $('stkm').value.trim(), keep_series: $('stks').value.trim(), rec_format: $('stfmt').value,
+      window: $('stwin').checked ? $('stwa').value + '-' + $('stwb').value : '' }).then(function () {
+      $('stdirsres').textContent = ''; $('stdirsres').append(mk('span', 'ok', tr('Enregistré.')));
+      return stPost('/api/storage').then(showStock);
+    }).catch(function (e) { $('stdirsres').textContent = ''; $('stdirsres').append(mk('span', 'msg', e.message)); });
+  };
+  /* choisir un dossier sur le serveur */
+  function pickDir(start, onPick) {
+    var cur = start || '/mnt/luciole';
+    dialog(tr('Choisir un dossier'), function (body) {
+      var path = mk('div', 'muted'), list = mk('div', 'pickl'), tl = mk('div', 'tools'), nb = mk('button', 'btn', tr('Nouveau dossier'));
+      tl.style.marginTop = '10px'; tl.append(nb);
+      body.append(path, list, tl);
+      function open(dir) {
+        stPost('/api/storage/browse', { path: dir }).then(function (r) {
+          cur = r.path; path.textContent = r.path + (r.writable ? '' : '  ·  ' + tr('lecture seule'));
+          list.textContent = '';
+          if (r.parent) { var up = mk('button', '', '↰  ..'); up.onclick = function () { open(r.parent); }; list.append(up); }
+          r.dirs.forEach(function (n) { var b = mk('button', '', '📁  ' + n); b.onclick = function () { open(r.path.replace(/\/$/, '') + '/' + n); }; list.append(b); });
+          if (!r.dirs.length) list.append(mk('p', 'muted', tr('Aucun sous-dossier.')));
+        }).catch(function (e) {
+          if (dir !== '/mnt') return open('/mnt');
+          list.textContent = ''; list.append(mk('p', 'msg', e.message));
+        });
+      }
+      nb.onclick = function () {
+        var n = prompt(tr('Nom du nouveau dossier'), 'Luciole'); if (!n) return;
+        stPost('/api/storage/mkdir', { path: cur, name: n }).then(function (r) { open(r.path); }).catch(function (e) { alert(e.message); });
+      };
+      open(cur);
+    }, function () { onPick(cur); }, tr('Choisir ce dossier'));
+    $('dlg').classList.add('wide');
+  }
+  document.querySelectorAll('[data-pick]').forEach(function (b) {
+    b.onclick = function (e) {
+      e.preventDefault();
+      var id = b.getAttribute('data-pick');
+      pickDir($(id).value.trim() || $('stdl').value.trim(), function (p) { $(id).value = p; });
+    };
+  });
+
   /* ================= onglets et état ================= */
+  /* ---------- configuration : le fichier config.toml, sans terminal ---------- */
+  var cf = { admin: '', data: null };
+  function cfPost(path, body) { body = body || {}; body.admin = cf.admin; return api('POST', path, body); }
+  function askPassword(title, label, onOk) {
+    dialog(title, function (box) {
+      box.append(mk('label', 'lbl', label));
+      var i = mk('input', 'edit w100'); i.type = 'password'; i.autocomplete = 'current-password';
+      box.append(i); setTimeout(function () { i.focus(); }, 50); return i;
+    }, function (i) { return onOk(i.value); }, tr('Valider'));
+  }
+  function loadConf() {
+    $('cfbody').hidden = true;
+    api('POST', '/api/config/check', {}).then(function (c) {
+      if (c.admin && !cf.admin) {
+        say('cfmsg', tr('Cet onglet est protégé par un mot de passe d’administration.'));
+        return askPassword(tr('Configuration'), tr('Mot de passe d’administration'), function (v) {
+          cf.admin = v;
+          return cfPost('/api/config/read').then(showConf).catch(function (e) { cf.admin = ''; throw e; });
+        });
+      }
+      return cfPost('/api/config/read').then(showConf);
+    }).catch(fail('cfmsg'));
+  }
+  function cfSubCard(x) {
+    var m3u = x.type === 'm3u';
+    var p = mk('div', 'panel cfsub'); p._x = x;
+    var h = mk('h3'); var title = mk('span', '', x.nom || tr('Nouvel abonnement')); h.append(title);
+    h.append(mk('span', 'pill cftype', m3u ? 'M3U' : 'Xtream'));
+    var del = mk('button', 'link danger', tr('Retirer'));
+    del.onclick = function () {
+      confirmBox(tr('Retirer « {n} »', { n: x.nom || tr('Nouvel abonnement') }),
+        tr('Ses chaînes, films et séries disparaîtront de Luciole à la prochaine synchronisation. Rien n’est retiré tant que vous n’avez pas enregistré.'),
+        function () { p.remove(); return Promise.resolve(); }, tr('Retirer'));
+    };
+    h.append(del); p.append(h);
+    function field(label, key, type, ph) {
+      var l = mk('label', 'row'); l.append(mk('span', '', label));
+      var i = mk('input'); i.type = type || 'text'; if (ph) i.placeholder = ph;
+      if (key !== 'password' && key !== 'm3u') i.value = x[key] == null ? '' : x[key];
+      if (key === 'password') { i.autocomplete = 'new-password'; i.placeholder = x.password_set ? tr('●●●●●● enregistré : vide pour le garder') : ''; }
+      if (key === 'm3u') { i.autocomplete = 'off'; i.spellcheck = false; if (x.m3u_set) i.placeholder = tr('●●●●●● enregistrée : vide pour la garder'); }
+      i.dataset.k = key; l.append(i); return { l: l, i: i };
+    }
+    var f = {};
+    var main = m3u ? [['Nom', 'nom', 'text', 'Ma liste'], ['Adresse de la liste M3U', 'm3u', 'url', 'http://fournisseur.example/liste.m3u']]
+      : [['Nom', 'nom', 'text', 'Mon abonnement'], ['Adresse du serveur', 'server', 'url', 'http://fournisseur.example:8080'],
+         ['Identifiant', 'username', 'text'], ['Mot de passe', 'password', 'password']];
+    main.forEach(function (a) { var r = field(tr(a[0]), a[1], a[2], a[3]); f[a[1]] = r.i; p.append(r.l); });
+    f.nom.oninput = function () { title.textContent = f.nom.value || tr('Nouvel abonnement'); };
+    var hint = mk('p', 'help');
+    if (m3u) {
+      hint.textContent = tr('Chaînes en direct, films et séries de la liste, rangés par groupe. Pas de replay ni de fiches détaillées : les affiches et résumés viennent de TMDB.');
+      p.append(hint);
+      // une liste « get.php?username=…&password=… » vient d'un serveur Xtream : mieux vaut l'API complète
+      var xt = mk('div', 'cfxt'); xt.hidden = true; p.append(xt);
+      f.m3u.oninput = function () {
+        var u; try { u = new URL(f.m3u.value.trim()); } catch (e) { xt.hidden = true; return; }
+        var user = u.searchParams.get('username'), pass = u.searchParams.get('password');
+        if (!/get\.php$/.test(u.pathname) || !user || !pass) { xt.hidden = true; return; }
+        xt.hidden = false; xt.textContent = '';
+        xt.append(mk('p', '', tr('Cette adresse vient d’un serveur Xtream. Avec les réglages Xtream, vous aurez en plus le replay, les fiches complètes et l’état du compte.')));
+        var b = mk('button', 'btn main', tr('Utiliser les réglages Xtream'));
+        b.onclick = function () {
+          var nx = cfSubCard({ _was: x._was, type: 'xtream', nom: f.nom.value.trim(), server: u.protocol + '//' + u.host,
+                               username: user, live_format: 'ts', replay_format: 'path', decalage: 0 });
+          nx._f.password.value = pass; nx._f.password.placeholder = '';
+          p.replaceWith(nx);
+        };
+        xt.append(b);
+      };
+    } else {
+      var lf = mk('label', 'row'); lf.append(mk('span', '', tr('Format du direct')));
+      var sel = mk('select'); [['ts', 'TS (flux continu)'], ['m3u8', 'M3U8 (HLS, par morceaux)']].forEach(function (o) {
+        var op = mk('option', '', tr(o[1])); op.value = o[0]; sel.append(op);
+      });
+      sel.value = x.live_format || 'ts'; sel.dataset.k = 'live_format'; lf.append(sel); p.append(lf); f.live_format = sel;
+    }
+    var adv = mk('details'); adv.append(mk('summary', '', tr('Réglages avancés')));
+    var advf = [['Guide (adresse XMLTV)', 'epg_url', 'url', m3u ? tr('vide : celui indiqué par la liste') : tr('vide : celui du fournisseur')], ['Identifiant interne', 'id', 'text'],
+     ['Lettre', 'lettre', 'text', 'A'], ['Couleur', 'couleur', 'text', '#3B82F6']];
+    if (!m3u) advf = advf.concat([['Replay : format', 'replay_format', 'text', 'path'], ['Replay : fuseau', 'replay_timezone', 'text', 'Europe/Paris']]);
+    advf.push(['Replay : décalage', 'decalage', 'number', '0']);
+    // remix 113 : se présenter comme un lecteur IPTV courant (vide : automatique, si le fournisseur refuse Luciole)
+    advf.push(['Se présenter comme', 'user_agent', 'text', tr('vide : automatique (vlc, smarters, tivimate, okhttp)')]);
+    advf.forEach(function (a) { var r = field(tr(a[0]), a[1], a[2], a[3]); f[a[1]] = r.i; adv.append(r.l); });
+    if (m3u) f.decalage.parentNode.firstChild.textContent = tr('Décalage des numéros');
+    if (x._was >= 0) { f.id.readOnly = true; f.id.title = tr('Il relie favoris et historique à cet abonnement : il ne change pas.'); }
+    if (!m3u) adv.append(mk('p', 'help', tr('Replay : format « path » ou « php » selon le fournisseur.')));
+    p.append(adv);
+    var tools = mk('div', 'tools'); var test = mk('button', 'btn', tr(m3u ? 'Lire la liste' : 'Tester la connexion')); var res = mk('span', 'res');
+    test.onclick = function () {
+      res.textContent = tr(m3u ? 'Lecture de la liste…' : 'Connexion…'); res.className = 'res';
+      var e = collectSub(p); if (f.password) e.password = f.password.value;
+      cfPost('/api/config/test', { xtream: e }).then(function (r) {
+        if (!r.ok) { res.textContent = tr('Refusé : {m}', { m: r.error }); res.className = 'res msg'; return; }
+        res.className = 'res';
+        if (m3u) {
+          res.textContent = tr('Liste lue : {l} chaînes, {v} films, {s} séries', { l: r.m3u.live, v: r.m3u.vod, s: r.m3u.series });
+          return;
+        }
+        res.textContent = tr('Connexion réussie') + (r.status ? ' · ' + r.status : '') +
+          (r.exp ? ' · ' + tr('expire le {d}', { d: new Date(r.exp * 1000).toLocaleDateString() }) : '') +
+          (r.max ? ' · ' + tr('{a}/{m} connexions', { a: r.active || 0, m: r.max }) : '');
+      }).catch(function (e) { res.className = 'res msg'; res.textContent = e.message; });
+    };
+    tools.append(test, res); p.append(tools);
+    p._f = f;
+    return p;
+  }
+  function collectSub(p) {
+    var e = { _was: p._x._was == null ? -1 : p._x._was, type: p._x.type === 'm3u' ? 'm3u' : 'xtream' };
+    Object.keys(p._f).forEach(function (k) { if (k !== 'password' && k !== 'm3u') e[k] = p._f[k].value.trim(); });
+    if (p._f.password && p._f.password.value) e.password = p._f.password.value;
+    if (p._f.m3u && p._f.m3u.value.trim()) e.m3u = p._f.m3u.value.trim();
+    return e;
+  }
+  function showConf(d) {
+    cf.data = d; $('cfmsg').textContent = '';
+    $('cfpath').textContent = d.path;
+    if (!d.writable) say('cfmsg', tr('Le serveur n’a pas encore le droit d’écrire ce fichier : relancez install.sh une fois (mise à jour), puis revenez ici.'), true);
+    var box = $('cfsubs'); box.textContent = '';
+    d.xtream.forEach(function (x) { box.append(cfSubCard(x)); });
+    $('cf-listen').value = d.server.listen; $('cf-port').value = d.server.port;
+    $('cf-tmdb').value = ''; $('cf-tmdb').placeholder = d.medias.tmdb_key_set ? tr('●●●●●● enregistrée : vide pour la garder') : tr('aucune');
+    $('cf-tmdbclear').checked = false; $('cf-tmdbclear').parentNode.hidden = !d.medias.tmdb_key_set;
+    $('cf-langue').value = d.medias.langue; $('cf-mtimeout').value = d.medias.timeout;
+    $('cf-tvdb').value = ''; $('cf-tvdb').placeholder = d.medias.tvdb_key_set ? tr('●●●●●● enregistrée : vide pour la garder') : tr('aucune');
+    $('cf-tvdbpin').value = ''; if (d.medias.tvdb_pin_set) $('cf-tvdbpin').placeholder = tr('●●●●●● enregistré : vide pour le garder');
+    $('cf-tvdbclear').checked = false; $('cf-tvdbclear').parentNode.hidden = !d.medias.tvdb_key_set;
+    loadPosters();
+    api('GET', '/api/home/prefs').then(showHomePrefs).catch(function () {});
+    $('cf-epg').value = d.sync.epg_hours; $('cf-stimeout').value = d.sync.timeout;
+    $('cfadmin').textContent = d.admin ? tr('Un mot de passe protège cet onglet.') :
+      tr('Facultatif : sans lui, tout appareil de votre réseau peut ouvrir cet onglet et modifier les abonnements.');
+    $('cfadminset').textContent = d.admin ? tr('Changer') : tr('Choisir un mot de passe');
+    $('cfadmindel').hidden = !d.admin;
+    $('cfbody').hidden = false;
+  }
+  // Ajouter un abonnement : d'abord le format, puis l'écran qui lui correspond (remix 88)
+  function cfAddSub(type) {
+    var c = cfSubCard({ _was: -1, type: type, live_format: 'ts', replay_format: 'path', decalage: 0 });
+    $('cfsubs').append(c); c.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    setTimeout(function () { c.querySelector('input').focus(); }, 300);
+  }
+  $('cfadd').onclick = function () {
+    var close = dialog(tr('Ajouter un abonnement'), function (box) {
+      box.append(mk('p', 'help', tr('Quel format votre fournisseur vous a-t-il donné ?')));
+      var g = mk('div', 'cfpick');
+      [['xtream', 'Xtream', 'Une adresse de serveur, un identifiant et un mot de passe. Le plus complet : direct, films, séries, replay, état du compte.'],
+       ['m3u', 'M3U', 'Une seule adresse de liste (…/liste.m3u ou get.php?…). Direct, films et séries de la liste.']].forEach(function (o) {
+        var b = mk('button', 'cfpick-b'); b.type = 'button';
+        b.append(mk('b', '', o[1]), mk('span', '', tr(o[2])));
+        b.onclick = function () { close(); cfAddSub(o[0]); };
+        g.append(b);
+      });
+      box.append(g);
+      var ph = mk('button', 'link', tr('Ou le taper depuis un téléphone (code QR)…'));
+      ph.type = 'button'; ph.style.marginTop = '14px';
+      ph.onclick = function () { close(); pairBox(); };
+      box.append(ph);
+      return null;
+    }, null, tr('Annuler'));
+  };
+  // un code QR : l'abonnement se tape sur le téléphone (remix 90) ; la page se recharge quand c'est fait
+  function pairBox() {
+    var timer = null;
+    var close = dialog(tr('Ajouter depuis un téléphone'), function (box) {
+      box.append(mk('p', 'help', tr('Scannez ce code avec l’appareil photo du téléphone (même réseau que le serveur), puis choisissez Xtream ou M3U.')));
+      var q = mk('div', 'pairqr'); q.textContent = '…'; box.append(q);
+      var u = mk('p', 'help'); var st = mk('p', 'summary', tr('En attente du téléphone…')); box.append(u, st);
+      cfPost('/api/pair/start').then(function (d) {
+        q.innerHTML = d.svg; u.textContent = d.url.replace(/&token=.*/, '');
+        (function poll() {
+          api('GET', '/api/pair/status?c=' + d.code).then(function (r) {
+            if (r.state === 'ouvert') st.textContent = tr('Téléphone connecté : saisie en cours…');
+            if (r.state === 'ajoute') {
+              st.textContent = tr('« {n} » ajouté. Le serveur redémarre…', { n: r.name });
+              setTimeout(function () { location.reload(); }, 6000); return;
+            }
+            if (r.state === 'expire') { st.textContent = tr('Code expiré.'); return; }
+            timer = setTimeout(poll, 2000);
+          }).catch(function () { timer = setTimeout(poll, 3000); });
+        })();
+      }).catch(function (e) { q.textContent = e.message; });
+      return null;
+    }, null, tr('Fermer'));
+    var d = $('dlg'); d.addEventListener('close', function () { clearTimeout(timer); }, { once: true });
+  }
+  /* ---------- sauvegarde et restauration (remix 87) ---------- */
+  function b64ToBytes(t) { var s = atob(t), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  function bytesToB64(buf) {
+    var a = new Uint8Array(buf), out = '', step = 0x8000;
+    for (var i = 0; i < a.length; i += step) out += String.fromCharCode.apply(null, a.subarray(i, i + step));
+    return btoa(out);
+  }
+  function sizeText(n) { return n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' ko'; }
+  $('bk-export').onclick = function () {
+    var btn = this; btn.disabled = true; say('bk-msg', tr('Préparation de la sauvegarde…'));
+    cfPost('/api/backup/export', { caches: $('bk-caches').checked }).then(function (d) {
+      var url = URL.createObjectURL(new Blob([b64ToBytes(d.data)], { type: 'application/octet-stream' }));
+      var a = document.createElement('a'); a.href = url; a.download = d.name; document.body.append(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+      say('bk-msg', tr('Sauvegarde téléchargée : {n} ({s}).', { n: d.name, s: sizeText(d.size) }));
+    }).catch(fail('bk-msg')).then(function () { btn.disabled = false; });
+  };
+  $('bk-restore').onclick = function () { $('bk-file').value = ''; $('bk-file').click(); };
+  $('bk-file').onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    say('bk-msg', tr('Lecture du fichier…'));
+    var r = new FileReader();
+    r.onload = function () {
+      var data = bytesToB64(r.result);
+      cfPost('/api/backup/restore', { data: data }).then(function (info) {
+        say('bk-msg', '');
+        dialog(tr('Restaurer cette sauvegarde ?'), function (box) {
+          var when = info.created ? new Date(info.created * 1000).toLocaleString() : '?';
+          box.append(mk('p', '', tr('Sauvegarde du {d} (Luciole {v}).', { d: when, v: info.version || '?' })));
+          var ul = mk('ul', 'help');
+          Object.keys(info.summary).forEach(function (k) { if (info.summary[k]) ul.append(mk('li', '', info.summary[k] + ' ' + tr(k))); });
+          box.append(ul);
+          if (!info.same_providers) box.append(mk('p', 'msg', tr('Attention : les abonnements de ce serveur ne sont pas les mêmes que dans la sauvegarde ({p}). Les bouquets, favoris et reprises risquent de pointer vers d’autres titres. Ajoutez d’abord les mêmes abonnements, dans le même ordre.', { p: info.providers.join(', ') })));
+          box.append(mk('p', '', tr('Vos réglages actuels de ce serveur seront remplacés. Le fichier de configuration (abonnements, clés) ne change pas.')));
+          return null;
+        }, function () {
+          return cfPost('/api/backup/restore', { data: data, confirm: true }).then(function () {
+            say('bk-msg', tr('Sauvegarde restaurée. Les bouquets fusionnés, la bibliothèque et les affiches se mettent à jour en arrière-plan.'));
+          });
+        }, tr('Restaurer'));
+      }).catch(fail('bk-msg'));
+    };
+    r.readAsArrayBuffer(f);
+  };
+
+  $('cfadminset').onclick = function () {
+    dialog(tr('Mot de passe d’administration'), function (box) {
+      box.append(mk('label', 'lbl', tr('Nouveau mot de passe (6 caractères au moins)')));
+      var a = mk('input', 'edit w100'); a.type = 'password'; a.autocomplete = 'new-password';
+      box.append(a, mk('label', 'lbl', tr('Encore une fois')));
+      var b = mk('input', 'edit w100'); b.type = 'password'; b.autocomplete = 'new-password'; box.append(b);
+      box.append(mk('p', 'help', tr('Oublié ? Il se retire depuis le terminal du serveur (voir LISEZMOI).')));
+      return { a: a, b: b };
+    }, function (f) {
+      if (f.a.value !== f.b.value) return Promise.reject(new Error(tr('les deux saisies diffèrent')));
+      return cfPost('/api/config/admin', { 'new': f.a.value }).then(function () { cf.admin = f.a.value; return cfPost('/api/config/read').then(showConf); });
+    }, tr('Enregistrer'));
+  };
+  $('cfadmindel').onclick = function () {
+    confirmBox(tr('Retirer le mot de passe'), tr('L’onglet Configuration sera de nouveau ouvert à tout appareil du réseau.'), function () {
+      return cfPost('/api/config/admin', { 'new': '' }).then(function () { cf.admin = ''; return cfPost('/api/config/read').then(showConf); });
+    }, tr('Retirer'));
+  };
+  $('cfsave').onclick = function () {
+    var subs = Array.prototype.map.call($('cfsubs').children, collectSub);
+    var conf = {
+      xtream: subs,
+      server: { listen: $('cf-listen').value.trim(), port: $('cf-port').value },
+      medias: { langue: $('cf-langue').value.trim(), timeout: $('cf-mtimeout').value,
+                tmdb_key: $('cf-tmdbclear').checked ? '' : ($('cf-tmdb').value.trim() || null),
+                tvdb_key: $('cf-tvdbclear').checked ? '' : ($('cf-tvdb').value.trim() || null),
+                tvdb_pin: $('cf-tvdbclear').checked ? '' : ($('cf-tvdbpin').value.trim() || null) },
+      sync: { epg_hours: $('cf-epg').value, timeout: $('cf-stimeout').value }
+    };
+    var oldPort = String(cf.data.server.port), newPort = String(conf.server.port);
+    $('cfsave').disabled = true; say('cfsavemsg', tr('Vérification…'));
+    cfPost('/api/config/save', { config: conf }).then(function () {
+      say('cfsavemsg', tr('Enregistré. Redémarrage du serveur…'));
+      var base = location.protocol + '//' + location.hostname + ':' + newPort;
+      var tries = 0;
+      (function wait() {
+        setTimeout(function () {
+          fetch(base + '/api/status', { headers: { 'X-Luciole-Admin': '1' } }).then(function (r) {
+            if (!r.ok) throw new Error();
+            if (newPort !== oldPort) { location.href = base + '/reglages#conf'; return; }
+            $('cfsave').disabled = false; say('cfsavemsg', tr('Serveur redémarré avec la nouvelle configuration.'));
+            loadConf(); status();
+          }).catch(function () {
+            if (++tries < 30) return wait();
+            $('cfsave').disabled = false;
+            say('cfsavemsg', tr('Le serveur ne répond plus. Sur le serveur : journalctl -u luciole -n 30'), true);
+          });
+        }, 1500);
+      })();
+    }).catch(function (e) { $('cfsave').disabled = false; say('cfsavemsg', tr('Erreur : {m}', { m: e.message }), true); });
+  };
+
+  /* Lecture : réglages de ce navigateur (lecteur et relais), lus par webplayer.js */
+  function loadPlay() {
+    function get(k, d) { try { var v = JSON.parse(localStorage.getItem('luciole.web.' + k)); return v == null ? d : v; } catch (e) { return d; } }
+    [['wplayer', 'player', 'html5'], ['wrelay', 'relay', 'auto']].forEach(function (x) {
+      var cur = get(x[1], x[2]);
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="' + x[0] + '"]'), function (r) {
+        r.checked = r.value === cur;
+        r.onchange = function () {
+          try { localStorage.setItem('luciole.web.' + x[1], JSON.stringify(r.value)); } catch (e) { /* navigation privée */ }
+          say('wpsaved', tr('Enregistré pour ce navigateur.'));
+        };
+      });
+    });
+    return Promise.resolve();
+  }
   var LOAD = {
+    play: loadPlay, stock: loadStock,
     subs: loadSubs, lib: loadLib,
     bq: function () { return loadBouquets(true); },
     chans: function () { return fillCatSelect('ccat').then(loadChans); },
     items: function () { return fillCatSelect('icat', iKind).then(loadItems); },
     medias: function () { return loadMedias().then(loadMediaItems).then(loadPick); },
     tv: loadTv,
-    names: loadRules, guide: loadGuide, cats: loadCats
+    names: loadRules, guide: loadGuide, cats: loadCats, conf: loadConf,
+    iptv: function () {
+      var k = edKind;
+      return Promise.all([loadBouquets(true), loadCats(), loadGuide(), loadRules(),
+        k === 'live' ? fillCatSelect('ccat').then(loadChans) : fillCatSelect('icat', iKind).then(loadItems)]);
+    },
+    biblio: function () { return Promise.all([loadLib(), loadMedias().then(loadMediaItems).then(loadPick)]); }
   };
+
+  /* ================= REMIX : les deux éditeurs =================
+     Les blocs des anciennes sections sont déplacés dans une seule fenêtre ; ils gardent leurs identifiants,
+     donc toutes les fonctions d'édition restent les mêmes. Seule la présentation change. */
+  var edKind = 'live', edCat = null;
+  function moveIn(dest, src, skip) {
+    Array.prototype.slice.call(src.children).forEach(function (n) {
+      if (skip && n.matches(skip)) return;
+      $(dest).appendChild(n);
+    });
+  }
+  (function assemble() {
+    var bqP = document.querySelectorAll('#t-bq .panel'), libP = document.querySelectorAll('#t-lib .panel');
+    var mP = document.querySelectorAll('#t-medias .cols .panel'), gP = document.querySelectorAll('#t-guide .panel');
+    moveIn('ed-bq', bqP[0], 'h2, .tabs, .help');
+    moveIn('ed-cats', $('t-cats'), '.tabs, .help');
+    $('ed-lock').appendChild($('lockbox'));
+    moveIn('ed-mid-bq', bqP[1]);
+    moveIn('ed-mid-live', $('t-chans'));
+    moveIn('ed-mid-items', $('t-items'), '.tabs');
+    moveIn('ed-src', gP[0], 'h2');
+    moveIn('ed-map', gP[1], 'h2');
+    moveIn('ed-names', $('t-names'));
+    moveIn('bi-cats', libP[0], 'h2, .help');
+    moveIn('bi-lib', libP[1]);
+    moveIn('bi-roots', mP[0], 'h2');
+    moveIn('bi-files', mP[1]);
+    $('bi-pick').appendChild($('mpick'));
+  })();
+  function click(sel) { var b = document.querySelector(sel); if (b) b.click(); }
+  function edMid(view, title) {
+    $('ed-mid-bq').hidden = view !== 'bq';
+    $('ed-mid-live').hidden = view !== 'cat' || edKind !== 'live';
+    $('ed-mid-items').hidden = view !== 'cat' || edKind === 'live';
+    if (title) $('ed-mid-h').textContent = title;
+    $('ed-all').classList.toggle('on', view === 'cat' && !edCat);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ek]'), function (b) {
+    b.onclick = function () {
+      edKind = b.getAttribute('data-ek'); edCat = null;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-ek]'), function (x) { x.setAttribute('aria-selected', x === b); });
+      click('[data-bqk="' + edKind + '"]'); click('[data-kind="' + edKind + '"]'); click('[data-prev="' + edKind + '"]');
+      if (edKind !== 'live') click('[data-ikind="' + edKind + '"]');
+      else { $('ccat').value = 'all'; loadChans(); }
+      $('ed-d-map').hidden = edKind !== 'live'; $('ed-d-src').hidden = edKind !== 'live';
+      edMid('cat', tr('Tout le catalogue'));
+    };
+  });
+  $('ed-all').onclick = function () {
+    edCat = null;
+    if (edKind === 'live') { $('ccat').value = 'all'; loadChans(); } else { $('icat').value = 'all'; loadItems(); }
+    edMid('cat', tr('Tout le catalogue'));
+  };
+  window.edShowCat = function (c) {
+    edCat = c.id;
+    var sel = edKind === 'live' ? 'ccat' : 'icat';
+    fillCatSelect(sel, edKind).then(function () {
+      $(sel).value = c.id;
+      return edKind === 'live' ? loadChans() : loadItems();
+    });
+    edMid('cat', c.name);
+  };
+  // un bouquet à moi choisi à gauche : son contenu au milieu
+  $('bqlist').addEventListener('click', function (e) {
+    if (e.target.closest('.name')) setTimeout(function () { edMid('bq', tr('Mon bouquet : {n}', { n: $('bq-title').textContent })); }, 0);
+  });
+  $('bq-new').addEventListener('click', function () { edMid('bq'); });
+
+  /* Bibliothèque : Films / Séries pour tous les blocs, et la vue du milieu */
+  function biView(v) {
+    ['lib', 'pick', 'files'].forEach(function (x) { $('bi-' + x).hidden = x !== v; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-bv]'), function (x) { x.classList.toggle('on', x.getAttribute('data-bv') === v); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-bv]'), function (b) { b.onclick = function () { biView(b.getAttribute('data-bv')); }; });
+  $('libcats').addEventListener('click', function (e) { if (e.target.closest('button')) biView('lib'); });
+  $('mroots').addEventListener('click', function () { biView('files'); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-bk]'), function (b) {
+    b.onclick = function () {
+      var k = b.getAttribute('data-bk');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-bk]'), function (x) { x.setAttribute('aria-selected', x === b); });
+      click('[data-lk="' + k + '"]'); click('[data-pk="' + k + '"]'); click('[data-mk="' + (k === 'movie' ? 'movie' : 'episode') + '"]');
+    };
+  });
   document.querySelectorAll('[data-tab]').forEach(function (b) {
     b.onclick = function () {
       document.querySelectorAll('[data-tab]').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
       tab = b.dataset.tab;
-      ['subs', 'lib', 'bq', 'chans', 'items', 'medias', 'tv', 'names', 'guide', 'cats'].forEach(function (t) { $('t-' + t).hidden = t !== tab; });
+      // remix : titre de la section et adresse, pour les liens de la barre d'icônes
+      $('set-title').textContent = b.querySelector('span') ? b.querySelector('span').textContent : b.textContent;
+      $('set-sub').textContent = tr(b.getAttribute('data-sub') || '');
+      if (location.hash.replace('#', '') !== tab) history.replaceState(null, '', '#' + tab);
+      window.scrollTo(0, 0);
+      ['subs', 'lib', 'bq', 'chans', 'items', 'medias', 'tv', 'names', 'guide', 'cats', 'conf', 'play', 'stock', 'iptv', 'biblio'].forEach(function (t) { $('t-' + t).hidden = t !== tab; });
       LOAD[tab]();
     };
   });
@@ -1687,8 +2505,80 @@
   }
   $('sync').onclick = function () { api('POST', '/api/sync', {}).then(status); };
 
+  /* ---------- affiches TMDB (s'applique tout de suite, sans redémarrer) ---------- */
+  var postT = null;
+  function showPosters(d) {
+    $('cf-posters').checked = d.enabled;
+    var st = !d.tmdb ? tr('Il faut une clé TMDB.')
+      : !d.enabled ? tr('Les affiches des fournisseurs sont utilisées.')
+      : tr('{f} affiches TMDB sur {t} titres · {p} % du catalogue parcouru{r}', { f: d.found, t: d.total, p: d.total ? Math.floor(d.tried * 100 / d.total) : 0,
+                                                         r: d.running ? tr(' · recherche en cours, nouveautés d’abord') : '' });
+    if (d.enabled && d.error) st += ' · ' + tr('dernière erreur : {m}', { m: d.error });
+    $('cf-posters-st').textContent = st;
+    clearTimeout(postT);
+    if (d.running && !$('t-conf').hidden) postT = setTimeout(loadPosters, 5000);
+  }
+  function loadPosters() { return api('GET', '/api/posters').then(showPosters).catch(function () {}); }
+  // bouquets surveillés pour l'accueil (remix 88)
+  function showHomePrefs(h) {
+    $('cf-homelang').value = h.lang;
+    fillLiveStart(h.live_start || 'cats');
+    ['vod', 'series'].forEach(function (kind) {
+      var box = $('hb-' + kind); box.textContent = '';
+      var list = (h.choices || {})[kind] || [], chosen = (h.bouquets || {})[kind] || [];
+      if (!list.length) { box.append(mk('small', '', tr('Aucun bouquet'))); return; }
+      list.forEach(function (b) {
+        var l = mk('label'), c = mk('input'); c.type = 'checkbox'; c.value = b.id;
+        c.checked = chosen.indexOf(b.id) > -1;
+        l.append(c, mk('span', '', b.name), mk('small', '', b.count + (b.vost ? ' · VOST' : '') + (!chosen.length && b.auto ? ' · ' + tr('automatique') : '')));
+        c.onchange = function () {
+          var ids = [].map.call(box.querySelectorAll('input:checked'), function (x) { return +x.value; });
+          var body = { bouquets: {} }; body.bouquets[kind] = ids;
+          api('POST', '/api/home/prefs', body).then(function (r) {
+            showHomePrefs(r); say('hb-msg', tr('Enregistré : l’accueil se met à jour à son prochain affichage.'));
+          }).catch(fail('hb-msg'));
+        };
+        box.append(l);
+      });
+    });
+  }
+
+  // remix 116 : bouquet par défaut du Direct, choisi sur le serveur
+  function fillLiveStart(v) {
+    var sel = $('cf-livestart');
+    api('GET', '/api/categories?kind=live').then(function (cats) {
+      sel.textContent = '';
+      var opts = [['cats', tr('La liste des catégories')], ['last', tr('La dernière utilisée')], ['fav', tr('Favoris')],
+        ['all', tr('Toutes les chaînes')], ['replay', tr('Avec replay')]];
+      var own = (cats || []).filter(function (c) { return c.own; }), prov = (cats || []).filter(function (c) { return !c.own && !c.hidden; });
+      opts.forEach(function (o) { var x = mk('option', '', o[1]); x.value = o[0]; sel.append(x); });
+      [[tr('Mes bouquets'), own], [tr('Bouquets des fournisseurs'), prov]].forEach(function (g) {
+        if (!g[1].length) return;
+        var og = document.createElement('optgroup'); og.label = g[0];
+        g[1].forEach(function (c) { var x = mk('option', '', c.name); x.value = String(c.id); og.append(x); });
+        sel.append(og);
+      });
+      if (![].some.call(sel.options, function (o) { return o.value === v; })) {
+        var x = mk('option', '', tr('(bouquet supprimé)')); x.value = v; sel.append(x);
+      }
+      sel.value = v;
+    }).catch(function () {});
+  }
+  $('cf-livestart').onchange = function () {
+    api('POST', '/api/home/prefs', { live_start: this.value }).then(function () {
+      say('hb-msg', tr('Enregistré : les appareils l’utilisent à la prochaine ouverture du Direct.'));
+    }).catch(fail('hb-msg'));
+  };
+  $('cf-homelang').onchange = function () {
+    api('POST', '/api/home/prefs', { lang: this.value }).catch(fail('cf-posters-st'));
+  };
+  $('cf-posters').onchange = function () {
+    api('POST', '/api/posters', { enabled: this.checked }).then(showPosters).catch(fail('cf-posters-st'));
+  };
+
   /* ---------- thème et langue de la page (indépendants de ceux du téléviseur) ---------- */
-  $('pref-theme').value = document.documentElement.className.indexOf('ambre') >= 0 ? 'ambre' : 'luciole';
+  $('pref-theme').value = (document.documentElement.className.match(/theme-(\w+)/) || [0, 'luciole'])[1];
+  if (!$('pref-theme').value) $('pref-theme').value = 'luciole';
   $('pref-theme').onchange = function () {
     var t = this.value;
     document.documentElement.className = 'theme-' + t;
@@ -1701,12 +2591,100 @@
   };
 
   translatePage();
-  // la page d'accueil envoie directement vers une section : reglages#lib, reglages#tv…
-  var want = location.hash.replace('#', '');
-  var btn = want && document.querySelector('[data-tab="' + want + '"]');
-  if (btn) btn.click(); else loadSubs();
-  if (token) Array.prototype.forEach.call(document.querySelectorAll('.topnav a'), function (a) {
-    a.href = a.getAttribute('href') + '?token=' + encodeURIComponent(token);
+
+  /* remix 107 : l'éditeur IPTV et celui de la bibliothèque ont leur propre page ; la configuration les ouvre */
+  function editorUrl(path) { return path + (token ? '?token=' + encodeURIComponent(token) : ''); }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-open]'), function (b) {
+    b.onclick = function () {
+      var path = b.getAttribute('data-open');
+      // dans une fenêtre « application » (Luciole sous Windows, Edge ou Chrome en mode application) : l'éditeur
+      // s'ouvre lui aussi dans sa propre fenêtre, pas dans un onglet du navigateur ordinaire
+      var appMode = window.locationbar && window.locationbar.visible === false;
+      var w = window.open(editorUrl(path), 'luciole' + path.replace(/\//g, '-'),
+        appMode ? 'popup=yes,width=' + Math.min(screen.availWidth || 1600, 1680) + ',height=' + Math.min(screen.availHeight || 1000, 1050) : undefined);
+      if (w) w.focus(); else location.href = editorUrl(path);
+    };
   });
+  // une partie de la configuration affichée dans un éditeur (cadre intégré) : guide, noms, code parental, dossiers
+  var EMBED = new URLSearchParams(location.search).get('embed');
+  if (EMBED) {
+    var done = function () { try { parent.postMessage({ luciole: 'embed-done', what: EMBED }, location.origin); } catch (e) { /* */ } };
+    if (/^(fusion|manual|numreset)$/.test(EMBED)) {
+      // une seule boîte de dialogue, puis l'éditeur reprend la main
+      var watch = function () {
+        Array.prototype.forEach.call(document.querySelectorAll('dialog'), function (d) {
+          d.addEventListener('close', function () {
+            setTimeout(function () { if (!document.querySelector('dialog[open]')) done(); }, 60);
+          });
+        });
+      };
+      watch();
+      var prm = new URLSearchParams(location.search);
+      if (EMBED === 'fusion') {
+        bqKind = prm.get('kind') || 'live';
+        var bid = Number(prm.get('bq')) || 0;
+        api('GET', '/api/bouquets?kind=' + bqKind).then(function (d) {
+          bqs = d.bouquets;
+          followDialog(bid ? bqs.filter(function (b) { return b.bouquet === bid; })[0] || null : null);
+        }).catch(done);
+      } else if (EMBED === 'manual') { $('man-add').click(); }
+      else { $('num-reset').click(); }
+      return;
+    }
+    var host = mk('section'); host.id = 't-embed';
+    document.querySelector('main').append(host);
+    var head = function (t) { host.append(mk('div', 'emb-h', tr(t))); };
+    if (EMBED === 'guide') {
+      head('Association au guide'); host.append($('ed-map'));
+      head('Sources du guide'); host.append($('ed-src'));
+      loadGuide(); if (typeof loadMapping === 'function') loadMapping();
+    } else if (EMBED === 'names') {
+      host.append($('ed-names')); loadRules();
+    } else if (EMBED === 'lock') {
+      host.append($('lockbox')); loadLock();
+    } else if (EMBED === 'dossiers') {
+      head('Dossiers de films et de séries'); host.append($('bi-roots'));
+      head('Fichiers et vérifications'); host.append($('bi-files')); $('bi-files').hidden = false;
+      loadMedias().then(loadMediaItems);
+    }
+    return;
+  }
+  // remix 111 : les sources XMLTV du guide aussi dans la configuration (page Abonnements), pas seulement dans
+  // l'éditeur IPTV (onglet Guide TV)
+  (function () {
+    var box = mk('div', 'panel'); box.style.marginTop = '22px';
+    box.append(mk('h2', '', tr('Guide des programmes (XMLTV)')), $('ed-src'));
+    $('t-subs').append(box);
+    var was = LOAD.subs;
+    LOAD.subs = function () { loadGuide(); return was.apply(this, arguments); };
+  })();
+  // les anciennes adresses des deux éditeurs mènent à leur page
+  var wantEd = location.hash.replace('#', '');
+  if (/^(iptv|bq|chans|items|names|guide|cats)$/.test(wantEd)) { location.replace(editorUrl('/editeur')); return; }
+  if (/^(biblio|lib|medias)$/.test(wantEd)) { location.replace(editorUrl('/editeur/bibliotheque')); return; }
+  // la page d'accueil envoie directement vers une section : reglages#lib, reglages#tv…
+  var OLD = { lib: 'biblio', items: 'iptv', medias: 'biblio', bq: 'iptv', chans: 'iptv', names: 'iptv', guide: 'iptv', cats: 'iptv' };
+  var want = location.hash.replace('#', '');
+  if (OLD[want]) { want = OLD[want]; history.replaceState(null, '', '#' + want); }
+  var btn = want && document.querySelector('[data-tab="' + want + '"]');
+  if (btn) btn.click(); else LOAD.subs();
+  // la barre d'icônes change seulement l'ancre (#lib, #chans…) : on ouvre la section demandée
+  window.addEventListener('hashchange', function () {
+    var b = document.querySelector('[data-tab="' + location.hash.replace('#', '') + '"]');
+    if (b && b.getAttribute('aria-selected') !== 'true') b.click();
+  });
+  // recherche dans les paramètres : on ne garde que les sections dont le nom ou la description correspond
+  $('gq').oninput = function () {
+    var q = this.value.trim().toLowerCase();
+    Array.prototype.forEach.call(document.querySelectorAll('.setnav [data-tab]'), function (b) {
+      var txt = (b.textContent + ' ' + tr(b.getAttribute('data-sub') || '')).toLowerCase();
+      b.hidden = !!q && txt.indexOf(q) < 0;
+    });
+  };
+  $('gq').onkeydown = function (e) {
+    if (e.key !== 'Enter') return;
+    var b = document.querySelector('.setnav [data-tab]:not([hidden])');
+    if (b) { b.click(); this.blur(); }
+  };
   status();
 })();

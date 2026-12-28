@@ -81,7 +81,9 @@ class Catalog:
             self.vod.append({"num": i + 1, "name": title + " (%d)" % self.rnd.randint(1985, 2026), "stream_id": vid,
                              "stream_icon": "/img/poster/m%d.jpg" % vid, "rating": round(self.rnd.uniform(5, 8.8), 1),
                              "added": str(int(time.time()) - i * 86400 * 2), "category_id": self.vcats[i % 6]["category_id"],
-                             "container_extension": "mp4"})
+                             "container_extension": "mp4",
+                             # comme beaucoup de panneaux : le numéro TMDB dans la liste (un titre sur trois)
+                             **({"tmdb": str(70000 + vid)} if vid % 3 == 0 else {})})
         self.scats = [{"category_id": str(base + 80 + i), "category_name": c, "parent_id": 0}
                       for i, c in enumerate(["Policier", "Science-fiction", "Drame"])]
         serid = 7000 * seed

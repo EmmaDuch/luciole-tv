@@ -92,6 +92,8 @@ data_dir = "{tmp}/data"
 tmdb_key = "demo"
 tmdb_api = "http://127.0.0.1:{PORTS["tmdb"]}/3"
 tmdb_img = "http://127.0.0.1:{PORTS["tmdb"]}/img"
+tvdb_key = "tvdb-demo"
+tvdb_api = "http://127.0.0.1:{PORTS["tmdb"]}/tvdb"
 ecriture = true
 
 [tv]

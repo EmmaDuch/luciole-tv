@@ -20,7 +20,13 @@ BUILTIN_RULES = [
     (r"\s*\[[^\]]*\]\s*", " ", 0, "Enlever ce qui est entre crochets"),
     (r"\s+(FHD|UHD|4K|HD|SD|HEVC|H265|H\.265)\s*$", "", 0, "Enlever HD, FHD, 4K … à la fin"),
     (r"\s*\|\s*", " ", 0, "Remplacer les barres | par une espace"),
+    # remix 64 : films et séries (sans effet sur les chaînes, qui n'ont pas ces étiquettes)
+    (r"\s*[(\[]\s*(?:MULTI|VFF|VFQ|VFI|VF|TRUEFRENCH|FRENCH)(?:\s*[-/+ ]\s*(?:MULTI|VFF|VFQ|VFI|VF|TRUEFRENCH|FRENCH))*\s*[)\]]",
+     "", 1, "Enlever (MULTI) (VFF) (VFQ) … : la version française est déjà dans le bouquet"),
+    (r"\s+(?:MULTI|VFF|VFQ|TRUEFRENCH)\s*$", "", 1, "Enlever MULTI, VFF … à la fin"),
+    (r"^[^/]*[^/\s]\s+/\s+(?=\S)", "", 1, "Titre double « Titre original / Titre français » : garder le second"),
 ]
+NEW_IN_64 = 3          # les dernières règles ci-dessus, ajoutées aux installations existantes
 _TRIM = re.compile(r"^[\s|:,\-–—]+|[\s|:,\-–—]+$")
 _SPACES = re.compile(r"\s{2,}")
 
@@ -32,6 +38,24 @@ def seed_rules(db):
     with db:
         db.executemany("INSERT INTO name_rules(pattern, repl, pos, enabled, builtin) VALUES (?,?,?,?,1)",
                        [(p, r, i, e) for i, (p, r, e, _) in enumerate(BUILTIN_RULES)])
+
+
+def add_new_rules(db):
+    """Une installation existante reçoit une seule fois les règles livrées depuis (activées). Renvoie True si
+    des règles ont été ajoutées (les noms sont alors à recalculer)."""
+    if db.execute("SELECT 1 FROM meta WHERE k='rules_v64'").fetchone():
+        return False
+    have = {r["pattern"] for r in db.execute("SELECT pattern FROM name_rules")}
+    pos = db.execute("SELECT COALESCE(MAX(pos), -1) + 1 FROM name_rules").fetchone()[0]
+    added = 0
+    with db:
+        for p, r, e, _ in BUILTIN_RULES[-NEW_IN_64:]:
+            if p not in have:
+                db.execute("INSERT INTO name_rules(pattern, repl, pos, enabled, builtin) VALUES (?,?,?,?,1)", (p, r, pos, e))
+                pos += 1
+                added += 1
+        db.execute("INSERT OR REPLACE INTO meta VALUES ('rules_v64', '1')")
+    return bool(added)
 
 
 def rules(db):
@@ -73,16 +97,20 @@ def apply(db):
     # films et séries : mêmes règles pour le nom, et les corrections manuelles l'emportent
     # sur le fournisseur pour la jaquette, le fond et le résumé
     items = {}
+    from . import posters
+    use_tmdb = posters.enabled(db)
     for kind in ("vod", "series"):
         man = {r["id"]: r for r in db.execute(
             "SELECT id, name, plot, poster, backdrop FROM item_override WHERE kind=?", (kind,))}
+        tposters = posters.poster_map(db, kind) if use_tmdb else {}
         cols = ("id, name, orig_name, poster, orig_poster, backdrop, plot, "
                 + ("orig_backdrop, orig_plot" if kind == "series" else "NULL AS orig_backdrop, NULL AS orig_plot"))
         rows = []
         for r in db.execute(f"SELECT {cols} FROM {kind}"):
             o = man.get(r["id"])
             name = (o["name"] if o and o["name"] else None) or clean(r["orig_name"], compiled)
-            poster = (o["poster"] if o and o["poster"] else None) or r["orig_poster"]
+            # affiche : choisie à la main, sinon celle de TMDB (sans bandeau), sinon celle du fournisseur
+            poster = (o["poster"] if o and o["poster"] else None) or tposters.get(r["id"]) or r["orig_poster"]
             backdrop = (o["backdrop"] if o and o["backdrop"] else None) or r["orig_backdrop"]
             plot = (o["plot"] if o and o["plot"] else None) or r["orig_plot"]
             if (name != r["name"] or poster != r["poster"] or backdrop != r["backdrop"]
@@ -103,6 +131,9 @@ def apply(db):
         for kind, rows in items.items():
             db.executemany(f"UPDATE {kind} SET name=?, norm=?, poster=?, backdrop=?, plot=? WHERE id=?", rows)
         db.executemany("UPDATE categories SET name=? WHERE kind=? AND id=?", cats)
+        for kind in ("vod", "series"):      # années choisies à la main (remix 106)
+            db.execute(f"UPDATE {kind} SET year = (SELECT o.year FROM item_override o WHERE o.kind=? AND o.id={kind}.id) "
+                       f"WHERE id IN (SELECT id FROM item_override WHERE kind=? AND year IS NOT NULL)", (kind, kind))
 
 
 # ce que chaque sorte d'élément apporte à l'aperçu : table, tri, table des noms manuels
@@ -152,7 +183,23 @@ def edit_item(db, kind, item_id, **changes):
             db.execute(f"UPDATE item_override SET {field}=? WHERE kind=? AND id=?", (value, kind, item_id))
         # plus rien de personnel : la ligne n'a plus de raison d'exister
         db.execute("DELETE FROM item_override WHERE kind=? AND id=? AND name IS NULL AND plot IS NULL "
-                   "AND poster IS NULL AND backdrop IS NULL AND logo IS NULL AND trailer IS NULL", (kind, item_id))
+                   "AND poster IS NULL AND backdrop IS NULL AND logo IS NULL AND trailer IS NULL AND year IS NULL",
+                   (kind, item_id))
+    apply(db)
+
+
+def set_year(db, kind, item_id, year):
+    """Année choisie à la main (None : retour à celle d'origine, gardée dans orig_year)."""
+    with db:
+        db.execute("INSERT OR IGNORE INTO item_override(kind, id) VALUES (?,?)", (kind, item_id))
+        db.execute("UPDATE item_override SET year=? WHERE kind=? AND id=?", (year, kind, item_id))
+        if year is None:
+            r = db.execute(f"SELECT orig_name FROM {kind} WHERE id=?", (item_id,)).fetchone()
+            from .common import year_of
+            db.execute(f"UPDATE {kind} SET year=? WHERE id=?", (year_of(r["orig_name"] or "") if r else None, item_id))
+        db.execute("DELETE FROM item_override WHERE kind=? AND id=? AND name IS NULL AND plot IS NULL "
+                   "AND poster IS NULL AND backdrop IS NULL AND logo IS NULL AND trailer IS NULL AND year IS NULL",
+                   (kind, item_id))
     apply(db)
 
 

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Luciole
+GenericName=Lecteur IPTV
+Comment=Télévision, films et séries de votre serveur Luciole
+Exec=luciole %U
+Icon=luciole
+Terminal=false
+Categories=AudioVideo;Video;Player;TV;
+Keywords=IPTV;TV;télévision;direct;films;séries;mpv;
+StartupWMClass=luciole

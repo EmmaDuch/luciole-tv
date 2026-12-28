@@ -21,7 +21,7 @@ MDNS=${LUCIOLE_MDNS:-oui}
 
 echo "== Paquets"
 apt-get update -q
-PKGS="python3 python3-pil ca-certificates tzdata"
+PKGS="python3 python3-pil ca-certificates tzdata nodejs npm"   # nodejs, npm : grabber du guide (remix 123)
 [ "$MDNS" = oui ] && PKGS="$PKGS avahi-daemon avahi-utils"
 # shellcheck disable=SC2086
 apt-get install -y -q $PKGS
@@ -45,7 +45,7 @@ id luciole >/dev/null 2>&1 || useradd --system --home-dir /var/lib/luciole --she
 install -d -o luciole -g luciole -m 750 /var/lib/luciole
 install -d -m 755 /opt/luciole /opt/luciole/luciole
 rm -f /opt/luciole/luciole/*.py /opt/luciole/luciole/*.pyc
-install -m 644 luciole/*.py luciole/*.html luciole/*.js /opt/luciole/luciole/
+install -m 644 luciole/*.py luciole/*.html luciole/*.js luciole/*.css /opt/luciole/luciole/
 
 install -d -m 750 -g luciole /etc/luciole
 if [ ! -f /etc/luciole/config.toml ]; then
@@ -92,9 +92,28 @@ if [ "$CURRENT_W" = true ]; then
 else
     echo "   lecture seule (LUCIOLE_ECRITURE=oui sh install.sh pour changer)"
 fi
+echo "== Partages réseau (SMB/NFS) gérés depuis la page web"
+install -d -m 755 /mnt/luciole
+install -d -o luciole -g luciole -m 750 /var/lib/luciole/partages
+for P in cifs-utils nfs-common; do
+    dpkg -s "$P" >/dev/null 2>&1 || { echo "   installation de $P"; apt-get install -y -q "$P" >/dev/null || echo "   $P non installé : partages $P indisponibles"; }
+done
+# lecture des chaînes dans la page web : ffmpeg recopie le flux en MP4 pour le navigateur
+command -v ffmpeg >/dev/null 2>&1 || { echo "   installation de ffmpeg (lecture dans le navigateur)"; apt-get install -y -q ffmpeg; }
+
+echo "== Outils"
+# luciole-tester-chaines "MA TV" : teste chaque chaîne d'un bouquet sur toutes ses sources (remix 121)
+printf '#!/bin/sh\n# Teste les chaînes d'"'"'un bouquet sur chacune de leurs sources (voir --help)\ncd /opt/luciole && exec python3 -m luciole.testchaines "$@"\n' \
+    > /usr/local/bin/luciole-tester-chaines
+chmod 755 /usr/local/bin/luciole-tester-chaines
+echo "   luciole-tester-chaines : test des sources des chaînes d'un bouquet"
 
 echo "== Services"
-install -m 644 systemd/luciole.service systemd/luciole-sync.service systemd/luciole-sync.timer /etc/systemd/system/
+# le service peut réécrire ce fichier depuis la page web (onglet Configuration) ; personne d'autre ne le lit
+chgrp luciole /etc/luciole/config.toml
+chmod 660 /etc/luciole/config.toml
+install -m 644 systemd/luciole.service systemd/luciole-sync.service systemd/luciole-sync.timer \
+    systemd/luciole-partages.path systemd/luciole-partages.service /etc/systemd/system/
 # le service est enfermé en lecture seule hors de /var/lib/luciole ; pour convertir le son,
 # il doit pouvoir écrire dans les dossiers montés (/mnt, /media, /srv…). /usr, /boot et /etc restent protégés.
 if [ "$CURRENT_W" = true ]; then
@@ -107,6 +126,7 @@ fi
 systemctl daemon-reload
 systemctl enable luciole-sync.timer >/dev/null
 systemctl enable luciole.service >/dev/null
+systemctl enable --now luciole-partages.path >/dev/null 2>&1 || true
 
 IP=$(hostname -I | awk '{print $1}')
 WEB="http://$IP:8765"
@@ -128,11 +148,12 @@ if [ "$MDNS" = oui ]; then
 fi
 
 if [ "$NEW_CONFIG" = 1 ]; then
+    # première installation : le serveur démarre tout de suite ; l'assistant de la page web
+    # demande l'abonnement, la clé TMDB et le dossier des téléchargements (rien à éditer à la main)
+    systemctl start luciole luciole-sync.timer
     echo
-    echo "Installé. Il reste à mettre vos identifiants Xtream :"
-    echo "    nano /etc/luciole/config.toml"
-    echo "puis à démarrer :"
-    echo "    systemctl start luciole luciole-sync.timer"
+    echo "Installé. Terminez la configuration dans votre navigateur :"
+    echo "    http://$IP:8765/assistant"
 else
     systemctl restart luciole
     systemctl start luciole-sync.timer

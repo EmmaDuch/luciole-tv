@@ -4,151 +4,950 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D1017'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23B6F23A'/%3E%3C/svg%3E">
-<title>Luciole – Accueil</title>
+<title>Luciole – Tableau de bord</title>
 <script>/* thème appliqué avant l'affichage, sans clignotement */
   try { document.documentElement.className = 'theme-' + (JSON.parse(localStorage.getItem('luciole.web.theme')) || 'luciole'); }
   catch (e) { document.documentElement.className = 'theme-luciole'; }</script>
 <style>
-  :root { --bg:#0B0D12; --card:#151922; --card2:#1B2130; --line:#262C38; --text:#F2F4F8; --muted:#9AA3B2;
-          --soft:#C4CAD4; --red:#E5575C; --green:#55C98B; --orange:#FFB37A;
-          --accent:#F5B544; --accent-rgb:245,181,68; --on-accent:#1A1204; }
+  :root { --accent:#F5B544; --accent-rgb:245,181,68; --on-accent:#1A1204; }
   html.theme-luciole { --accent:#B6F23A; --accent-rgb:182,242,58; --on-accent:#0F1A02; }
+  /* autres thèmes : seule la couleur d'accent change */
+  html.theme-ocean { --accent:#4CB8F5; --accent-rgb:76,184,245; --on-accent:#04121C; }
+  html.theme-violet { --accent:#B18CFF; --accent-rgb:177,140,255; --on-accent:#140A2A; }
+  html.theme-corail { --accent:#FF7A6B; --accent-rgb:255,122,107; --on-accent:#2A0905; }
+  html.theme-menthe { --accent:#3EE0B8; --accent-rgb:62,224,184; --on-accent:#03201A; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, "Segoe UI", Inter, sans-serif; }
-  body::before { content:""; position:fixed; left:-20vw; top:-30vh; width:70vw; height:70vh; pointer-events:none;
-    background:radial-gradient(closest-side, rgba(var(--accent-rgb),.10), transparent); }
-  main { position:relative; max-width:1180px; margin:0 auto; padding:28px 20px 80px; }
-  a { color:inherit; }
-  header { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
-  .brand { display:flex; align-items:center; gap:11px; text-decoration:none; }
-  .brand-dot { width:15px; height:15px; border-radius:50%; background:var(--accent);
-    box-shadow:0 0 8px 1px rgba(var(--accent-rgb),.75), 0 0 22px 6px rgba(var(--accent-rgb),.25); }
-  h1 { margin:0; font-size:28px; letter-spacing:.01em; }
-  nav { display:flex; gap:6px; margin-left:18px; }
-  nav a { text-decoration:none; padding:8px 16px; border-radius:999px; color:var(--soft); }
-  nav a.on { background:var(--text); color:var(--bg); font-weight:600; }
-  .prefs { margin-left:auto; display:flex; gap:8px; }
-  select { font:inherit; font-size:14px; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:6px 10px; }
-  .hello { margin:46px 0 6px; font-size:40px; font-weight:700; line-height:1.15; }
-  .hello em { font-style:normal; color:var(--accent); }
-  .lead { margin:0 0 30px; color:var(--muted); font-size:17px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(270px, 1fr)); gap:16px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; display:flex; flex-direction:column; gap:10px; }
-  .card h2 { margin:0; font-size:14px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:600; }
-  .big { font-size:34px; font-weight:700; line-height:1.1; }
-  .big small { font-size:16px; font-weight:500; color:var(--muted); margin-left:6px; }
+  body { margin:0; color:var(--text); }
+  [hidden] { display:none !important; }
   .muted { color:var(--muted); font-size:14px; }
-  .row { display:flex; align-items:center; gap:10px; }
-  .srcb { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%;
-    color:#fff; font-size:13px; font-weight:800; flex-shrink:0; }
-  .meter { height:7px; border-radius:7px; background:rgba(255,255,255,.1); overflow:hidden; }
-  .meter i { display:block; height:100%; background:var(--green); border-radius:7px; }
-  .meter.warn i { background:var(--orange); } .meter.bad i { background:var(--red); }
   .ok { color:var(--green); } .warn { color:var(--orange); } .bad { color:#FF9DA1; }
-  .btn { display:inline-block; border:0; border-radius:10px; padding:9px 16px; background:rgba(255,255,255,.1); color:var(--text);
+  .srcb { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%;
+    color:#fff; font-size:12px; font-weight:800; flex-shrink:0; }
+  .btn { display:inline-block; border:0; border-radius:10px; padding:9px 16px; background:var(--card2); color:var(--text);
     font:inherit; font-size:14px; cursor:pointer; text-decoration:none; }
+  .btn:hover { background:#363C46; }
   .btn.main { background:var(--accent); color:var(--on-accent); font-weight:600; }
+
+
+  /* ---------- carrousel des nouveautés (comme sur le téléviseur) ---------- */
+  .nhero { position:relative; height:min(66vh, 660px); min-height:460px; overflow:hidden; background:var(--bg); }
+  .nhero + .dhero { margin-top:-40px; }
+  /* la lueur du bloc direct était coupée net par son bord du haut (la ligne à droite) : elle apparaît en fondu */
+  .nhero + .dhero { z-index:1; }
+  .nh-bg { position:absolute; inset:0; background-size:cover; background-position:center 25%; opacity:0; transition:opacity 1s ease;
+    /* l'image elle-même s'efface vers le bas : aucun bord visible, même sur les fonds clairs à droite */
+    -webkit-mask-image:linear-gradient(180deg, #000 0%, #000 45%, rgba(0,0,0,.55) 70%, transparent 96%);
+    mask-image:linear-gradient(180deg, #000 0%, #000 45%, rgba(0,0,0,.55) 70%, transparent 96%); }
+  .nh-bg.on { opacity:1; -webkit-animation:nhzoom 12s ease-out forwards; animation:nhzoom 12s ease-out forwards; }
+  .nh-bg.poster { background-size:contain; background-repeat:no-repeat; background-position:78% center; filter:none; }
+  @keyframes nhzoom { from { transform:scale(1.06); } to { transform:scale(1); } }
+  /* fondu vers la suite de la page : le bas de l'image se perd dans le fond, sans ligne de séparation avec le direct */
+  .nhero::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(0deg, var(--bg) 0%, var(--bg) 6%, color-mix(in srgb, var(--bg) 80%, transparent) 22%,
+                                 color-mix(in srgb, var(--bg) 35%, transparent) 42%, transparent 62%),
+               linear-gradient(90deg, color-mix(in srgb, var(--bg) 92%, transparent) 0%,
+                                  color-mix(in srgb, var(--bg) 65%, transparent) 38%, transparent 70%); }
+  .nh-txt { position:absolute; z-index:2; left:160px; bottom:96px; max-width:640px; display:flex; flex-direction:column; gap:12px; }
+  .nh-kick { font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
+  .nh-txt h1 { margin:0; font-size:48px; line-height:1.05; font-weight:800; text-shadow:0 2px 24px rgba(0,0,0,.5); }
+  .nh-txt .chips span { color:#fff; }
+  .nh-plot { margin:0; color:#d7dcd9; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .nh-acts { display:flex; gap:10px; margin-top:6px; }
+  .nh-dots { position:absolute; z-index:2; left:160px; bottom:60px; display:flex; gap:8px; }
+  .nh-dots button { width:10px; height:10px; padding:0; border:0; border-radius:6px; background:rgba(255,255,255,.35); cursor:pointer; transition:width .3s; }
+  .nh-dots button.on { width:28px; background:var(--accent); }
+  .nh-nav { position:absolute; z-index:2; top:50%; width:44px; height:44px; margin-top:-22px; border:0; border-radius:50%;
+    background:rgba(0,0,0,.4); color:#fff; font-size:22px; cursor:pointer; opacity:0; transition:opacity .2s; }
+  .nhero:hover .nh-nav { opacity:1; }
+  .nh-nav.prev { left:96px; } .nh-nav.next { right:24px; }
+  @media (max-width: 900px) { .nh-txt, .nh-dots { left:24px; } .nh-txt h1 { font-size:34px; } }
+
+  /* ---------- guide TV en grille ---------- */
+  .gd-view { display:flex; flex-direction:column; height:calc(100vh - 62px); }
+  .gd-view[hidden] { display:none; }
+  .gd-top { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .gd-sel { height:36px; padding:0 10px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--txt); font:inherit; }
+  .gd-days { display:flex; gap:6px; overflow-x:auto; flex:1; min-width:0; }
+  .gd-days button { flex-shrink:0; padding:7px 14px; border-radius:999px; border:1px solid var(--line); background:none; color:var(--soft); cursor:pointer; font:inherit; font-size:14px; }
+  .gd-days button.on { background:rgba(var(--accent-rgb),.16); border-color:rgba(var(--accent-rgb),.5); color:var(--accent); }
+  .gd-wrap { flex:1; overflow:auto; position:relative; margin:0 0 0 0; border-top:1px solid var(--line); }
+  .gd-grid { position:relative; }
+  .gd-head { position:sticky; top:0; z-index:4; display:flex; height:40px; background:var(--bg); border-bottom:1px solid var(--line); }
+  .gd-corner { position:sticky; left:0; z-index:5; flex:none; width:210px; background:var(--bg); border-right:1px solid var(--line); }
+  .gd-ticks { position:relative; flex:none; }
+  .gd-ticks span { position:absolute; top:0; height:40px; padding:11px 8px; font-size:13px; color:var(--soft); border-left:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .gd-row { display:flex; height:72px; border-bottom:1px solid rgba(255,255,255,.05); }
+  .gd-ch { position:sticky; left:0; z-index:3; flex:none; width:210px; display:flex; align-items:center; gap:10px; padding:0 12px;
+           background:var(--bg); border-right:1px solid var(--line); cursor:pointer; }
+  .gd-ch:hover { background:var(--panel); }
+  .gd-ch .lg { width:48px; height:36px; flex:none; display:flex; align-items:center; justify-content:center; }
+  .gd-ch .lg img { max-width:100%; max-height:100%; object-fit:contain; }
+  .gd-ch .nm { min-width:0; font-weight:600; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .gd-ch .nm small { display:block; font-weight:400; color:var(--muted); font-size:12px; }
+  .gd-line { position:relative; flex:none; }
+  .gd-p { position:absolute; top:4px; bottom:4px; padding:7px 10px; border-radius:8px; background:var(--card); border:1px solid transparent;
+          overflow:hidden; cursor:pointer; text-align:left; color:var(--txt); font:inherit; }
+  .gd-p:hover { border-color:rgba(var(--accent-rgb),.6); background:var(--card2); z-index:2; }
+  .gd-p b { display:block; font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gd-p small { display:block; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gd-p.past { opacity:.55; }
+  .gd-p.air { background:rgba(var(--accent-rgb),.12); }
+  .gd-p.air b { color:var(--accent); }
+  .gd-p.mk::after { content:""; position:absolute; top:8px; right:8px; width:9px; height:9px; border-radius:50%; background:#FF4D57; box-shadow:0 0 8px #FF4D57; }
+  .gd-now { position:absolute; top:0; bottom:0; width:2px; background:var(--accent); z-index:3; pointer-events:none; box-shadow:0 0 10px rgba(var(--accent-rgb),.6); }
+  .gd-empty { padding:40px; color:var(--muted); }
+  .gd-sheet .gd-img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:#111; }
+  .gd-sheet.small { display:grid; grid-template-columns:268px minmax(0,1fr); }
+  .gd-sheet.small .gd-img { width:240px; aspect-ratio:auto; max-height:200px; object-fit:contain; margin:28px 0 0 28px; border-radius:10px; background:transparent; align-self:start; }
+  .gd-sheet.small .gd-body { padding-top:28px; padding-right:64px; }
+  @media (max-width:640px) { .gd-sheet.small { display:block; } .gd-sheet.small .gd-img { margin:20px auto 0; } }
+  .gd-sheet .gd-body { padding:22px 28px 26px; display:flex; flex-direction:column; gap:10px; }
+  .gd-sheet h2 { margin:0; font-size:24px; }
+  .gd-sheet .gd-acts { display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; }
+  .gd-sheet .lv { color:#FF6B72; font-weight:600; }
+  /* ---------- tableau de bord ---------- */
+  .dash { padding:0 0 70px; }
+  .dhero { position:relative; min-height:430px; padding:72px 64px 48px 160px; display:flex; align-items:center;
+    /* la lueur déborde en haut et en bas et s'éteint d'elle-même : plus de bord net (seuls les côtés sont coupés) */
+    overflow-x:clip; overflow-y:visible; }
+  .dhero::before { content:""; position:absolute; right:-6%; top:-30%; width:70%; height:150%; pointer-events:none;
+    background:radial-gradient(closest-side, rgba(var(--accent-rgb),.22), transparent 70%),
+               radial-gradient(closest-side at 70% 60%, rgba(var(--accent-rgb),.10), transparent 70%); filter:blur(24px); }
+  .dh-txt { position:relative; z-index:1; max-width:640px; display:flex; flex-direction:column; gap:12px; }
+  .dh-kick { font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--soft); }
+  .dh-kick .lv { color:var(--accent); }
+  .dh-txt h1 { margin:0; font-size:46px; line-height:1.05; font-weight:800; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chips span { font-size:13px; padding:4px 10px; border-radius:8px; background:var(--card2); color:var(--soft); }
+  .dh-prog { font-weight:700; font-size:17px; margin-top:4px; }
+  .dh-desc { color:var(--soft); margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .pbar { width:220px; height:4px; border-radius:4px; background:rgba(255,255,255,.12); overflow:hidden; }
+  .pbar i { display:block; height:100%; background:var(--accent); }
+  .dh-logo { position:absolute; right:12%; top:50%; transform:translateY(-50%); width:280px; height:180px; z-index:1;
+    display:flex; align-items:center; justify-content:center; }
+  .dh-logo img { max-width:100%; max-height:100%; object-fit:contain; filter:drop-shadow(0 12px 40px rgba(0,0,0,.5)); }
+  .dh-empty { color:var(--muted); }
+  /* image du programme en cours, à la place du grand logo de la chaîne */
+  /* remix 137 : l'image ne passe plus sur le texte (640 px de texte à partir de 160 px, 32 px d'écart) */
+  .dh-pic { position:absolute; right:6%; top:50%; transform:translateY(-50%); width:min(42%, 560px, calc(100% - 832px - 6%)); aspect-ratio:16/9; z-index:1;
+    border-radius:16px; overflow:hidden; background:#14171B; box-shadow:0 24px 70px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06); }
+  .dh-pic > img { width:100%; height:100%; object-fit:cover; display:block; }
+  .dh-mini { position:absolute; left:14px; bottom:14px; width:64px; height:64px; border-radius:12px; background:rgba(12,17,16,.62);
+    backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:7px; box-sizing:border-box; }
+  .dh-mini img { max-width:100%; max-height:100%; object-fit:contain; }
+  .dh-pic.off { background:transparent; box-shadow:none; }
+  .dh-pic.off .dh-mini { position:static; width:100%; height:100%; background:none; backdrop-filter:none; padding:20%; }
+  @media (max-width: 1400px) { .dh-pic { display:none; } }
+  .sec { padding:0 64px 0 160px; margin-top:34px; }
+  .sec-h { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .sec-h h2 { margin:0; font-size:20px; font-weight:700; }
+  .sec-h a { margin-left:auto; color:var(--soft); text-decoration:none; font-size:14px; }
+  .sec-h a:hover { color:var(--accent); }
+  .gd-card { display:flex; gap:14px; align-items:flex-start; margin:2px 0 12px; font-size:14px; color:var(--soft); }
+  .gd-card img { width:70px; height:105px; object-fit:cover; border-radius:6px; flex:none; }
+  .gd-card b { display:block; color:var(--text); margin-bottom:3px; } .gd-card small { display:block; color:var(--muted); margin-top:4px; }
+  .gd-more { display:block; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+  /* rangées d'affiches de l'accueil : sans barre de défilement ; flèches au survol, molette ou glisser */
+  .prow { display:grid; grid-auto-flow:column; grid-auto-columns:150px; gap:16px; overflow-x:auto; scroll-behavior:smooth;
+    scrollbar-width:none; -ms-overflow-style:none; padding:4px 3px 6px; margin:-4px -3px 0; }
+  .prow::-webkit-scrollbar { display:none; }
+  .prow-w { position:relative; }
+  .prow-a { position:absolute; top:4px; height:225px; width:44px; border:0; cursor:pointer; font-size:34px; line-height:1;
+    color:#fff; opacity:0; transition:opacity .2s; z-index:3; }
+  .prow-a.l { left:0; background:linear-gradient(90deg, rgba(0,0,0,.75), transparent); border-radius:10px 0 0 10px; }
+  .prow-a.r { right:0; background:linear-gradient(270deg, rgba(0,0,0,.75), transparent); border-radius:0 10px 10px 0; }
+  .prow-w:hover .prow-a:not([hidden]) { opacity:1; }
+  .rcards { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px; }
+  .rc { display:flex; flex-direction:column; gap:10px; padding:14px 14px 12px; border-radius:12px; background:var(--card);
+    border:1px solid var(--line); cursor:pointer; text-align:left; color:inherit; font:inherit; }
+  .rc:hover { border-color:rgba(var(--accent-rgb),.6); background:var(--card2); }
+  .rc .top { display:flex; gap:12px; align-items:center; min-width:0; min-height:63px; }
+  .rc .lg { width:42px; height:42px; border-radius:9px; background:#14171B; display:flex; align-items:center; justify-content:center;
+    flex-shrink:0; overflow:hidden; font-weight:800; font-size:14px; color:var(--soft); }
+  .rc .lg img { width:100%; height:100%; object-fit:contain; padding:3px; }
+  .rc .pg { position:relative; width:112px; height:63px; flex-shrink:0; border-radius:9px; overflow:hidden; background:#14171B; }
+  .rc .pg > img { width:100%; height:100%; object-fit:cover; display:block; }
+  .rc .pg .lg.mini { position:absolute; left:5px; bottom:5px; width:28px; height:28px; border-radius:7px; font-size:10px;
+    background:rgba(12,17,16,.72); }
+  .rc .pg.off .lg.mini { position:static; width:100%; height:100%; margin:0; background:#14171B; font-size:14px; }
+  .rc .t { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rc .s { font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rc .bot { display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); }
+  .rc .bot b { color:var(--accent); font-size:11px; letter-spacing:.06em; }
+  .rc .bot .bar { flex:1; height:3px; border-radius:3px; background:rgba(255,255,255,.1); overflow:hidden; }
+  .rc .bot .bar i { display:block; height:100%; background:var(--accent); }
+  .empty { color:var(--muted); padding:10px 0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; display:flex; flex-direction:column; gap:9px; }
+  .card h3 { margin:0; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  .big { font-size:30px; font-weight:800; line-height:1.1; }
+  .big small { font-size:14px; font-weight:500; color:var(--muted); margin-left:6px; }
+  .row { display:flex; align-items:center; gap:10px; }
   .spacer { flex:1; }
-  section { margin-top:38px; }
-  section > h3 { font-size:20px; margin:0 0 14px; }
-  .now { display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:12px; }
-  .ch { display:flex; gap:14px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
-  .ch img { width:52px; height:52px; object-fit:contain; flex-shrink:0; }
-  .ch .ini { width:52px; height:52px; border-radius:12px; display:grid; place-items:center; font-weight:800; background:var(--card2); flex-shrink:0; }
+  .meter { height:6px; border-radius:6px; background:rgba(255,255,255,.1); overflow:hidden; }
+  .meter i { display:block; height:100%; background:var(--accent); transition:width .3s, background .3s; }
+  /* remix 133 : jauge et jours d'un abonnement à la couleur du thème, orange à 30 jours de la fin, rouge à 7 */
+  .meter.warn i { background:#FF8A3D; } .meter.bad i { background:var(--red); }
+  .sub-ok { color:var(--accent); } .sub-warn { color:#FF8A3D; } .sub-bad { color:#FF9DA1; }
+  .card .btn { align-self:flex-start; }
+  footer { padding:34px 64px 0 160px; color:var(--muted); font-size:13px; }
+
+  /* ---------- TV en direct : trois colonnes ---------- */
+  .live3 { display:grid; grid-template-columns:300px 400px 1fr; height:calc(100vh - 62px); }
+  .col { min-height:0; display:flex; flex-direction:column; border-right:1px solid rgba(255,255,255,.05); }
+  .col-h { display:flex; align-items:center; gap:8px; height:56px; padding:0 14px 0 18px; flex-shrink:0; }
+  .col-h h2 { margin:0; font-size:16px; font-weight:700; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ibtn { width:32px; height:32px; border:0; border-radius:8px; background:none; color:var(--muted); cursor:pointer;
+    display:flex; align-items:center; justify-content:center; font:inherit; font-size:13px; font-weight:700; }
+  .ibtn:hover { background:var(--card); color:var(--text); }
+  .ibtn.on { color:var(--accent); }
+  .ibtn svg { width:17px; height:17px; }
+  .cfilter { margin:0 12px 8px; padding:8px 11px; border-radius:9px; border:1px solid var(--line); background:var(--card);
+    color:var(--text); font:inherit; font-size:14px; outline:none; }
+  .cfilter:focus { border-color:rgba(var(--accent-rgb),.7); }
+  .list { flex:1; overflow:auto; padding:2px 10px 20px; }
+  .cat { display:flex; align-items:center; gap:10px; width:100%; padding:8px 10px; margin-bottom:2px; border:1px solid transparent;
+    border-radius:9px; background:none; color:var(--soft); font:inherit; font-size:14px; text-align:left; cursor:pointer; }
+  .cat:hover { background:var(--card); }
+  .cat.on { background:rgba(var(--accent-rgb),.12); border-color:rgba(var(--accent-rgb),.5); color:var(--text); font-weight:600; }
+  .cat .nm { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cat .n { font-size:12px; padding:1px 8px; border-radius:999px; background:var(--card2); color:var(--muted); }
+  .cat .lk { color:var(--muted); font-size:12px; }
+  .chans .col-h { background:rgba(var(--accent-rgb),.10); border-bottom:1px solid rgba(var(--accent-rgb),.25); }
+  .ch { display:flex; gap:12px; align-items:center; padding:10px 8px; border-radius:10px; cursor:pointer; position:relative; }
+  .ch:hover { background:var(--card); }
+  .ch.on { background:var(--card2); box-shadow:inset 3px 0 0 var(--accent); }
+  .ch .lg { width:46px; height:46px; border-radius:9px; background:#14171B; flex-shrink:0; display:flex; align-items:center;
+    justify-content:center; overflow:hidden; font-weight:800; font-size:13px; color:var(--soft); }
+  .ch .lg img { width:100%; height:100%; object-fit:contain; padding:3px; }
+  .ch .mid { flex:1; min-width:0; }
   .ch .t { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .ch .s { font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .ch .bar { height:4px; border-radius:4px; background:rgba(255,255,255,.1); margin-top:6px; overflow:hidden; }
-  .ch .bar i { display:block; height:100%; background:var(--accent); }
-  .ch > div { min-width:0; flex:1; }
-  .links { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:10px; }
-  .links a { display:block; text-decoration:none; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
-  .links a:hover, .card a.btn:hover { border-color:var(--accent); }
-  .links b { display:block; }
-  .links span { font-size:13px; color:var(--muted); }
-  .empty { color:var(--muted); padding:14px 0; }
-  footer { margin-top:44px; color:var(--muted); font-size:13px; }
+  .ch .s { font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ch .pb { display:flex; align-items:center; gap:8px; font-size:11.5px; color:var(--muted); margin-top:4px; }
+  .ch .pb .bar { flex:1; height:3px; border-radius:3px; background:rgba(255,255,255,.1); overflow:hidden; }
+  .ch .pb .bar i { display:block; height:100%; background:var(--accent); }
+  .ch .side { display:flex; flex-direction:column; gap:2px; }
+  .ch .fav.on { color:var(--accent); }
+  .player { border-right:0; }
+  .pl-video { position:relative; flex:1; min-height:0; background:#0E1013; display:flex; align-items:center; justify-content:center; }
+  .pl-video video { width:100%; height:100%; background:#000; }
+  .pl-empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;
+    color:var(--muted); font-size:17px; text-align:center; padding:20px; }
+  .pl-empty svg { width:72px; height:72px; color:#4B535F; }
+  .pl-msg { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); max-width:80%; padding:12px 18px; border-radius:10px;
+    background:rgba(14,16,19,.88); color:var(--soft); text-align:center; }
+  .pl-info { flex-shrink:0; padding:16px 22px 20px; border-top:1px solid rgba(255,255,255,.05); display:flex; gap:18px; align-items:flex-start; }
+  .pl-info .lg { width:54px; height:54px; border-radius:11px; background:#14171B; flex-shrink:0; overflow:hidden;
+    display:flex; align-items:center; justify-content:center; font-weight:800; }
+  .pl-info .lg img { width:100%; height:100%; object-fit:contain; padding:4px; }
+  .pl-info .mid { flex:1; min-width:0; }
+  .pl-info h3 { margin:0; font-size:19px; }
+  .pl-info .now { margin-top:4px; font-weight:600; }
+  .pl-info .now small { color:var(--muted); font-weight:400; margin-left:6px; }
+  .pl-info p { margin:6px 0 0; color:var(--soft); font-size:14px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .pl-info .nx { margin-top:6px; font-size:13px; color:var(--muted); }
+  .pl-info .nx b { color:var(--accent); font-weight:600; }
+  .pl-acts { display:flex; gap:8px; flex-shrink:0; }
+  @media (max-width: 1250px) { .live3 { grid-template-columns:240px 340px 1fr; } }
+  /* ---------- lecteur (HTML5, Video.js, ArtPlayer) ---------- */
+  .wp-box { position:absolute; inset:0; background:#000; }
+  .wp-box video { width:100%; height:100%; background:#000; display:block; }
+  .wp-box .video-js { width:100%; height:100%; }
+  .wp-box .wp-art { width:100%; height:100%; }
+  .video-js .vjs-play-progress, .video-js .vjs-volume-level { background-color:var(--accent); }
+  .video-js .vjs-big-play-button { border-color:var(--accent); }
+
+  /* ---------- Films / Séries : catégories à gauche, affiches à droite ---------- */
+  .vod2 { display:grid; grid-template-columns:280px 1fr; height:calc(100vh - 62px); }
+  .vmain { min-width:0; overflow:auto; padding:22px 30px 60px; }
+  .vtop { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+  .vtop h1 { margin:0; font-size:26px; }
+  .vtop select { padding:8px 10px; border-radius:9px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-size:14px; }
+  .vtop input { margin-left:auto; width:260px; padding:8px 12px; border-radius:9px; border:1px solid var(--line); background:var(--card);
+    color:var(--text); font:inherit; font-size:14px; outline:none; }
+  .vtop input:focus { border-color:rgba(var(--accent-rgb),.7); }
+  .pgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:22px 16px; }
+  .pc { cursor:pointer; min-width:0; }
+  .pc .art { position:relative; aspect-ratio:2/3; border-radius:10px; overflow:hidden; background:var(--card2);
+    display:flex; align-items:flex-end; padding:10px; font-weight:700; color:var(--soft); transition:transform .15s, box-shadow .15s; }
+  .pc .art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .pc .art .srcb.pl { position:absolute; left:6px; top:6px; z-index:2; width:22px; height:22px; font-size:12px; box-shadow:0 2px 6px rgba(0,0,0,.5); }
+  .vtags { position:absolute; left:6px; bottom:6px; display:flex; gap:4px; z-index:2; }
+  .vtags i { font-style:normal; font-size:10.5px; font-weight:800; letter-spacing:.04em; line-height:1; padding:4px 5px; border-radius:5px;
+    color:#fff; background:rgba(12,14,18,.8); box-shadow:0 1px 4px rgba(0,0,0,.5); }
+  .vtags .vt-vost { background:rgba(196,120,20,.92); } .vtags .vt-multi { background:rgba(48,102,190,.92); }
+  .vtags .vt-4k { background:rgba(255,255,255,.92); color:#111; }
+  .vtags.inl { position:static; display:inline-flex; vertical-align:middle; margin-left:8px; }
+  .srcb.inl { width:20px; height:20px; font-size:11px; margin-right:6px; vertical-align:-4px; }
+  .pc:hover .art { transform:translateY(-3px); box-shadow:0 0 0 2px var(--accent), 0 12px 30px rgba(0,0,0,.4); }
+  .pc .pg { position:absolute; left:0; right:0; bottom:0; height:4px; background:rgba(0,0,0,.5); }
+  .pc .pg i { display:block; height:100%; background:var(--accent); }
+  .pc .t { margin-top:8px; font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pc .s { font-size:12px; color:var(--muted); }
+  .more { display:block; margin:26px auto 0; }
+  .lchips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
+  .lchip { border:1px solid var(--line); background:var(--card); color:var(--soft); border-radius:999px; padding:6px 14px; cursor:pointer; font:inherit; font-size:13.5px; }
+  .lchip.on { background:rgba(var(--accent-rgb),.14); border-color:rgba(var(--accent-rgb),.55); color:var(--text); font-weight:600; }
+  .lchip .n { color:var(--muted); margin-left:6px; font-size:12px; }
+
+  /* ---------- fiche ---------- */
+  .modal { position:fixed; inset:0; z-index:40; background:rgba(8,10,12,.72); display:flex; align-items:flex-start; justify-content:center;
+    overflow:auto; padding:50px 20px; }
+  .pinbox { align-items:center; z-index:60; }
+  .pincard { width:min(380px, 92vw); background:var(--panel); border-radius:18px; padding:26px 26px 22px; box-shadow:0 30px 80px rgba(0,0,0,.6); }
+  .pincard h3 { margin:0 0 8px; font-size:20px; } .pincard .mut { margin:0 0 16px; color:var(--muted); font-size:14px; line-height:1.45; }
+  .pincard input { width:100%; box-sizing:border-box; font-size:26px; letter-spacing:.5em; text-align:center; padding:12px; border-radius:12px;
+                   border:1px solid var(--line); background:var(--card); color:var(--text); }
+  .pincard input:focus { outline:2px solid var(--accent); }
+  .pin-err { min-height:20px; margin:8px 0 4px; color:#FF8A7A; font-size:14px; }
+  .pin-acts { display:flex; justify-content:flex-end; gap:10px; }
+  #lockbtn { margin-right:10px; }
+  .sheet { position:relative; width:min(1100px, 100%); background:var(--panel); border-radius:18px; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.6); }
+  .sh-hero { position:relative; min-height:360px; padding:40px 40px 30px; display:flex; gap:30px; align-items:flex-end;
+    background:#101215 center/cover no-repeat; }
+  .sh-hero::before { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(20,22,26,.96) 30%, rgba(20,22,26,.55) 70%, rgba(20,22,26,.3)),
+    linear-gradient(180deg, rgba(32,35,41,0) 55%, var(--panel)); }
+  .sh-hero > * { position:relative; }
+  .sh-poster { width:190px; aspect-ratio:2/3; border-radius:12px; overflow:hidden; flex-shrink:0; background:var(--card2); box-shadow:0 14px 40px rgba(0,0,0,.5); }
+  .sh-poster img { width:100%; height:100%; object-fit:cover; }
+  .sh-txt { min-width:0; display:flex; flex-direction:column; gap:10px; }
+  .sh-txt h2 { margin:0; font-size:34px; line-height:1.1; }
+  .sh-logo { max-width:420px; max-height:120px; object-fit:contain; object-position:left; }
+  .sh-meta { color:var(--soft); font-size:14px; display:flex; align-items:center; flex-wrap:wrap; column-gap:4px; row-gap:4px; }
+  .sh-meta .srcb.inl { margin-right:4px; vertical-align:0; }
+  .sh-plot { color:var(--soft); margin:0; max-width:760px; }
+  .sh-plotw { position:relative; max-width:760px; }
+  .sh-plotw .sh-plot { padding-right:34px; }
+  .sh-pedit { position:absolute; right:0; top:-2px; width:28px; height:28px; border-radius:8px; border:0; cursor:pointer;
+    background:rgba(255,255,255,.08); color:var(--soft); font-size:14px; opacity:.55; }
+  .sh-pedit:hover, .sh-pedit:focus-visible { opacity:1; color:var(--text); }
+  .sh-pedit.add { position:static; width:auto; padding:0 10px; opacity:.8; }
+  .sh-ta { width:min(700px, 62vw); max-width:100%; box-sizing:border-box; padding:10px 12px; border-radius:10px; background:rgba(0,0,0,.45); color:var(--text);
+    border:1px solid var(--line); font:inherit; font-size:15px; line-height:1.45; resize:vertical; }
+  .sh-pacts { display:flex; gap:10px; align-items:center; margin-top:8px; flex-wrap:wrap; }
+  .sh-pmsg { color:var(--soft); font-size:13px; }
+  .sh-cast { color:var(--muted); font-size:13px; max-width:760px; }
+  .sh-acts { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:6px; }
+  .sh-acts select { padding:9px 10px; border-radius:10px; background:var(--card2); color:var(--text); border:1px solid var(--line); font:inherit; font-size:14px; }
+  .sh-close { position:absolute; right:14px; top:14px; z-index:2; width:38px; height:38px; border-radius:50%; border:0; background:rgba(0,0,0,.45);
+    color:#fff; font-size:20px; cursor:pointer; }
+  .sh-body { padding:6px 40px 34px; }
+  /* la chaîne s'enregistre : point rouge clignotant */
+  .recdot { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; letter-spacing:.06em; color:#FF6B6F;
+    border:1px solid rgba(229,72,77,.7); border-radius:6px; padding:2px 8px; vertical-align:middle; }
+  .recdot::before { content:''; width:9px; height:9px; border-radius:50%; background:#FF3B40; box-shadow:0 0 8px #FF3B40;
+    animation:recblink 1s steps(2, start) infinite; }
+  @keyframes recblink { to { visibility:hidden; } }
+  .btn.recstop { border-color:rgba(229,72,77,.6); color:#FF8A7A; }
+  /* enregistrements */
+  .rec-chips { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 4px; }
+  .rec-day { font-size:15px; text-transform:capitalize; color:var(--muted); margin:22px 0 10px; font-weight:600; }
+  .rec-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:16px; max-width:1500px; }
+  .rec-grid .rec-day { grid-column:1 / -1; }
+  .recc { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; cursor:pointer; display:flex; flex-direction:column; }
+  .recc:hover { border-color:rgba(var(--accent-rgb, 182,242,58), .55); }
+  .rc-art { position:relative; aspect-ratio:16/9; background:var(--card2); display:flex; align-items:center; justify-content:center; }
+  .rc-art > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .rc-logo { position:relative; width:64px; height:64px; display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--muted); }
+  .rc-art > img ~ .rc-logo { position:absolute; left:8px; bottom:8px; width:44px; height:44px; background:rgba(0,0,0,.5); border-radius:10px; }
+  .rc-logo img { max-width:100%; max-height:100%; }
+  .rc-live, .rc-seen { position:absolute; right:8px; top:8px; font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; background:#E5484D; color:#fff; }
+  .rc-seen { background:rgba(0,0,0,.55); }
+  .rc-art .pg { position:absolute; left:0; right:0; bottom:0; height:4px; background:rgba(255,255,255,.15); }
+  .rc-art .pg i { display:block; height:100%; background:var(--accent); }
+  .rc-t { font-weight:700; padding:10px 12px 0; }
+  .rc-s { font-size:13px; color:var(--muted); padding:2px 12px 0; }
+  .rc-d { font-size:13px; color:var(--soft); padding:6px 12px 0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .rc-a { display:flex; gap:6px; padding:10px 12px 12px; margin-top:auto; }
+  .btn.sm { font-size:12px; padding:4px 10px; }
+  .dl-sub { font-size:13px; font-weight:400; margin-left:10px; }
+  .pbar.rbar { position:relative; display:flex; }
+  .pbar.rbar b { display:block; height:100%; background:repeating-linear-gradient(135deg, rgba(255,255,255,.18) 0 4px, rgba(255,255,255,.06) 4px 8px); }
+  .pbar.rbar i { display:block; height:100%; background:var(--accent); }
+  .ep .ek { background:none; border:1px solid var(--line); color:var(--soft); border-radius:8px; padding:3px 8px; font-size:12px; cursor:pointer; }
+  .ep .ek:hover { border-color:var(--accent); color:var(--accent); }
+  .sheet.keepask { max-width:520px; padding:28px; }
+  .keepask .ka { display:flex; flex-direction:column; gap:10px; margin-top:16px; }
+  .keepask .ka .btn { text-align:left; padding:12px 16px; }
+  .keepask .ka small { display:block; font-size:12px; color:var(--muted); font-weight:400; margin-top:2px; }
+  .rp .st .btn.sm { margin-right:8px; }
+  /* téléchargements */
+  .dlwrap { position:relative; display:inline-block; }
+  .dlmenu { left:0; right:auto; top:calc(100% + 8px); width:360px; z-index:5; }
+  .dlp { margin:8px 10px; font-size:13px; color:var(--muted); line-height:1.45; }
+  .dl-h { font-size:18px; margin:22px 0 10px; display:flex; align-items:center; }
+  .dl-list { display:flex; flex-direction:column; gap:8px; max-width:980px; }
+  .dlr { display:flex; gap:10px; align-items:center; padding:12px 14px; border-radius:12px; background:var(--card); border:1px solid var(--line); }
+  .dlr .dlt { flex:1; min-width:0; } .dlr .dlt b { display:block; } .dlr .dlt small { color:var(--muted); font-size:13px; }
+  .dlr .pbar { height:4px; border-radius:3px; background:rgba(255,255,255,.1); margin-top:8px; overflow:hidden; }
+  .dlr .pbar i { display:block; height:100%; background:var(--accent); }
+  .dlr.st-erreur small, .dlr.st-manque small { color:#FF8A7A; }
+  .dl-warn { padding:12px 16px; border-radius:12px; background:rgba(255,138,122,.1); border:1px solid rgba(255,138,122,.35); margin:10px 0; max-width:980px; }
+  .rp .tx small { display:block; font-size:12px; }
+  .rp .st .btn { white-space:nowrap; }
+  /* replay */
+  .sheet.rpl { width:min(860px, 100%); display:flex; flex-direction:column; max-height:calc(100vh - 80px); }
+  .rp-head { display:flex; gap:16px; align-items:center; padding:28px 32px 10px; }
+  .rp-head h2 { margin:0 0 2px; font-size:24px; }
+  .rp-head .lg { width:64px; height:64px; flex-shrink:0; border-radius:12px; background:#14171B; overflow:hidden;
+    display:flex; align-items:center; justify-content:center; padding:8px; font-weight:800; color:var(--muted); }
+  .rp-head .lg img { max-width:100%; max-height:100%; object-fit:contain; }
+  .rp-days { display:flex; gap:8px; overflow-x:auto; padding:10px 32px 14px; border-bottom:1px solid var(--line); flex-shrink:0; }
+  .rp-days .chip { flex-shrink:0; display:inline-flex; gap:8px; align-items:center; padding:7px 14px; border-radius:999px; border:1px solid var(--line);
+    background:transparent; color:var(--text); font:inherit; font-size:14px; cursor:pointer; }
+  .rp-days .chip span { color:var(--muted); font-size:12px; }
+  .rp-days .chip.on { background:rgba(var(--accent-rgb),.16); border-color:var(--accent); }
+  .rp-list { overflow-y:auto; padding:8px 18px 20px; }
+  .rp { display:flex; gap:16px; align-items:flex-start; padding:12px 14px; border-radius:12px; cursor:pointer; }
+  .rp:hover { background:rgba(255,255,255,.05); }
+  .rp.off { cursor:default; opacity:.5; } .rp.off:hover { background:none; }
+  .rp .tm { width:56px; flex-shrink:0; font-weight:700; font-variant-numeric:tabular-nums; }
+  .rp .tm small { display:block; color:var(--muted); font-weight:400; font-size:12px; }
+  .rp .tx { flex:1; min-width:0; } .rp .tx b { display:block; }
+  .rp .tx p { margin:3px 0 0; color:var(--muted); font-size:13px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .rp .st { flex-shrink:0; color:var(--muted); font-size:13px; padding-top:2px; }
+  .rp .st .go { display:inline-flex; width:32px; height:32px; border-radius:50%; align-items:center; justify-content:center;
+    background:rgba(var(--accent-rgb),.16); color:var(--accent); font-size:12px; }
+  .rp:hover .st .go { background:var(--accent); color:var(--on-accent); }
+  .rp .st .lv { color:var(--accent); font-weight:700; }
+  .qb { display:inline-block; margin-left:12px; padding:1px 8px; border-radius:6px; border:1.5px solid rgba(255,255,255,.7); color:var(--text);
+    font-size:12px; font-weight:800; letter-spacing:.04em; vertical-align:1px; }
+  .qb.uhd { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+  .qi { margin-left:8px; color:var(--muted); font-size:13px; }
+  .sh-others { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:4px; font-size:13px; color:var(--muted); }
+  .sh-others > span { margin-right:4px; }
+  .oth { display:inline-flex; gap:8px; align-items:center; padding:6px 12px; border-radius:9px; border:1px solid var(--line);
+    background:rgba(255,255,255,.06); color:var(--text); font:inherit; font-size:13px; cursor:pointer; }
+  .oth:hover { border-color:rgba(var(--accent-rgb),.7); }
+  .oth small { color:var(--accent); font-weight:700; }
+  .oth em { font-style:normal; color:var(--muted); }
+  .sh-people { padding:22px 40px 4px; }
+  .sh-people h3 { margin:0 0 14px; font-size:17px; }
+  .pp-row { display:flex; gap:18px; overflow-x:auto; padding-bottom:10px; scrollbar-width:thin; }
+  .pp { width:104px; flex:0 0 104px; text-align:center; }
+  .pp .ph { position:relative; width:92px; height:92px; margin:0 auto 8px; border-radius:50%; overflow:hidden; background:var(--card2);
+    display:flex; align-items:center; justify-content:center; font-weight:800; font-size:24px; color:var(--muted); }
+  .pp .ph img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .pp b { display:block; font-size:13px; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pp small { display:block; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+  .seasons { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 16px; }
+  .eps { display:flex; flex-direction:column; gap:8px; }
+  .ep { display:flex; align-items:center; gap:14px; padding:10px 12px; border-radius:10px; background:var(--card); cursor:pointer; }
+  .ep:hover { background:var(--card2); box-shadow:inset 3px 0 0 var(--accent); }
+  .ep .no { width:40px; text-align:center; font-weight:800; color:var(--muted); }
+  .ep .mid { flex:1; min-width:0; }
+  .ep .t { font-weight:600; }
+  .ep .s { font-size:12.5px; color:var(--muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .ep .pg { width:90px; height:4px; border-radius:4px; background:rgba(255,255,255,.1); overflow:hidden; }
+  .ep .pg i { display:block; height:100%; background:var(--accent); }
+
+  /* ---------- lecture d'un film ou d'un épisode ---------- */
+  .pmodal { position:fixed; inset:0; z-index:50; background:#000; display:flex; flex-direction:column; }
+  .pm-head { position:absolute; left:0; right:0; top:0; z-index:3; display:flex; align-items:center; gap:14px; padding:14px 18px;
+    background:linear-gradient(180deg, rgba(0,0,0,.75), transparent); transition:opacity .3s; }
+  .pmodal.idle .pm-head { opacity:0; }
+  .pm-head h3 { margin:0; font-size:17px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pm-head .mode { font-size:12px; color:var(--muted); }
+  .pm-box { position:relative; flex:1; }
+  .pm-tr { display:inline-flex; gap:8px; align-items:center; height:38px; padding:0 14px; border:0; border-radius:10px; background:rgba(255,255,255,.1);
+    color:#fff; font:inherit; font-size:14px; cursor:pointer; }
+  .pm-tr:hover, .pm-tr.on { background:rgba(var(--accent-rgb),.25); }
+  .pm-tr svg { width:20px; height:20px; }
+  .pm-menu { position:absolute; right:18px; top:62px; width:340px; max-height:70vh; overflow-y:auto; background:var(--panel); border:1px solid var(--line);
+    border-radius:14px; padding:10px; box-shadow:0 24px 70px rgba(0,0,0,.6); }
+  .pm-menu h4 { margin:8px 10px 6px; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+  .pm-menu button { display:flex; width:100%; gap:10px; align-items:center; padding:9px 10px; border:0; border-radius:9px; background:none;
+    color:var(--text); font:inherit; font-size:14px; text-align:left; cursor:pointer; }
+  .pm-menu button:hover { background:rgba(var(--accent-rgb),.14); }
+  .pm-menu button.on { background:var(--accent); color:var(--on-accent); font-weight:600; }
+  .pm-menu button small { margin-left:auto; opacity:.7; font-size:12px; }
+  .pm-menu button[disabled] { opacity:.4; cursor:default; } .pm-menu button[disabled]:hover { background:none; }
+  video::cue { background:rgba(0,0,0,.6); color:#fff; font-size:1.05em; line-height:1.35; }
+  .pm-head .back { width:38px; height:38px; border:0; border-radius:10px; background:rgba(255,255,255,.1); color:#fff; display:flex;
+    align-items:center; justify-content:center; cursor:pointer; }
+  .pm-head .back svg { width:20px; height:20px; }
+
+  .pm-ctl { position:absolute; left:0; right:0; bottom:0; z-index:3; display:flex; align-items:center; gap:10px; padding:26px 18px 16px;
+    background:linear-gradient(0deg, rgba(0,0,0,.8), transparent); transition:opacity .3s; }
+  .pmodal.idle .pm-ctl { opacity:0; }
+  .pm-ctl button { height:38px; min-width:38px; padding:0 10px; border:0; border-radius:10px; background:rgba(255,255,255,.1); color:#fff;
+    font:inherit; font-size:14px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+  .pm-ctl button:hover { background:rgba(var(--accent-rgb),.25); }
+  .pm-ctl button svg { width:20px; height:20px; }
+  .pm-ctl .tm { font-size:14px; font-variant-numeric:tabular-nums; color:#fff; min-width:56px; text-align:center; }
+  .pm-seek { position:relative; flex:1; height:30px; display:flex; align-items:center; cursor:pointer; }
+  .pm-seek .pm-rail { position:relative; width:100%; height:6px; border-radius:6px; background:rgba(255,255,255,.25); }
+  .pm-seek:hover .pm-rail { height:8px; }
+  .pm-seek .pm-rail i { position:absolute; left:0; top:0; bottom:0; border-radius:6px; background:var(--accent); }
+  .pm-seek .pm-rail b { position:absolute; top:50%; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#fff; }
+  .pm-seek .tip { position:absolute; bottom:30px; -webkit-transform:translateX(-50%); transform:translateX(-50%); padding:4px 8px; border-radius:6px;
+    background:rgba(0,0,0,.85); color:#fff; font-size:13px; font-variant-numeric:tabular-nums; pointer-events:none; white-space:nowrap; }
+  .pm-seek.off { cursor:default; opacity:.5; }
+
+  .dl-where { display:block; margin-top:2px; }
+  .dl-where a { color:var(--accent); text-decoration:none; }
+  .dl-where a:hover { text-decoration:underline; }
+
+  /* ---------- téléphone (remix 89) : une colonne, catégories en bandeau qui défile, lecteur en haut ---------- */
+  @media (max-width: 700px) {
+    .dhero { min-height:0; padding:28px 16px 24px; }
+    .dh-txt h1 { font-size:30px; }
+    .dh-logo { display:none; }
+    .pbar { width:160px; }
+    .sec { padding:0 14px; margin-top:26px; }
+    .sec-h h2 { font-size:17px; }
+    .rcards { grid-template-columns:minmax(0,1fr); }
+    .grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+    .card { padding:12px 14px; } .big { font-size:24px; }
+    .prow { grid-auto-columns:112px; gap:10px; }
+    .prow-a { display:none; }
+    footer { padding:24px 16px 0; }
+    .nhero { height:62vh; min-height:380px; }
+    .nh-txt { left:16px !important; right:16px; bottom:70px; }
+    .nh-txt h1 { font-size:28px !important; }
+    .nh-plot { -webkit-line-clamp:2; font-size:14px; }
+    .nh-dots { left:16px !important; bottom:36px; }
+    .nh-nav { display:none; }
+    .nh-bg.poster { background-size:cover; background-position:center 20%; }
+
+    /* catégories : un bandeau de pastilles qui défile de côté */
+    .live3, .vod2 { display:flex; flex-direction:column; height:auto; min-height:calc(100vh - 122px); }
+    .col { border-right:0; }
+    .col.cats { flex:none; border-bottom:1px solid rgba(255,255,255,.05); }
+    .col.cats .col-h { height:44px; }
+    .col.cats .list { display:flex; gap:6px; overflow-x:auto; overflow-y:hidden; padding:0 12px 10px; scrollbar-width:none; }
+    .col.cats .list::-webkit-scrollbar { display:none; }
+    .col.cats .cat { flex:none; width:auto; margin:0; padding:7px 12px; border:1px solid var(--line); border-radius:999px; background:var(--card); }
+    .col.cats .cat .nm { overflow:visible; }
+    .col.cats .cat.on { border-color:rgba(var(--accent-rgb),.55); }
+    .cfilter { margin:0 12px 10px; }
+    .vmain { overflow:visible; padding:14px 12px 80px; }
+    .vtop { flex-wrap:wrap; gap:8px; }
+    .vtop h1 { font-size:22px; }
+    .vtop input { order:5; margin-left:0; width:100%; box-sizing:border-box; }
+    .vtop select { margin-left:auto; }
+    .pgrid { grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:16px 10px; }
+    .pc .t { font-size:12.5px; }
+    .lchips { flex-wrap:nowrap; overflow-x:auto; }
+    .lchip { flex:none; }
+
+    /* direct : le lecteur en haut quand une chaîne joue, puis catégories et chaînes */
+    .col.player { order:-1; flex:none; position:sticky; top:62px; z-index:6; background:var(--bg); }
+    .col.player:has(#plbox[hidden]) { display:none; }
+    .pl-video { flex:none; aspect-ratio:16/9; }
+    .pl-info { padding:10px 12px 12px; gap:10px; flex-wrap:wrap; }
+    .pl-info .lg { width:40px; height:40px; }
+    .pl-info h3 { font-size:16px; }
+    .pl-acts { width:100%; flex-wrap:wrap; }
+    .col.chans { flex:1; }
+    .col.chans .list { overflow:visible; padding-bottom:80px; }
+
+    /* guide */
+    .gd-view { height:calc(100vh - 122px); }
+    .gd-top { gap:8px; padding-left:12px !important; padding-right:12px !important; }
+    .gd-corner, .gd-ch { width:120px !important; }
+    .gd-ch { padding:0 8px; gap:6px; }
+    .gd-ch .lg { width:34px; height:28px; }
+    .gd-ch .nm { font-size:12.5px; }
+
+    /* fiches */
+    .modal { padding:0; }
+    .sheet { border-radius:0; min-height:100%; }
+    .sh-hero { min-height:0; padding:70px 16px 20px; flex-direction:column; align-items:flex-start; gap:16px; }
+    .sh-poster { width:120px; }
+    .sh-body { padding:6px 16px 90px; }
+  }
+  .srch { padding-top:26px; }
+  .sr-head { padding:0 64px 0 160px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+  .sr-head h1 { margin:0; font-size:26px; }
+  .sr-head .lchips { margin:0; }
+  .sr-head .lchip b { margin-left:6px; opacity:.6; font-weight:600; }
+  .srch .pgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:22px 16px; }
+  .sr-none { padding:40px; }
+  .srp { display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:12px; }
+  .sp { display:flex; gap:14px; align-items:center; padding:10px; border-radius:14px; border:1px solid var(--line); background:var(--card);
+        color:inherit; font:inherit; text-align:left; cursor:pointer; min-width:0; }
+  .sp:hover { border-color:rgba(var(--accent-rgb),.55); }
+  .sp-img { width:128px; height:72px; flex:none; border-radius:9px; object-fit:cover; background:var(--card2); }
+  .sp-img.lgonly { display:flex; align-items:center; justify-content:center; padding:10px; font-weight:800; color:var(--soft); }
+  .sp-img.lgonly img { max-width:100%; max-height:100%; object-fit:contain; }
+  .sp-t { display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .sp-t b { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sp-t small { color:var(--soft); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sp-t .sp-ch { color:var(--muted); }
+  .sp-b { display:inline-flex; align-items:center; gap:5px; margin-right:8px; font-size:11px; font-weight:800; letter-spacing:.05em; color:var(--muted); }
+  .sp-b.now { color:var(--accent); }
+  @media (max-width: 700px) { .srp { grid-template-columns:minmax(0,1fr); } .sp-img { width:96px; height:54px; } .sr-head { padding:0 14px; } .sr-head h1 { font-size:21px; } .srch .pgrid { grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:16px 10px; } }
 </style>
+<link rel="stylesheet" href="remix.css">
 </head>
-<body>
-<main>
-  <header>
-    <a class="brand" href="./"><span class="brand-dot"></span><h1>luciole</h1></a>
-    <nav><a href="./" class="on">Accueil</a><a href="reglages">Réglages</a></nav>
-    <div class="prefs">
-      <select id="pref-theme" aria-label="Thème"><option value="luciole">Thème Luciole</option><option value="ambre">Thème Ambre</option></select>
-      <select id="pref-lang" aria-label="Langue"><option value="fr">Français</option><option value="en">English</option></select>
-    </div>
-  </header>
+<body data-page="dash">
+<header class="topbar">
+  <button class="back" id="gback" aria-label="Retour"></button>
+  <label class="gsearch"><span class="si"></span><span class="chip" id="gchip" hidden></span>
+    <input id="gq" type="search" placeholder="Rechercher une chaîne, un film, une série…" aria-label="Rechercher une chaîne, un film, une série" autocomplete="off"><kbd>Ctrl+K</kbd></label>
+  <span class="grow"></span>
+  <button class="pbtn ghost" id="lockbtn" hidden title="Refermer les bouquets verrouillés">🔓 <span>Refermer</span></button>
+  <select id="pref-theme" aria-label="Thème"><option value="luciole">Thème Luciole</option><option value="ambre">Thème Ambre</option><option value="ocean">Thème Océan</option><option value="violet">Thème Violet</option><option value="corail">Thème Corail</option><option value="menthe">Thème Menthe</option></select>
+  <select id="pref-logos" aria-label="Logos"><option value="0">Logos d'origine</option><option value="1">Logos couleur du thème</option></select>
+  <select id="pref-lang" aria-label="Langue"><option value="fr">Français</option><option value="en">English</option></select>
+</header>
 
-  <p class="hello" id="hello"></p>
-  <p class="lead" id="lead"></p>
+<div class="page">
+  <!-- ================= TABLEAU DE BORD ================= -->
+  <div class="dash" id="v-dash">
+    <section class="nhero" id="nhero" hidden></section>
+    <section class="dhero" id="hero"><div class="dh-txt"><div class="dh-empty">Chargement…</div></div></section>
 
-  <div class="grid">
-    <div class="card" id="c-subs"><h2>Abonnements</h2></div>
-    <div class="card" id="c-cat"><h2>Catalogue</h2></div>
-    <div class="card" id="c-tv"><h2>Téléviseur</h2></div>
-    <div class="card" id="c-lib"><h2>Bibliothèque</h2></div>
+    <section class="sec">
+      <div class="sec-h"><h2>TV en direct récemment regardée</h2><span class="badge-n" id="n-recent">0</span>
+        <a href="#live">Voir tout ›</a></div>
+      <div class="rcards" id="recent"></div>
+    </section>
+
+    <section class="sec">
+      <div class="sec-h"><h2>Chaînes favorites</h2><span class="badge-n" id="n-fav">0</span><a href="#fav">Voir tout ›</a></div>
+      <div class="rcards" id="favs"></div>
+    </section>
+
+    <section class="sec" id="s-newm" hidden>
+      <div class="sec-h"><h2>Nouveaux films</h2><a href="#films">Voir tout ›</a></div>
+      <div class="prow-w"><div class="prow" id="newm"></div><button class="prow-a l" data-dir="-1" aria-label="Précédents">‹</button><button class="prow-a r" data-dir="1" aria-label="Suivants">›</button></div>
+    </section>
+
+    <section class="sec" id="s-news" hidden>
+      <div class="sec-h"><h2>Nouvelles séries</h2><a href="#series">Voir tout ›</a></div>
+      <div class="prow-w"><div class="prow" id="news"></div><button class="prow-a l" data-dir="-1" aria-label="Précédents">‹</button><button class="prow-a r" data-dir="1" aria-label="Suivants">›</button></div>
+    </section>
+
+    <section class="sec">
+      <div class="sec-h"><h2>Votre serveur</h2><a href="reglages" class="tok">Paramètres ›</a></div>
+      <div class="grid">
+        <div class="card" id="c-subs"><h3>Abonnements</h3></div>
+        <div class="card" id="c-cat"><h3>Catalogue</h3></div>
+        <div class="card" id="c-tv"><h3>Téléviseur</h3></div>
+        <div class="card" id="c-lib"><h3>Bibliothèque</h3></div>
+      </div>
+    </section>
+    <footer id="foot"></footer>
   </div>
 
-  <section>
-    <h3>En ce moment sur vos chaînes favorites</h3>
-    <div class="now" id="now"></div>
-  </section>
-
-  <section>
-    <h3>Réglages</h3>
-    <div class="links">
-      <a href="reglages#lib"><b>Bibliothèque</b><span>Catégories et titres gardés</span></a>
-      <a href="reglages#bq"><b>Mes bouquets</b><span>Listes de chaînes à votre goût</span></a>
-      <a href="reglages#chans"><b>Chaînes</b><span>Numéros, noms et logos</span></a>
-      <a href="reglages#items"><b>Films et séries</b><span>Titres, résumés et jaquettes</span></a>
-      <a href="reglages#medias"><b>Médiathèque</b><span>Vos fichiers sur le NAS</span></a>
-      <a href="reglages#guide"><b>Guide</b><span>Sources et association des chaînes</span></a>
-      <a href="reglages#tv"><b>Téléviseur</b><span>Démarrage automatique</span></a>
-      <a href="reglages#cats"><b>Bouquets du fournisseur</b><span>Ce qui s'affiche sur la TV</span></a>
+  <!-- ================= TV EN DIRECT ================= -->
+  <div class="live3" id="v-live" hidden>
+    <div class="col cats">
+      <div class="col-h"><h2>Catégories en direct</h2><button class="ibtn" id="cfind" aria-label="Filtrer les catégories"></button></div>
+      <input class="cfilter" id="cq" type="search" placeholder="Filtrer les catégories" aria-label="Filtrer les catégories" hidden>
+      <div class="list" id="cats"></div>
     </div>
-  </section>
+    <div class="col chans">
+      <div class="col-h"><h2 id="chead">Toutes les chaînes</h2><span class="badge-n" id="ccount">0</span>
+        <button class="ibtn" id="sort" title="Trier de A à Z" aria-label="Trier de A à Z">AZ</button>
+        <a class="ibtn gd-open" href="#guide" title="Guide TV" aria-label="Guide TV"></a></div>
+      <div class="list" id="chans"></div>
+    </div>
+    <div class="col player">
+      <div class="pl-video" id="plv">
+        <div class="wp-box" id="plbox" hidden></div>
+        <div class="pl-empty" id="plempty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 3l4 3 4-3M10 10v5l4-2.5z"/></svg>
+          <span>Veuillez sélectionner une chaîne pour démarrer la lecture</span></div>
+        <div class="pl-msg" id="plmsg" hidden></div>
+      </div>
+      <div class="pl-info" id="plinfo" hidden></div>
+    </div>
+  </div>
 
-  <footer id="foot"></footer>
-</main>
+  <!-- ================= FILMS / SÉRIES ================= -->
+  <div class="vod2" id="v-vod" hidden>
+    <div class="col cats">
+      <div class="col-h"><h2 id="vcats-h">Catégories</h2><button class="ibtn" id="vfind" aria-label="Filtrer les catégories"></button></div>
+      <input class="cfilter" id="vcq" type="search" placeholder="Filtrer les catégories" aria-label="Filtrer les catégories" hidden>
+      <div class="list" id="vcats"></div>
+    </div>
+    <div class="vmain" id="vmain">
+      <div class="vtop"><h1 id="vtitle">Films</h1><span class="badge-n" id="vcount">0</span>
+        <input id="vq" type="search" placeholder="Rechercher un titre…" aria-label="Rechercher un titre">
+        <select id="vsort" aria-label="Trier">
+          <option value="recent">Ajout récent</option><option value="server">Ordre du serveur</option>
+          <option value="name">De A à Z</option><option value="name_desc">De Z à A</option>
+          <option value="year">Année (récent d’abord)</option><option value="year_asc">Année (ancien d’abord)</option>
+          <option value="rating">Mieux notés</option></select></div>
+      <div class="pgrid" id="vgrid"></div>
+      <button class="btn more" id="vmore" hidden>Afficher plus</button>
+    </div>
+  </div>
+
+  <!-- ================= BIBLIOTHÈQUE ================= -->
+  <div class="vmain" id="v-dl" hidden>
+    <div class="vtop"><h1>Téléchargements</h1><span class="muted" style="margin-left:10px">Sur le serveur</span></div>
+    <div class="dl-warn" id="dlwarn" hidden></div>
+    <div id="sortbox" hidden><h2 class="dl-h">À trier <span class="muted dl-sub">Regardés avec « Regarder et garder » : gardez-les ou supprimez-les (effacés au bout de 30 jours)</span></h2>
+    <div class="dl-list" id="sortlist"></div></div>
+    <h2 class="dl-h">Téléchargements <span class="muted dl-sub" id="dlwin"></span><button class="btn" id="dlclear" style="margin-left:12px;font-size:12px;padding:4px 10px">Retirer les terminés</button></h2>
+    <div class="dl-list" id="dllist"></div>
+  </div>
+  <!-- ================= GUIDE TV EN GRILLE ================= -->
+  <div class="dash srch" id="v-search" hidden>
+    <div class="sr-head"><h1 id="sr-title">Recherche</h1>
+      <div class="lchips" id="sr-chips"><button class="lchip on" data-f="all">Tout</button><button class="lchip" data-f="live">TV en direct <b></b></button><button class="lchip" data-f="progs">Programmes TV <b></b></button>
+        <button class="lchip" data-f="vod">Films <b></b></button><button class="lchip" data-f="series">Séries <b></b></button></div></div>
+    <section class="sec" id="sr-live"><div class="sec-h"><h2>TV en direct</h2><span class="badge-n"></span></div><div class="rcards"></div></section>
+    <section class="sec" id="sr-progs"><div class="sec-h"><h2>Programmes TV</h2><span class="badge-n"></span></div><div class="srp"></div></section>
+    <section class="sec" id="sr-vod"><div class="sec-h"><h2>Films</h2><span class="badge-n"></span></div><div class="pgrid"></div></section>
+    <section class="sec" id="sr-series"><div class="sec-h"><h2>Séries</h2><span class="badge-n"></span></div><div class="pgrid"></div></section>
+    <div class="empty sr-none" id="sr-none" hidden>Rien trouvé.</div>
+  </div>
+  <div class="vmain gd-view" id="v-guide" hidden>
+    <div class="vtop gd-top"><h1>Guide TV</h1>
+      <select class="gd-sel" id="gdcat" aria-label="Catégorie"></select>
+      <div class="gd-days" id="gddays"></div>
+      <button class="btn" id="gdnow">Maintenant</button>
+    </div>
+    <div class="gd-wrap" id="gdwrap"><div class="gd-grid" id="gdgrid"></div></div>
+  </div>
+  <div class="vmain" id="v-rec" hidden>
+    <div class="vtop"><h1>Enregistrements</h1><span class="muted" style="margin-left:10px">Sur le serveur</span></div>
+    <div id="recsched" hidden><h2 class="dl-h">Programmés</h2><div class="dl-list" id="reclist"></div></div>
+    <div class="rec-chips" id="recchips"></div>
+    <div class="rec-grid" id="recgrid"></div>
+  </div>
+  <div class="vmain" id="v-lib" hidden style="height:calc(100vh - 62px)">
+    <div class="vtop"><h1>Bibliothèque</h1><span class="badge-n" id="lcount">0</span></div>
+    <div class="lchips" id="lkind"><button class="lchip on" data-k="movie">Films</button><button class="lchip" data-k="series">Séries</button></div>
+    <div class="lchips" id="lcats"></div>
+    <div class="pgrid" id="lgrid"></div>
+  </div>
+</div>
+
+<!-- fiche d'un film ou d'une série -->
+<div class="modal" id="sheet" hidden></div>
+<div class="modal pinbox" id="pinbox" hidden>
+  <form class="pincard" id="pin-form" autocomplete="off">
+    <h3>🔒 <span>Code parental</span></h3>
+    <p class="mut">Ce bouquet est verrouillé. Tapez le code pour l'ouvrir dans cet onglet.</p>
+    <input id="pin-in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" aria-label="Code parental">
+    <div class="pin-err" id="pin-err"></div>
+    <div class="pin-acts"><button type="button" class="pbtn ghost" id="pin-cancel">Annuler</button><button type="submit" class="pbtn" id="pin-ok">Ouvrir</button></div>
+  </form>
+</div>
+<!-- lecture d'un film ou d'un épisode -->
+<div class="pmodal" id="pmodal" hidden>
+  <div class="pm-head"><button class="back" id="pmclose" aria-label="Fermer"></button><h3 id="pmtitle"></h3><span class="mode" id="pmmode"></span>
+    <button class="pm-tr" id="pmtracks" hidden title="Langue et sous-titres" aria-label="Langue et sous-titres">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h3M7 15h6M13 12h4M15 15h2"/></svg>
+      <span>Langue et sous-titres</span></button>
+    <div class="pm-menu" id="pmtmenu" hidden></div></div>
+  <div class="pm-box"><div class="wp-box" id="pmbox"></div><div class="pl-msg" id="pmmsg" hidden></div></div>
+  <div class="pm-ctl" id="pmctl" hidden>
+    <button id="pmpp" aria-label="Lecture / pause"></button>
+    <button class="skip" id="pmb10" title="Reculer de 10 s (←)">−10 s</button>
+    <button class="skip" id="pmf30" title="Avancer de 30 s (→)">+30 s</button>
+    <span class="tm" id="pmtc">0:00</span>
+    <div class="pm-seek" id="pmseek"><div class="pm-rail"><i id="pmfill"></i><b id="pmknob"></b></div><span class="tip" id="pmtip" hidden></span></div>
+    <span class="tm" id="pmtd">–:––</span>
+    <button id="pmvol" aria-label="Son"></button>
+    <button id="pmfs" aria-label="Plein écran"></button>
+  </div>
+</div>
 
 <script src="i18n.js"></script>
+<script src="webplayer.js"></script>
+<script src="remix.js"></script>
 <script>
 (function () {
   'use strict';
-  var token = new URLSearchParams(location.search).get('token') || '';
+  var S = window.LucioleShell, token = S.token;
   var $ = function (id) { return document.getElementById(id); };
-  function api(method, path, body) {
+  /* Code parental : le jeton d'ouverture vit le temps de l'onglet (sessionStorage) ; fermer l'onglet referme tout. */
+  var unlockTok = (function () { try { return sessionStorage.getItem('luciole.web.unlock') || ''; } catch (e) { return ''; } })();
+  function setUnlock(t) {
+    unlockTok = t || '';
+    try { if (t) sessionStorage.setItem('luciole.web.unlock', t); else sessionStorage.removeItem('luciole.web.unlock'); } catch (e) { /* rien */ }
+    $('lockbtn').hidden = !unlockTok;
+  }
+  function api(method, path, body, again) {
     var o = { method: method, headers: {} };
     if (token) o.headers['X-Luciole-Token'] = token;
+    if (unlockTok) o.headers['X-Luciole-Unlock'] = unlockTok;
     if (body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
     return fetch(path, o).then(function (r) {
-      return r.json().then(function (d) { if (!r.ok) throw new Error(d.error ? tr(d.error) : tr('erreur {n}', { n: r.status })); return d; });
+      return r.json().then(function (d) {
+        if (r.status === 423 && !again) {
+          if (unlockTok) setUnlock('');        // jeton périmé (serveur redémarré) : on redemande le code
+          return askPin().then(function () { return api(method, path, body, true); });
+        }
+        if (!r.ok) throw new Error(d.error ? tr(d.error) : tr('erreur {n}', { n: r.status }));
+        return d;
+      });
     });
   }
+  var pinWait = null;
+  function askPin() {
+    if (pinWait) return pinWait;
+    pinWait = new Promise(function (ok, ko) {
+      var m = $('pinbox'), inp = $('pin-in'), err = $('pin-err');
+      inp.value = ''; err.textContent = ''; m.hidden = false; setTimeout(function () { inp.focus(); }, 30);
+      function done(fn, v) { m.hidden = true; $('pin-form').onsubmit = $('pin-cancel').onclick = m.onkeydown = null; pinWait = null; fn(v); }
+      $('pin-form').onsubmit = function (e) {
+        e.preventDefault();
+        var pin = inp.value.trim(); if (!pin) return;
+        $('pin-ok').disabled = true; err.textContent = '';
+        fetch('/api/lock/unlock', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { 'X-Luciole-Token': token } : {}),
+                                     body: JSON.stringify({ pin: pin }) })
+          .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(tr(d.error || 'code incorrect')); return d; }); })
+          .then(function (d) { setUnlock(d.token); done(ok); })
+          .catch(function (e2) { err.textContent = e2.message; inp.value = ''; inp.focus(); })
+          .then(function () { $('pin-ok').disabled = false; });
+      };
+      $('pin-cancel').onclick = function () { done(ko, new Error(tr('verrouillé par le code parental'))); };
+      m.onkeydown = function (e) { if (e.key === 'Escape') $('pin-cancel').onclick(); };
+    });
+    return pinWait;
+  }
+  $('lockbtn').hidden = !unlockTok;
+  $('lockbtn').onclick = function () {
+    var t = unlockTok; setUnlock('');
+    api('POST', '/api/lock/close', { token: t }).catch(function () {}).then(function () { location.reload(); });
+  };
   function mk(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-  function img(u) { return u ? u + (token ? '&token=' + encodeURIComponent(token) : '') : ''; }
-  function when(ts) { return new Date(ts * 1000).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-BE', { dateStyle: 'medium', timeStyle: 'short' }); }
-  function hm(ts) { return new Date(ts * 1000).toLocaleTimeString(LANG === 'en' ? 'en-GB' : 'fr-BE', { hour: '2-digit', minute: '2-digit' }); }
-  function day(ts) { return new Date(ts * 1000).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }); }
-  if (token) Array.prototype.forEach.call(document.querySelectorAll('a[href^="reglages"]'), function (a) {
-    a.href = a.getAttribute('href').replace(/^reglages/, 'reglages?token=' + encodeURIComponent(token));
-  });
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // remix 122 : logos d'une seule couleur, celle du thème (choix de ce navigateur, en haut à droite)
+  var logoTint = false;
+  try { logoTint = JSON.parse(localStorage.getItem('luciole.web.logoTint') || 'false'); } catch (e) { /* rien */ }
+  function themeHex() {
+    var c = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().replace('#', '');
+    return /^[0-9a-f]{6}$/i.test(c) ? c : 'B6F23A';
+  }
+  function img(u) {
+    if (!u) return '';
+    if (logoTint && /[?&]m=logow?(&|$)/.test(u)) u += '&t=' + themeHex();
+    return u + (token ? '&token=' + encodeURIComponent(token) : '');
+  }
+  var loc = LANG === 'en' ? 'en-GB' : 'fr-BE';
+  function when(ts) { return new Date(ts * 1000).toLocaleString(loc, { dateStyle: 'medium', timeStyle: 'short' }); }
+  function hm(ts) { return new Date(ts * 1000).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }); }
+  function day(ts) { return new Date(ts * 1000).toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' }); }
+  var skew = 0;
+  function nowSec() { return Math.floor(Date.now() / 1000) + skew; }
+  function pct(p) { return p ? Math.max(0, Math.min(100, (nowSec() - p.start) / Math.max(1, p.stop - p.start) * 100)) : 0; }
+  function ini(name) { var w = String(name || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/); return ((w[0] || '?')[0] + ((w[1] || '')[0] || '')).toUpperCase(); }
+  function logo(ch, cls) {
+    return '<div class="' + (cls || 'lg') + '">' + (ch.logo ? '<img src="' + esc(img(ch.logo)) + '" alt="" onerror="this.replaceWith(document.createTextNode(\'' +
+      esc(ini(ch.name)).replace(/'/g, '') + '\'))">' : esc(ini(ch.name))) + '</div>';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('a.tok'), function (a) { a.href = S.link(a.getAttribute('href')); });
+  var providers = {};
 
-  var h = new Date().getHours();
-  var hello = h < 5 ? 'Bonne nuit' : (h < 12 ? 'Bonjour' : (h < 18 ? 'Bon après-midi' : 'Bonsoir'));
-  $('hello').innerHTML = tr(hello) + ' <em>·</em> ' + tr('Luciole veille sur votre télévision.');
+  /* ================= tableau de bord ================= */
+  function hero(d) {
+    var ch = (d.recent_channels || [])[0] || (d.channels || [])[0], box = $('hero');
+    if (!ch) {
+      box.innerHTML = '<div class="dh-txt"><div class="dh-kick">' + tr('Bienvenue') + '</div><h1>Luciole</h1>' +
+        '<p class="dh-desc">' + tr('Regardez une chaîne, ici ou sur le téléviseur : elle apparaîtra dans ce tableau de bord.') + '</p>' +
+        '<div><a class="pbtn" href="#live">' + tr('Ouvrir la TV en direct') + '</a></div></div>';
+      return;
+    }
+    var p = ch.now, prov = providers[ch.src];
+    box.innerHTML = '<div class="dh-txt"><div class="dh-kick"><span class="live-dot"></span><span class="lv">' + tr('Direct') + '</span> · ' +
+      tr((d.recent_channels || []).length ? 'Récemment regardé' : 'Chaîne favorite') + '</div>' +
+      '<h1>' + esc(ch.name) + '</h1><div class="chips">' + (p ? '<span>' + hm(p.start) + ' – ' + hm(p.stop) + '</span>' : '') +
+      (prov ? '<span>' + esc(prov.name) + '</span>' : '') + '</div>' +
+      (p ? '<div class="dh-prog">' + esc(p.title) + '</div>' + (p.desc ? '<p class="dh-desc">' + esc(p.desc) + '</p>' : '') +
+        '<div class="pbar"><i style="width:' + pct(p) + '%"></i></div>' : '<p class="dh-desc">' + tr('Pas de guide pour cette chaîne.') + '</p>') +
+      '<div style="margin-top:12px"><button class="pbtn" id="hplay"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>' +
+      tr('Regarder en direct') + '</button></div></div>' +
+      (p && p.image ? '<div class="dh-pic"><img src="' + esc(img(p.image.replace(/([?&])w=\d+/, '$1w=1280'))) + '" alt="" ' +
+          'onerror="var b=this.parentNode;b.classList.add(\'off\');this.remove()">' + (ch.logo ? '<span class="dh-mini"><img src="' + esc(img(ch.logo)) + '" alt=""></span>' : '') + '</div>'
+        : ch.logo ? '<div class="dh-logo"><img src="' + esc(img(ch.logo.replace(/([?&])w=\d+/, '$1w=480'))) + '" alt=""></div>' : '');
+    $('hplay').onclick = function () { openLive({ play: ch }); };
+  }
 
+  /* carrousel des nouveautés : les ajouts du fournisseur le jour de sa dernière mise à jour (le même qu'à la TV) */
+  var nh = { list: [], i: 0, t: null };
+  function newsHero(list) {
+    var box = $('nhero');
+    list = list || [];
+    var sig = function (L) { return L.map(function (h) { return h.kind + h.id + (h.backdrop || ''); }).join('|'); };
+    if (nh.list.length && sig(list) === sig(nh.list)) return;       // mise à jour automatique : rien de neuf, on ne touche à rien
+    var keep = nh.list[nh.i], start = 0;
+    if (keep) list.forEach(function (h, k) { if (h.kind === keep.kind && h.id === keep.id) start = k; });
+    clearTimeout(nh.t);
+    nh.list = list; nh.i = 0;
+    box.hidden = !nh.list.length; if (!nh.list.length) return;
+    box.innerHTML = '<div class="nh-bg"></div><div class="nh-bg"></div><div class="nh-txt"></div>' +
+      (nh.list.length > 1 ? '<button class="nh-nav prev" aria-label="' + esc(tr('Précédent')) + '">‹</button><button class="nh-nav next" aria-label="' + esc(tr('Suivant')) + '">›</button>' +
+        '<div class="nh-dots">' + nh.list.map(function (_, i) { return '<button data-i="' + i + '"></button>'; }).join('') + '</div>' : '');
+    box.onmouseenter = function () { nh.hover = true; };
+    box.onmouseleave = function () { nh.hover = false; };
+    box.onclick = function (e) {
+      var d = e.target.closest('[data-i]'), n = e.target.closest('.nh-nav');
+      if (d) return newsShow(+d.getAttribute('data-i'));
+      if (n) return newsShow(nh.i + (n.classList.contains('prev') ? -1 : 1));
+    };
+    newsShow(start);
+  }
+  function newsShow(i) {
+    var box = $('nhero'), L = nh.list; if (!L.length) return;
+    nh.i = (i + L.length) % L.length;
+    var h = L[nh.i], bgs = box.querySelectorAll('.nh-bg'), cur = box.querySelector('.nh-bg.on'), nxt = cur === bgs[0] ? bgs[1] : bgs[0];
+    var url = h.poster_only ? h.poster_big : (h.backdrop || h.poster_big || h.poster);
+    var pic = new Image();
+    pic.onload = pic.onerror = function () {
+      if (L !== nh.list || L[nh.i] !== h) return;
+      nxt.style.backgroundImage = 'url("' + img(url) + '")'; nxt.classList.toggle('poster', !!h.poster_only);
+      nxt.classList.remove('on'); void nxt.offsetWidth; nxt.classList.add('on'); if (cur) cur.classList.remove('on');
+    };
+    pic.src = img(url);
+    var movie = h.kind === 'movie', meta = [h.year, h.genre, h.rating ? '★ ' + String(h.rating).replace('.', LANG === 'en' ? '.' : ',') : '']
+      .filter(Boolean);
+    box.querySelector('.nh-txt').innerHTML = '<div class="nh-kick">' + tr(movie ? 'Nouveau film' : 'Nouvelle série') +
+      (h.added ? ' · ' + esc(new Date(h.added * 1000).toLocaleDateString(loc, { day: 'numeric', month: 'long' })) : '') + '</div>' +
+      '<h1>' + esc((h.year ? String(h.name).replace(/\s*[(\[-]\s*(19|20)\d\d\s*[)\]]?\s*$/, '') : String(h.name)).replace(/^\s*(?:\|[^|]{1,6}\|\s*|\[[^\]]{1,6}\]\s*|[A-Z]{2,3}\s*[|:]\s*)+/, '')) + '</h1>' + (meta.length ? '<div class="chips">' + meta.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
+      (h.plot ? '<p class="nh-plot">' + esc(h.plot) + '</p>' : '') +
+      '<div class="nh-acts">' + (movie ? '<button class="pbtn" data-a="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>' + tr('Regarder') + '</button>' : '') +
+      '<button class="btn" data-a="open">' + tr(movie ? 'Voir la fiche' : 'Voir la série') + '</button></div>';
+    box.querySelector('.nh-txt').onclick = function (e) {
+      var a = e.target.closest('[data-a]'); if (!a) return;
+      if (a.getAttribute('data-a') === 'play') playVod({ kind: 'movie', id: h.id, title: h.name });
+      else openSheet(movie ? 'movie' : 'series', h.id);
+    };
+    [].forEach.call(box.querySelectorAll('.nh-dots button'), function (b, k) { b.classList.toggle('on', k === nh.i); });
+    clearTimeout(nh.t);
+    if (L.length > 1) newsTick();
+  }
+  function newsTick() {
+    clearTimeout(nh.t);
+    nh.t = setTimeout(function () {
+      // pas de défilement quand la page est cachée, ou quand un film ou une fiche est ouvert : on attend
+      // en pause aussi quand la souris est sur le carrousel (le temps de lire)
+      if (document.hidden || !$('pmodal').hidden || !$('sheet').hidden || $('v-dash').hidden || nh.hover) return newsTick();
+      newsShow(nh.i + 1);
+    }, 15000);
+  }
+  function cards(box, list, empty) {
+    box.innerHTML = '';
+    if (!list.length) { box.append(mk('div', 'empty', empty)); return; }
+    list.forEach(function (ch) {
+      var b = mk('button', 'rc'), p = ch.now;
+      // l'image du programme en cours quand le guide en donne une, sinon le logo de la chaîne
+      var pic = p && p.image ? '<div class="pg"><img src="' + esc(img(p.image)) + '" alt="" onerror="this.parentNode.classList.add(\'off\');this.remove()">' +
+        logo(ch, 'lg mini') + '</div>' : logo(ch);
+      b.innerHTML = '<div class="top">' + pic + '<div style="min-width:0"><div class="t">' + esc(ch.name) + '</div>' +
+        '<div class="s">' + esc(p ? p.title : tr('Pas de guide')) + '</div></div></div>' +
+        '<div class="bot"><b><span class="live-dot"></span>' + tr('DIRECT') + '</b><span class="bar"><i style="width:' + pct(p) + '%"></i></span>' +
+        (p ? '<span>' + hm(p.start) + ' – ' + hm(p.stop) + '</span>' : '') + '</div>';
+      b.onclick = function () { openLive({ play: ch }); };
+      box.append(b);
+    });
+  }
   function subs(list) {
     var c = $('c-subs');
     list.forEach(function (p) {
       var a = p.account, row = mk('div', 'row');
       var b = mk('span', 'srcb', p.letter); b.style.background = p.color;
-      row.append(b, mk('b', '', p.name));
-      row.append(mk('span', 'spacer'));
+      row.append(b, mk('b', '', p.name), mk('span', 'spacer'));
       if (a && a.expires) {
         var cls = a.days_left <= 7 ? 'bad' : (a.days_left <= 30 ? 'warn' : 'ok');
-        row.append(mk('b', cls, tr(a.days_left > 1 ? '{n} jours' : '{n} jour', { n: a.days_left })));
+        row.append(mk('b', 'sub-' + cls, tr(a.days_left > 1 ? '{n} jours' : '{n} jour', { n: a.days_left })));
         c.append(row);
         var m = mk('div', 'meter' + (cls === 'ok' ? '' : ' ' + cls)), i = mk('i');
         i.style.width = Math.max(3, Math.min(100, a.days_left / 30 * 100)) + '%'; m.append(i); c.append(m);
@@ -160,7 +959,7 @@
       }
       if (p.status && p.status !== 'ok') c.append(mk('div', 'bad', p.status));
     });
-    var more = mk('a', 'btn', tr('Détails')); more.href = 'reglages#subs'; c.append(more);
+    var more = mk('a', 'btn', tr('Détails')); more.href = S.link('reglages#subs'); c.append(more);
   }
   function catalog(s) {
     var c = $('c-cat');
@@ -173,63 +972,1409 @@
     c.append(b);
     $('foot').textContent = 'Luciole ' + (s.version || '') + ' · ' + location.host;
   }
-  function tv(d) {
+  function tvCard(d) {
     var c = $('c-tv');
     var st = d.state === 'on' ? tr('allumé') : (d.state === 'standby' ? tr('en veille') : (d.host ? tr('injoignable') : tr('non configuré')));
     c.append(mk('div', 'big', st));
-    c.append(mk('div', 'muted', tr('Démarrage automatique : {e}', { e: tr(d.enabled ? 'activé' : 'désactivé') }) +
-      (d.host ? ' · ' + d.host : '')));
+    c.append(mk('div', 'muted', tr('Démarrage automatique : {e}', { e: tr(d.enabled ? 'activé' : 'désactivé') })));
     if (d.last) c.append(mk('div', 'muted', tr('dernier réveil : {d}', { d: d.last })));
-    var a = mk('a', 'btn', tr('Régler')); a.href = 'reglages#tv'; c.append(a);
+    var a = mk('a', 'btn', tr('Régler')); a.href = S.link('reglages#tv'); c.append(a);
   }
-  function lib(d) {
+  function libCard(d) {
     var c = $('c-lib');
     var big = mk('div', 'big', String(d.total)); big.append(mk('small', '', tr('titres gardés'))); c.append(big);
     var top = d.cats.filter(function (x) { return x.count; }).sort(function (a, b) { return b.count - a.count; }).slice(0, 4);
     c.append(mk('div', 'muted', top.length ? top.map(function (x) { return x.name + ' (' + x.count + ')'; }).join(' · ')
       : tr('Ajoutez des titres depuis le téléviseur, bouton « Bibliothèque ».')));
-    var a = mk('a', 'btn', tr('Organiser')); a.href = 'reglages#lib'; c.append(a);
+    var a = mk('a', 'btn', tr('Organiser')); a.href = S.link('editeur/bibliotheque'); c.append(a);
   }
-  function nowOn(d) {
-    var box = $('now');
-    if (!d.channels.length) { box.append(mk('div', 'empty', tr('Aucune chaîne favorite. Sur le téléviseur, dans le guide, touche jaune.'))); return; }
-    d.channels.forEach(function (ch) {
-      var row = mk('div', 'ch');
-      if (ch.logo) { var i = mk('img'); i.src = img(ch.logo); i.alt = ''; row.append(i); }
-      else row.append(mk('div', 'ini', (ch.name || '?').slice(0, 2).toUpperCase()));
-      var t = mk('div');
-      t.append(mk('div', 't', ch.now ? ch.now.title : ch.name));
-      t.append(mk('div', 's', ch.num + ' · ' + ch.name + (ch.now ? ' · ' + hm(ch.now.start) + '–' + hm(ch.now.stop) : '') +
-        (ch.next ? ' · ' + tr('ensuite {t}', { t: ch.next.title }) : '')));
-      if (ch.now) {
-        var pct = Math.max(0, Math.min(100, (d.now - ch.now.start) / Math.max(1, ch.now.stop - ch.now.start) * 100));
-        var bar = mk('div', 'bar'), bi = mk('i'); bi.style.width = pct + '%'; bar.append(bi); t.append(bar);
-      }
-      row.append(t);
-      box.append(row);
+  /* l'accueil se met à jour tout seul : toutes les 2 minutes quand il est affiché, et au retour sur l'onglet */
+  var dashAt = 0;
+  setInterval(function () {
+    if (!$('v-dash').hidden && !document.hidden && $('pmodal').hidden && $('sheet').hidden) loadDash();
+  }, 120000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && !$('v-dash').hidden && Date.now() - dashAt > 60000) loadDash();
+  });
+  function loadDash(tries) {
+    dashAt = Date.now(); tries = tries || 0;
+    api('GET', '/api/home').then(function (d) {
+      if (typeof d.now === 'number') skew = d.now - Math.floor(Date.now() / 1000);
+      hero(d); newsHero(d.hero);
+      var rc = d.recent_channels || [];
+      $('n-recent').textContent = rc.length; $('n-fav').textContent = d.channels.length;
+      cards($('recent'), rc.slice(0, 8), tr('Aucune chaîne regardée pour l’instant.'));
+      cards($('favs'), d.channels.slice(0, 8), tr('Aucune chaîne favorite. Cliquez sur le cœur d’une chaîne pour l’ajouter.'));
+      // puis les nouveaux films et les nouvelles séries (en version française, selon le réglage de l'accueil)
+      var nm = (d.recent_movies || []).slice(0, 14), ns = (d.recent_series || []).slice(0, 14);
+      $('s-newm').hidden = !nm.length; $('newm').innerHTML = nm.map(posterCard).join('');
+      $('s-news').hidden = !ns.length; $('news').innerHTML = ns.map(posterCard).join('');
+      document.querySelectorAll('.prow').forEach(prowArrows);
+    }).catch(function (e) {
+      // serveur occupé un instant (synchronisation) : nouvel essai tout seul avant d'afficher l'erreur (remix 97)
+      if (tries < 3) return setTimeout(function () { loadDash(tries + 1); }, 2500 * (tries + 1));
+      $('hero').innerHTML = '<div class="dh-txt"><div class="bad">' + esc(tr('Erreur : {m}', { m: e.message })) + '</div></div>';
     });
   }
 
-  api('GET', '/api/status').then(function (s) {
-    catalog(s);
-    $('lead').textContent = s.catalog_sync ? tr('Tout est prêt sur le serveur. Les réglages sont un clic plus loin.')
-      : tr('Première mise en route : le serveur prépare le catalogue.');
-  }).catch(function (e) { $('lead').textContent = tr('Erreur : {m}', { m: e.message }); });
-  api('GET', '/api/providers').then(function (d) { subs(d.providers); }).catch(function () {});
-  api('GET', '/api/tv').then(tv).catch(function () {});
-  api('GET', '/api/library?cat=-1').then(lib).catch(function () {});
-  api('GET', '/api/home').then(nowOn).catch(function () {});
+  /* ================= TV en direct ================= */
+  var cats = [], cat = 'all', chans = [], total = 0, sortAz = false, searchQ = '', sel = null, playing = null, liveReady = false, req = 0;
+  function loadCats() {
+    return api('GET', '/api/categories?kind=live').then(function (d) {
+      cats = [{ id: 'fav', name: tr('Favoris') }, { id: 'all', name: tr('Toutes les chaînes') }, { id: 'replay', name: tr('Avec replay') }].concat(d);
+      renderCats();
+    });
+  }
+  function renderCats() {
+    var f = ($('cq').value || '').toLowerCase(), box = $('cats');
+    box.innerHTML = cats.filter(function (c) { return !f || (c.name || '').toLowerCase().indexOf(f) >= 0; }).map(function (c) {
+      return '<button class="cat' + (c.id === cat && !searchQ ? ' on' : '') + '" data-cat="' + esc(c.id) + '"><span class="nm">' + esc(c.name) + '</span>' +
+        (c.locked ? '<span class="lk">🔒</span>' : '') + (c.count ? '<span class="n">' + c.count + '</span>' : '') + '</button>';
+    }).join('');
+  }
+  $('cats').onclick = function (e) {
+    var b = e.target.closest('[data-cat]'); if (!b) return;
+    searchQ = ''; $('gq').value = ''; $('gchip').hidden = true;
+    cat = b.getAttribute('data-cat'); renderCats(); loadChans();
+    try { localStorage.setItem('luciole.web.livecat', cat); } catch (er) { /* navigation privée */ }
+  };
+  $('cfind').innerHTML = S.svg('search');
+  document.querySelector('.gd-open').innerHTML = S.svg('guide');
+  $('cfind').onclick = function () { $('cq').hidden = !$('cq').hidden; if (!$('cq').hidden) $('cq').focus(); else { $('cq').value = ''; renderCats(); } };
+  $('cq').oninput = renderCats;
+  $('sort').onclick = function () { sortAz = !sortAz; this.classList.toggle('on', sortAz); renderChans(); };
 
-  $('pref-theme').value = document.documentElement.className.indexOf('ambre') >= 0 ? 'ambre' : 'luciole';
+  function fillNow(ch) {
+    if (!ch.programmes) return;
+    var t = nowSec(), p = ch.programmes; ch.now = null; ch.next = null;
+    for (var i = 0; i < p.length; i++) {
+      if (p[i].start <= t && p[i].stop > t) { ch.now = p[i]; ch.next = p[i + 1] || null; break; }
+      if (p[i].start > t) { ch.next = p[i]; break; }
+    }
+  }
+  function loadChans() {
+    var my = ++req, c = cats.filter(function (x) { return x.id === cat; })[0];
+    $('chead').textContent = c ? c.name : tr('Toutes les chaînes');
+    $('chans').innerHTML = '<div class="empty" style="padding:14px">' + tr('Chargement…') + '</div>';
+    $('ccount').textContent = c && c.count ? c.count : '…';   // pas le nombre de la catégorie précédente
+    var start = Math.floor(nowSec() / 1800) * 1800;
+    return api('GET', '/api/guide?cat=' + encodeURIComponent(cat) + '&start=' + start + '&hours=2&limit=150').then(function (d) {
+      if (my !== req) return;
+      chans = d.channels; total = d.total; chans.forEach(fillNow); chansAt = Date.now();
+      renderChans();
+      if (d.total > chans.length) more(my, start);
+    }).catch(function (e) {
+      if (my !== req) return;
+      $('ccount').textContent = '0';
+      $('chans').innerHTML = '<div class="empty bad" style="padding:14px">' + esc(e.message) + '</div>';
+    });
+  }
+  /* liste des chaînes : programme en cours et barres de progression à jour toute seule ; toutes les 20 min,
+     le guide est relu (sans « Chargement… », sans perdre la position dans la liste ni la chaîne choisie) */
+  var chansAt = 0;
+  function liveTick() {
+    if ($('v-live').hidden || document.hidden || searchQ || !chans.length) return;
+    var box = $('chans'), y = box.scrollTop;
+    if (Date.now() - chansAt > 20 * 60000) {
+      var my = ++req, start = Math.floor(nowSec() / 1800) * 1800;
+      api('GET', '/api/guide?cat=' + encodeURIComponent(cat) + '&start=' + start + '&hours=2&limit=' + Math.max(150, chans.length)).then(function (d) {
+        if (my !== req) return;
+        chansAt = Date.now(); chans = d.channels; total = d.total; chans.forEach(fillNow);
+        renderChans(); box.scrollTop = y;
+        if (sel) { sel = byId(sel.id) || sel; info(sel); }
+      }).catch(function () {});
+      return;
+    }
+    chans.forEach(fillNow); renderChans(); box.scrollTop = y;
+    if (sel && !$('plinfo').hidden) info(sel);
+  }
+  setInterval(liveTick, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) liveTick(); });
+  function more(my, start) {
+    api('GET', '/api/guide?cat=' + encodeURIComponent(cat) + '&start=' + start + '&hours=2&limit=150&offset=' + chans.length).then(function (d) {
+      if (my !== req || !d.channels.length) return;
+      d.channels.forEach(fillNow); chans = chans.concat(d.channels); renderChans();
+      if (d.total > chans.length) more(my, start);
+    }).catch(function () {});
+  }
+  function doSearch(q) {
+    var my = ++req;
+    $('chead').textContent = tr('Recherche : {q}', { q: q });
+    api('GET', '/api/search?q=' + encodeURIComponent(q)).then(function (d) {
+      if (my !== req) return;
+      chans = d.live || []; total = chans.length; renderChans(); renderCats();
+    }).catch(function () {});
+  }
+  function heart(on) {
+    return '<svg viewBox="0 0 24 24" fill="' + (on ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/></svg>';
+  }
+  var INFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+  function renderChans() {
+    var list = chans.slice();
+    if (sortAz) list.sort(function (a, b) { return String(a.name).localeCompare(String(b.name), loc, { sensitivity: 'base' }); });
+    $('ccount').textContent = total;
+    if (!list.length) { $('chans').innerHTML = '<div class="empty" style="padding:14px">' + tr(searchQ ? 'Aucune chaîne trouvée.' : 'Aucune chaîne dans cette catégorie.') + '</div>'; return; }
+    $('chans').innerHTML = list.map(function (ch) {
+      var p = ch.now;
+      return '<div class="ch' + (playing && playing.id === ch.id ? ' on' : '') + '" data-id="' + ch.id + '">' + logo(ch) +
+        '<div class="mid"><div class="t">' + esc(ch.name) + '</div><div class="s">' + esc(p ? p.title : tr('Aucune information sur le programme')) + '</div>' +
+        (p ? '<div class="pb"><span>' + hm(p.start) + '</span><span class="bar"><i style="width:' + pct(p) + '%"></i></span><span>' + hm(p.stop) + '</span></div>' : '') +
+        '</div><div class="side"><button class="ibtn fav' + (ch.fav ? ' on' : '') + '" data-fav="' + ch.id + '" aria-label="' + tr('Favori') + '">' + heart(ch.fav) + '</button>' +
+        '<button class="ibtn" data-info="' + ch.id + '" aria-label="' + tr('Infos') + '">' + INFO + '</button></div></div>';
+    }).join('');
+  }
+  function byId(id) { return chans.filter(function (c) { return String(c.id) === String(id); })[0]; }
+  $('chans').onclick = function (e) {
+    var f = e.target.closest('[data-fav]'), inf = e.target.closest('[data-info]'), row = e.target.closest('.ch');
+    if (f) {
+      var c = byId(f.getAttribute('data-fav'));
+      api('POST', '/api/favchannels', { id: c.id, on: !c.fav }).then(function () {
+        c.fav = !c.fav; renderChans(); if (sel === c) info(c);
+        if (cat === 'fav' && !c.fav && !searchQ) loadChans();
+      }).catch(function (er) { alert(er.message); });
+      return;
+    }
+    if (inf) { sel = byId(inf.getAttribute('data-info')); info(sel); return; }
+    if (row && location.hash === '#replay') { sel = byId(row.getAttribute('data-id')); info(sel); return openReplay(sel); }
+    if (row) play(byId(row.getAttribute('data-id')));
+  };
+  function info(ch) {
+    var box = $('plinfo');
+    if (!ch) { box.hidden = true; return; }
+    var p = ch.now;
+    box.hidden = false;
+    var rid = recLive[ch.id];
+    box.innerHTML = logo(ch) + '<div class="mid"><h3>' + esc(ch.name) + (rid ? ' <span class="recdot">' + tr('REC') + '</span>' : '') + '</h3>' +
+      (p ? '<div class="now">' + esc(p.title) + '<small>' + hm(p.start) + ' – ' + hm(p.stop) + '</small></div>' +
+        (p.desc ? '<p>' + esc(p.desc) + '</p>' : '') : '<div class="now muted">' + tr('Aucune information sur le programme') + '</div>') +
+      (ch.next ? '<div class="nx"><b>' + tr('Ensuite') + ' ' + hm(ch.next.start) + '</b> · ' + esc(ch.next.title) + '</div>' : '') + '</div>' +
+      '<div class="pl-acts">' + (playing && playing.id === ch.id
+        ? '<button class="btn" id="pstop">' + tr('Arrêter') + '</button>'
+        : '<button class="btn main" id="pgo">' + tr('Regarder') + '</button>') +
+      (ch.archive ? '<button class="btn" id="prep">' + tr('Replay') + '</button>' : '') +
+      (rid ? '<button class="btn recstop" id="precs">■ ' + tr('Arrêter l’enregistrement') + '</button>' : '<button class="btn" id="precb">● ' + trRec() + '</button>') +
+      '<button class="btn" id="pfav">' + tr(ch.fav ? 'Retirer des favoris' : 'Ajouter aux favoris') + '</button></div>';
+    if ($('precs')) $('precs').onclick = function () {
+      if (!confirm(tr('Arrêter l’enregistrement ? Ce qui est déjà enregistré est gardé.'))) return;
+      api('POST', '/api/recordings/action', { id: rid, action: 'cancel' }).then(function () {
+        delete recLive[ch.id]; info(ch);
+        if (playing === ch) { wp.stop(); setTimeout(function () { if (playing === ch) play(ch); }, 1500); }
+      }).catch(function (e) { alert(e.message); });
+    };
+    if ($('prep')) $('prep').onclick = function () { openReplay(ch); };
+    if ($('precb')) $('precb').onclick = function () { openRecord(ch); };
+    if ($('pstop')) $('pstop').onclick = stop;
+    if ($('pgo')) $('pgo').onclick = function () { play(ch); };
+    $('pfav').onclick = function () {
+      api('POST', '/api/favchannels', { id: ch.id, on: !ch.fav }).then(function () { ch.fav = !ch.fav; renderChans(); info(ch); });
+    };
+  }
+  function msg(t) { $('plmsg').hidden = !t; $('plmsg').textContent = t || ''; }
+  /* chaînes qui s'enregistrent en direct (point rouge, « Arrêter l'enregistrement ») */
+  var recLive = {};
+  function loadRecLive() {
+    return api('GET', '/api/recordings/live').then(function (d) {
+      var was = JSON.stringify(recLive); recLive = d.chans || {};
+      if (JSON.stringify(recLive) !== was && sel && !$('v-live').hidden) info(sel);
+    }).catch(function () {});
+  }
+  setInterval(function () { if (!$('v-live').hidden) loadRecLive(); }, 20000);
+  loadRecLive();
+
+  /* ----- téléchargements et enregistrements (sur le serveur) ----- */
+  var dlTimer = null;
+  function size(b) {
+    if (!b) return '';
+    return b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', loc.indexOf('fr') === 0 ? ',' : '.') + ' ' + tr('Go') : Math.max(1, Math.round(b / 1e6)) + ' ' + tr('Mo');
+  }
+  var DLST = { attente: 'En attente', encours: 'En cours', pause: 'En pause', fini: 'Terminé', erreur: 'Erreur', annule: 'Annulé',
+    prevu: 'Programmé', recupere: 'Récupération du replay', manque: 'Manqué', range: 'Rangement…', tete: 'Récupération du début' };
+  function dlMenu(kind, m) {
+    var box = $('shdlm');
+    if (!box.hidden) { box.hidden = true; return; }
+    box.innerHTML = '<h4>' + tr('Calcul de la taille…') + '</h4>'; box.hidden = false;
+    var seasons = kind === 'series' ? (m.seasons || []).map(function (x) { return x.season; }) : [];
+    var asks = [api('GET', '/api/downloads/estimate?kind=' + (kind === 'movie' ? 'movie' : 'series') + '&id=' + m.id)];
+    seasons.forEach(function (sn) { asks.push(api('GET', '/api/downloads/estimate?kind=season&id=' + m.id + '&season=' + sn)); });
+    Promise.all(asks).then(function (r) {
+      if (!r[0].ready) {
+        box.innerHTML = '<h4>' + tr('Télécharger sur le serveur') + '</h4><p class="dlp">' + esc(tr('Dossier des téléchargements : {e}', { e: r[0].problem })) +
+          '<br><a class="tok" href="' + esc(S.link('reglages#stock')) + '">' + tr('Configuration › Stockage') + '</a></p>';
+        return;
+      }
+      var sz = function (e) { return e.size ? (e.estimated ? '≈ ' : '') + size(e.size) : tr('taille inconnue'); };
+      var opts = kind === 'movie' ? [['movie', tr('Télécharger le film'), sz(r[0])]] : seasons.map(function (sn, i) {
+        return ['s' + sn, tr('Saison {n}', { n: sn }) + ' · ' + tr('{n} épisodes', { n: r[i + 1].count }), sz(r[i + 1])];
+      }).concat([['series', tr('Toute la série') + ' · ' + tr('{n} épisodes', { n: r[0].count }), sz(r[0])]]);
+      box.innerHTML = '<h4>' + tr('Télécharger sur le serveur') + '</h4>' + opts.map(function (o) {
+        return '<button data-v="' + o[0] + '">' + esc(o[1]) + '<small>' + esc(o[2]) + '</small></button>';
+      }).join('') + '<p class="dlp">' + esc(tr('Place libre : {s}', { s: size(r[0].free) || '?' })) + ' · ' + esc(r[0].dir) + '</p>';
+    }).catch(function (e) { box.innerHTML = '<p class="dlp">' + esc(e.message) + '</p>'; });
+    box.onclick = function (e) {
+      e.stopPropagation();
+      var b = e.target.closest('button[data-v]'); if (!b) return;
+      var v = b.getAttribute('data-v');
+      var body = v === 'movie' ? { kind: 'movie', id: m.id } : v === 'series' ? { kind: 'series', id: m.id } : { kind: 'season', id: m.id, season: Number(v.slice(1)) };
+      api('POST', '/api/downloads/add', body).then(function (d) {
+        box.innerHTML = '<p class="dlp">' + esc(tr('{n} téléchargement(s) ajouté(s)', { n: d.added })) + ' — <a href="#dl">' + tr('voir') + '</a></p>';
+      }).catch(function (er) { box.innerHTML = '<p class="dlp">' + esc(er.message) + '</p>'; });
+    };
+  }
+  document.addEventListener('click', function () { var b = $('shdlm'); if (b) b.hidden = true; });
+  function recProg(x, now) {
+    var total = Math.max(1, x.end - x.begin);
+    if (x.state === 'encours') return { from: x.began > x.begin ? Math.min(100, (x.began - x.begin) * 100 / total) : 0,
+      pct: Math.min(100, Math.max(0, (now - x.begin) * 100 / total)), left: Math.max(0, x.end - now) };
+    if (x.state === 'recupere') return { from: 0, pct: Math.min(100, x.secs * 100 / total), left: 0 };
+    return null;
+  }
+  function recBar(pr) {
+    return '<div class="pbar rbar"><b style="width:' + pr.from.toFixed(1) + '%"></b><i style="margin-left:' + pr.from.toFixed(1) + '%;width:' +
+      Math.max(0, pr.pct - pr.from).toFixed(1) + '%"></i></div>';
+  }
+  function jobRow(j) {
+    var pct = j.size ? Math.min(100, Math.floor(j.done * 100 / j.size)) : 0;
+    var bits = [tr(j.watch && j.state === 'fini' ? 'À trier' : DLST[j.state] || j.state)];
+    if (j.state === 'encours') bits.push(pct + ' %', size(j.done) + (j.size ? ' / ' + size(j.size) : ''), j.speed ? size(j.speed) + '/s' : '');
+    else if (j.size) bits.push(size(j.size));
+    if (j.reason && j.state === 'attente') bits.push(tr(j.reason));
+    if (j.error) bits.push(j.error);
+    if (j.watch && j.days_left != null) bits.push(tr(j.days_left > 1 ? 'effacé dans {n} jours' : 'effacé dans {n} jour', { n: j.days_left }));
+    var acts = '';
+    if (j.watch && j.state !== 'annule') {
+      acts += '<button class="btn" data-da="watch" data-id="' + j.id + '">▶ ' + tr('Regarder') + '</button>';
+      if (j.keep !== 'garder') acts += '<button class="btn primary" data-da="keep" data-id="' + j.id + '">' + tr('Garder') + '</button>';
+      acts += '<button class="btn" data-da="discard" data-id="' + j.id + '">' + tr('Supprimer') + '</button>';
+    } else {
+      if (j.state === 'attente' && !j.force) acts += '<button class="btn" data-da="now" data-id="' + j.id + '">' + tr('Lancer maintenant') + '</button>';
+      if (j.state === 'attente' || j.state === 'encours') acts += '<button class="btn" data-da="pause" data-id="' + j.id + '">' + tr('Pause') + '</button>';
+      if (j.state === 'pause' || j.state === 'erreur') acts += '<button class="btn" data-da="resume" data-id="' + j.id + '">' + tr('Reprendre') + '</button>';
+      if (j.state !== 'fini' && j.state !== 'annule') acts += '<button class="btn" data-da="cancel" data-id="' + j.id + '">' + tr('Annuler') + '</button>';
+      else acts += '<button class="btn" data-da="remove" data-id="' + j.id + '">' + tr('Retirer') + '</button>';
+    }
+    return '<div class="dlr st-' + j.state + '"><div class="dlt"><b>' + (j.watch ? '▶ ' : '⤓ ') + esc(j.title) + '</b><small>' + esc(bits.filter(Boolean).join(' · ')) +
+      (j.state === 'fini' && !j.where && !j.watch ? ' · ' + esc(j.dest) : '') + '</small>' +
+      // rangé où ? lien direct vers le dossier dans le gestionnaire de fichiers
+      (j.state === 'fini' && j.where ? '<small class="dl-where">' + (j.where.exists ? tr('Rangé dans') : tr('Était rangé dans')) + ' <a href="/fichiers#' +
+        encodeURIComponent(j.where.root + ':/' + j.where.dir) + '" target="_blank">' + esc([tr(j.where.label)].concat(j.where.dir ? j.where.dir.split('/') : []).join(' › ')) +
+        '</a>' + (j.where.exists ? '' : ' · ' + tr('fichier déplacé ou supprimé depuis')) + '</small>' : '') +
+      (j.state === 'encours' || (j.state === 'attente' && j.done) ? '<div class="pbar"><i style="width:' + pct + '%"></i></div>' : '') + '</div>' + acts + '</div>';
+  }
+  function schedRow(x, now) {
+    var pr = recProg(x, now);
+    var bits = [tr(DLST[x.state] || x.state), x.mode === 'replay' ? tr('depuis le replay') : tr('en direct')];
+    if (pr && x.state === 'encours') bits.push(tr('fin à {h}', { h: hm(x.end) }), tr('encore {d}', { d: mins(pr.left) }));
+    if (pr && x.state === 'recupere') bits.push(Math.round(pr.pct) + ' %');
+    bits.push(size(x.size), x.error);
+    var acts = (x.state === 'encours' ? '<button class="btn" data-rw="' + x.id + '">▶ ' + tr('Regarder') + '</button>' : '') +
+      (['prevu', 'attente', 'encours', 'recupere', 'tete'].indexOf(x.state) >= 0 ? '<button class="btn" data-rc="' + x.id + '">' + tr(x.state === 'encours' ? 'Arrêter' : 'Annuler') + '</button>' :
+        x.state === 'range' ? '' : '<button class="btn" data-rr="' + x.id + '">' + tr('Retirer') + '</button>');
+    return '<div class="dlr st-' + x.state + '"><div class="dlt"><b>● ' + esc(x.title) + '</b><small>' + esc(x.chan_name + ' · ' +
+      new Date(x.start * 1000).toLocaleString(loc, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' – ' + hm(x.stop)) +
+      ' · ' + esc(bits.filter(Boolean).join(' · ')) + '</small>' + (pr ? recBar(pr) : '') + '</div>' + acts + '</div>';
+  }
+  var dlData = { jobs: [] };
+  function loadDl() {
+    api('GET', '/api/downloads').then(function (d) {
+      dlData = d;
+      $('dlwarn').hidden = !d.problem;
+      $('dlwarn').innerHTML = d.problem ? esc(tr('Dossier des téléchargements : {e}', { e: d.problem })) + ' — <a class="tok" href="' + esc(S.link('reglages#stock')) + '">' +
+        tr('Configuration › Stockage') + '</a>' : '';
+      $('dlwin').textContent = d.window ? tr('plage horaire {w}', { w: d.window }) + (d.in_window ? '' : ' · ' + tr('en dehors de la plage')) : '';
+      var sort = d.jobs.filter(function (j) { return j.watch && (j.keep === '' || j.keep === 'trier') && j.state !== 'annule'; });
+      $('sortbox').hidden = !sort.length;
+      $('sortlist').innerHTML = sort.map(jobRow).join('');
+      var jobs = d.jobs.filter(function (j) { return sort.indexOf(j) < 0; });
+      $('dllist').innerHTML = jobs.length ? jobs.map(jobRow).join('') : '<p class="muted">' + tr('Aucun téléchargement. Dans la fiche d’un film ou d’une série : « Télécharger ».') + '</p>';
+    }).catch(function (e) { $('dlwarn').hidden = false; $('dlwarn').textContent = e.message; });
+  }
+  $('v-dl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'dlclear') return api('POST', '/api/downloads/action', { id: 0, action: 'clear' }).then(loadDl);
+    if (b.getAttribute('data-da') === 'watch') {
+      var j = dlData.jobs.filter(function (x) { return x.id === Number(b.getAttribute('data-id')); })[0];
+      return j && keepPlay({ kind: j.kind, id: j.ref, series: j.series, ext: j.ext }, j.title);
+    }
+    if (b.hasAttribute('data-da')) return api('POST', '/api/downloads/action', { id: Number(b.getAttribute('data-id')), action: b.getAttribute('data-da') }).then(loadDl);
+    if (b.hasAttribute('data-rw')) return api('GET', '/api/recordings/library').then(function (d) {
+      var x = d.recordings.filter(function (y) { return y.id === Number(b.getAttribute('data-rw')); })[0];
+      if (x) playRec(x, true);
+    });
+    if (b.hasAttribute('data-rc')) return api('POST', '/api/recordings/action', { id: Number(b.getAttribute('data-rc')), action: 'cancel' }).then(loadDl);
+    if (b.hasAttribute('data-rr')) return api('POST', '/api/recordings/action', { id: Number(b.getAttribute('data-rr')), action: 'remove' }).then(loadDl);
+  };
+  /* ----- Enregistrements : ce qui est enregistré sur le serveur, par chaîne et par date ----- */
+  var R = { items: [], chan: 0 };
+  function loadRec() {
+    Promise.all([api('GET', '/api/recordings/library'), api('GET', '/api/recordings')]).then(function (r) {
+      R.items = r[0].recordings;
+      var now = r[1].now || Date.now() / 1000;
+      var plan = r[1].recordings.filter(function (x) { return ['prevu', 'attente', 'recupere', 'tete', 'range', 'erreur', 'manque'].indexOf(x.state) >= 0; });
+      $('recsched').hidden = !plan.length;
+      $('reclist').innerHTML = plan.map(function (x) { return schedRow(x, now); }).join('');
+      drawRec();
+      clearTimeout(R.t);
+      if (plan.length || R.items.some(function (x) { return x.state === 'encours'; })) R.t = setTimeout(function () { if (!$('v-rec').hidden) loadRec(); }, 5000);
+    }).catch(function (e) { $('recgrid').innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; });
+  }
+  $('recsched').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-rc')) return api('POST', '/api/recordings/action', { id: Number(b.getAttribute('data-rc')), action: 'cancel' }).then(loadRec);
+    if (b.hasAttribute('data-rr')) return api('POST', '/api/recordings/action', { id: Number(b.getAttribute('data-rr')), action: 'remove' }).then(loadRec);
+  };
+  function drawRec() {
+    var seen = {}, chans = [[0, tr('Toutes')]];
+    R.items.forEach(function (r) { if (!seen[r.chan]) { seen[r.chan] = 1; chans.push([r.chan, r.chan_name]); } });
+    if (!seen[R.chan]) R.chan = 0;
+    $('recchips').innerHTML = chans.length > 2 ? chans.map(function (c) {
+      return '<button class="lchip' + (c[0] === R.chan ? ' on' : '') + '" data-c="' + c[0] + '">' + esc(c[1]) + '</button>';
+    }).join('') : '';
+    var list = R.items.filter(function (r) { return !R.chan || r.chan === R.chan; }), h = '', last = '';
+    list.forEach(function (r) {
+      var day = new Date(r.start * 1000).toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' });
+      if (day !== last) { h += '<h3 class="rec-day">' + esc(day) + '</h3>'; last = day; }
+      var total = Math.max(1, r.end - r.begin), pct = !r.seen && r.pos ? Math.min(100, r.pos * 100 / total) : 0;
+      h += '<div class="recc" data-r="' + r.id + '"><div class="rc-art">' + (r.image ? '<img loading="lazy" src="' + esc(img(r.image)) + '" alt="" onerror="this.remove()">' : '') +
+        '<span class="rc-logo">' + (r.logo ? '<img src="' + esc(img(r.logo)) + '" alt="">' : esc(ini(r.chan_name))) + '</span>' +
+        (r.state === 'encours' ? '<span class="rc-live">● ' + tr('EN COURS') + '</span>' : r.seen ? '<span class="rc-seen">' + tr('vu') + '</span>' : '') +
+        (pct ? '<span class="pg"><i style="width:' + pct.toFixed(1) + '%"></i></span>' : '') + '</div>' +
+        '<div class="rc-t">' + esc(r.title) + '</div><div class="rc-s">' + esc(r.chan_name + ' · ' + hm(r.start) + ' · ' + mins(r.stop - r.start)) + '</div>' +
+        (r.desc ? '<div class="rc-d">' + esc(r.desc) + '</div>' : '') +
+        '<div class="rc-a"><button class="btn sm" data-ra="play">▶ ' + tr(r.pos > 30 && !r.seen && r.state !== 'encours' ? 'Reprendre' : 'Regarder') + '</button>' +
+        (r.state === 'encours' ? '' : '<button class="btn sm" data-ra="' + (r.seen ? 'unseen' : 'seen') + '" title="' + esc(tr(r.seen ? 'Marquer comme non vu' : 'Marquer comme vu')) + '">' + (r.seen ? '↺' : '✓') + '</button>' +
+          '<button class="btn sm" data-ra="delete" title="' + esc(tr('Supprimer')) + '">🗑</button>') + '</div></div>';
+    });
+    $('recgrid').innerHTML = h || '<p class="muted">' + tr('Aucun enregistrement. Dans TV en direct : une chaîne, puis « Enregistrer » ; pour une émission passée : Replay, puis « Récupérer ».') + '</p>';
+  }
+  $('recchips').onclick = function (e) { var b = e.target.closest('[data-c]'); if (b) { R.chan = Number(b.getAttribute('data-c')); drawRec(); } };
+  $('recgrid').onclick = function (e) {
+    var c = e.target.closest('[data-r]'); if (!c) return;
+    var r = R.items.filter(function (x) { return x.id === Number(c.getAttribute('data-r')); })[0]; if (!r) return;
+    var b = e.target.closest('[data-ra]'), a = b ? b.getAttribute('data-ra') : 'play';
+    if (a === 'play') return playRec(r, r.state === 'encours' || r.seen);
+    if (a === 'delete') {
+      if (!confirm(tr('Supprimer « {t} » ? Le fichier est effacé du serveur (NAS).', { t: r.title }))) return;
+      return api('POST', '/api/recordings/action', { id: r.id, action: 'delete' }).then(loadRec).catch(function (er) { alert(er.message); });
+    }
+    api('POST', '/api/recordings/action', { id: r.id, action: a }).then(loadRec);
+  };
+  function playRec(r, fromStart) {
+    if (r.state === 'encours') {                 // l'enregistrement qui s'écrit : la chaîne, sans seconde connexion
+      return playVod({ kind: 'live', id: r.chan, title: r.chan_name + ' · ' + r.title + ' · ' + tr('enregistrement en cours') });
+    }
+    playVod({ kind: 'rec', id: r.id, title: r.chan_name + ' · ' + r.title, duration: r.end - r.begin, start: fromStart ? 0 : r.pos || 0 });
+  }
+
+  /* programmer un enregistrement : les programmes à venir de la chaîne */
+  function openRecord(ch) {
+    var box = $('sheet');
+    box.innerHTML = '<div class="sheet rpl"><button class="sh-close" aria-label="Fermer">✕</button>' +
+      '<div class="rp-head">' + logo(ch) + '<div><h2>' + esc(ch.name) + '</h2><div class="muted" id="rpsub">' + tr('Chargement…') + '</div></div></div>' +
+      '<div class="rp-list" id="rplist"></div></div>';
+    box.hidden = false;
+    box.querySelector('.sh-close').onclick = closeSheet;
+    box.onclick = function (e) { if (e.target === box) closeSheet(); };
+    Promise.all([api('GET', '/api/epg?id=' + ch.id), api('GET', '/api/recordings/marks')]).then(function (r) {
+      var t = r[0].now, marks = r[1].marks || {};
+      var progs = (r[0].programmes || []).filter(function (p) { return p.stop > t; });
+      $('rpsub').textContent = progs.length ? tr(ch.archive ? '« Enregistrer » : en direct, l’abonnement est occupé pendant l’émission. « Après la diffusion » : récupéré depuis le replay, l’abonnement reste libre.' :
+        'Enregistré en direct sur le serveur : l’abonnement est occupé pendant l’émission') : tr('Pas de programme à venir dans le guide');
+      $('rplist').innerHTML = progs.map(function (p, i) {
+        var done = marks[ch.id + ':' + p.start];
+        return '<div class="rp" data-i="' + i + '"><div class="tm">' + hm(p.start) + '<small>' + hm(p.stop) + '</small></div>' +
+          '<div class="tx"><b>' + esc(p.title || tr('Sans titre')) + '</b><small class="muted">' + esc(new Date(p.start * 1000).toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' })) +
+          '</small>' + (p.desc ? '<p>' + esc(p.desc) + '</p>' : '') + '</div>' +
+          '<div class="st">' + (done ? '<span class="lv">' + tr('Programmé') + '</span>' : '<button class="btn" data-rec="' + i + '" data-mode="direct">● ' + trRec() + '</button>' +
+            (ch.archive ? '<button class="btn" data-rec="' + i + '" data-mode="replay" title="' + esc(tr('L’abonnement reste libre pendant l’émission')) + '">⤓ ' +
+              tr('Après la diffusion') + '</button>' : '')) + '</div></div>';
+      }).join('');
+      $('rplist').onclick = function (e) {
+        var b = e.target.closest('[data-rec]'); if (!b) return;
+        var p = progs[Number(b.getAttribute('data-rec'))], st = b.parentNode;
+        b.disabled = true;
+        var airing = p.start <= Date.now() / 1000 && b.getAttribute('data-mode') === 'direct';
+        if (airing && playing === ch) { wp.stop(); msg(tr('Démarrage de l’enregistrement…')); }
+        api('POST', '/api/recordings/add', { chan: ch.id, start: p.start, stop: p.stop, title: p.title, mode: b.getAttribute('data-mode'), now: airing ? 1 : 0 }).then(function (d) {
+          st.innerHTML = '<span class="lv">' + tr(d.live ? 'Enregistrement en cours' : d.mode === 'replay' ? 'Programmé · après la diffusion' : 'Programmé · en direct') + '</span>';
+          if (d.live) {
+            recLive[ch.id] = d.live; info(ch);
+            if (playing === ch) play(ch);           // on regarde depuis l'enregistrement (une seule connexion)
+          }
+        }).catch(function (er) { b.disabled = false; alert(er.message); });
+      };
+    }).catch(function (e) { $('rpsub').textContent = e.message; });
+  }
+
+  /* ----- replay : les émissions passées d'une chaîne, par jour ; lecture dans le lecteur plein écran ----- */
+  function dayKey(t) { var d = new Date(t * 1000); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function dayName(k) {
+    var today = dayKey(Date.now() / 1000), diff = Math.round((today - k) / 86400000);
+    if (diff === 0) return tr('Aujourd’hui');
+    if (diff === 1) return tr('Hier');
+    var s = new Date(k).toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  function openReplay(ch) {
+    var box = $('sheet');
+    box.innerHTML = '<div class="sheet rpl"><button class="sh-close" aria-label="Fermer">✕</button>' +
+      '<div class="rp-head">' + logo(ch) + '<div><h2>' + esc(ch.name) + '</h2><div class="muted" id="rpsub">' + tr('Chargement…') + '</div></div></div>' +
+      '<div class="rp-days" id="rpdays"></div><div class="rp-list" id="rplist"></div></div>';
+    box.hidden = false;
+    box.querySelector('.sh-close').onclick = closeSheet;
+    box.onclick = function (e) { if (e.target === box) closeSheet(); };
+    api('GET', '/api/replay?id=' + ch.id).then(function (d) {
+      var t = d.now, progs = (d.programmes || []).filter(function (p) { return p.start < t; });
+      $('rpsub').textContent = progs.length ? tr('Replay sur {n} jours', { n: d.days }) : tr('Aucune émission disponible en replay');
+      if (!progs.length) return;
+      var days = [], by = {};
+      progs.forEach(function (p) { var k = dayKey(p.start); if (!by[k]) { by[k] = []; days.push(k); } by[k].push(p); });
+      var cur = days[0];
+      function list() {
+        $('rpdays').innerHTML = days.map(function (k) {
+          return '<button class="chip' + (k === cur ? ' on' : '') + '" data-d="' + k + '">' + esc(dayName(k)) + '<span>' + by[k].length + '</span></button>';
+        }).join('');
+        $('rplist').innerHTML = by[cur].map(function (p, i) {
+          var live = p.stop > t, ok = p.available !== false && !live;
+          return '<div class="rp' + (ok ? '' : ' off') + '" data-i="' + i + '"><div class="tm">' + hm(p.start) + '<small>' + hm(p.stop) + '</small></div>' +
+            '<div class="tx"><b>' + esc(p.title || tr('Sans titre')) + '</b>' + (p.desc ? '<p>' + esc(p.desc) + '</p>' : '') + '</div>' +
+            '<div class="st">' + (live ? '<span class="lv">' + tr('En cours') + '</span>' : ok ?
+              '<button class="btn sm" data-get="' + i + '" title="' + esc(tr('Récupérer sur le serveur (Enregistrements)')) + '">⤓ ' + tr('Récupérer') + '</button>' +
+              '<span class="go">▶</span>' : tr('indisponible')) + '</div></div>';
+        }).join('');
+      }
+      list();
+      $('rpdays').onclick = function (e) { var b = e.target.closest('[data-d]'); if (b) { cur = Number(b.getAttribute('data-d')); list(); $('rplist').scrollTop = 0; } };
+      $('rplist').onclick = function (e) {
+        var g = e.target.closest('[data-get]');
+        if (g) {
+          var q = by[cur][Number(g.getAttribute('data-get'))];
+          g.disabled = true;
+          api('POST', '/api/recordings/add', { chan: ch.id, start: q.start, stop: q.stop, title: q.title }).then(function (d) {
+            g.outerHTML = '<span class="lv">' + tr(d.already ? 'Déjà demandé' : 'Récupération lancée') + '</span>';
+          }).catch(function (er) { g.disabled = false; alert(er.message); });
+          return;
+        }
+        var r = e.target.closest('.rp'); if (!r || r.classList.contains('off')) return;
+        var p = by[cur][Number(r.getAttribute('data-i'))];
+        closeSheet();
+        playVod({ kind: 'replay', id: ch.id, title: ch.name + ' · ' + (p.title || '') + ' · ' + hm(p.start),
+                  extra: '&start=' + p.start + '&stop=' + p.stop, duration: p.stop - p.start });
+      };
+    }).catch(function (e) { $('rpsub').textContent = e.message; });
+  }
+
+  /* ----- lecture : HTML5, Video.js ou ArtPlayer (Configuration → Lecture) ; le serveur relaie le flux ----- */
+  var wp = WebPlayer.create($('plbox'));
+  function play(ch, skip) {
+    if (!ch) return;
+    skip = skip || [];
+    wp.stop();
+    playing = ch; sel = ch;
+    $('plempty').hidden = true; $('plbox').hidden = false;
+    msg(skip.length ? tr('Essai de la source de secours…') : tr('Connexion à {n}…', { n: ch.name }));
+    renderChans(); info(ch);
+    api('GET', '/api/webplay?kind=live&id=' + ch.id + (skip.length ? '&skip=' + skip.join(',') : '')).then(function (d) {
+      if (playing !== ch) return;
+      var s = d.source;
+      wp.load({ direct: d.direct, mp4: d.mp4, type: d.type, live: true, ffmpeg: d.ffmpeg, token: token,
+        onState: function (t) { msg(t ? tr(t) : ''); },
+        onFail: function (t) {
+          // remix 120 : le navigateur ne lit pas cette source (codec HEVC, flux coupé…) : on passe au secours
+          // suivant, comme la TV. Sans le signaler en panne : la TV ou l'appli la lisent peut-être très bien.
+          if (playing === ch && s && s.id != null && (s.left || 0) > 0) return play(ch, skip.concat([s.id]));
+          msg(tr(t));
+        } });
+    }).catch(function (e) { msg(e.message); });
+  }
+  function stop() {
+    wp.stop(); playing = null; msg('');
+    $('plbox').hidden = true; $('plempty').hidden = false;
+    api('POST', '/relay/stop', {}).catch(function () {});
+    renderChans(); info(sel);
+  }
+  window.addEventListener('pagehide', function () {
+    navigator.sendBeacon('relay/stop' + (token ? '?token=' + encodeURIComponent(token) : ''));
+  });
+
+  /* ================= Films, Séries, Bibliothèque ================= */
+  /* abonnements : pastille de provenance sur les affiches et les fiches (rien s'il n'y en a qu'un) */
+  var PROV = {}, PROVN = 0;
+  api('GET', '/api/providers').then(function (d) {
+    (d.providers || []).forEach(function (p) { PROV[p.src] = p; }); PROVN = (d.providers || []).length;
+  }).catch(function () {});
+  function provBadge(src, cls) {
+    var p = PROVN > 1 && PROV[src];
+    return p ? '<span class="srcb ' + (cls || '') + '" style="background:' + esc(p.color) + '" title="' + esc(p.name) + '">' + esc(p.letter) + '</span>' : '';
+  }
+  /* la version (VF, MULTI, VOST, 4K) quand l'affiche TMDB a remplacé celle du fournisseur et son bandeau */
+  function vtagsHTML(t, cls) {
+    return t && t.length ? '<span class="vtags ' + (cls || '') + '">' + t.map(function (x) {
+      return '<i class="vt-' + esc(x.toLowerCase()) + '">' + esc(x) + '</i>'; }).join('') + '</span>' : '';
+  }
+  function posterCard(it) {
+    var p = it.progress;
+    return '<div class="pc" data-kind="' + it.kind + '" data-id="' + it.id + '"><div class="art">' + esc(it.name) +
+      provBadge(it.src, 'pl') +
+      vtagsHTML(it.vtags) +
+      (it.poster ? '<img loading="lazy" src="' + esc(img(it.poster)) + '" alt="" onerror="this.remove()">' : '') +
+      (p && p.pct ? '<span class="pg"><i style="width:' + p.pct + '%"></i></span>' : '') + '</div>' +
+      '<div class="t">' + esc(it.name) + '</div>' + (it.year ? '<div class="s">' + esc(it.year) + '</div>' : '') + '</div>';
+  }
+  var V = { kind: 'vod', cats: [], cat: 'all', items: [], total: 0, q: '', req: 0, loaded: {} };
+  /* tri du catalogue, retenu séparément pour les films et les séries */
+  function vSort() { try { return localStorage.getItem('luciole.web.sort.' + V.kind) || 'recent'; } catch (e) { return 'recent'; } }
+  $('vsort').onchange = function () {
+    try { localStorage.setItem('luciole.web.sort.' + V.kind, this.value); } catch (e) { /* rien */ }
+    loadV(true);
+  };
+  function vodRoute(kind) {
+    var first = V.kind !== kind || !V.loaded[kind];
+    V.kind = kind;
+    $('vtitle').textContent = tr(kind === 'vod' ? 'Films' : 'Séries');
+    $('vsort').value = vSort();
+    if (!first) return;
+    V.loaded[kind] = true; V.cat = 'all'; V.q = ''; $('vq').value = '';
+    api('GET', '/api/categories?kind=' + kind).then(function (d) {
+      V.cats = [{ id: 'all', name: tr(kind === 'vod' ? 'Tous les films' : 'Toutes les séries') }].concat(d);
+      renderVCats();
+    }).catch(function () {});
+    loadV(true);
+  }
+  function renderVCats() {
+    var f = ($('vcq').value || '').toLowerCase();
+    $('vcats').innerHTML = V.cats.filter(function (c) { return !f || (c.name || '').toLowerCase().indexOf(f) >= 0; }).map(function (c) {
+      return '<button class="cat' + (c.id === V.cat ? ' on' : '') + '" data-cat="' + esc(c.id) + '"><span class="nm">' + esc(c.name) + '</span>' +
+        (c.locked ? '<span class="lk">🔒</span>' : '') + (c.count ? '<span class="n">' + c.count + '</span>' : '') + '</button>';
+    }).join('');
+  }
+  function loadV(reset) {
+    var my = ++V.req;
+    if (reset) { V.items = []; $('vgrid').innerHTML = '<div class="empty">' + tr('Chargement…') + '</div>'; $('vmain').scrollTop = 0; }
+    var path = V.q ? '/api/search?q=' + encodeURIComponent(V.q)
+      : '/api/' + (V.kind === 'vod' ? 'vod' : 'series') + '?cat=' + encodeURIComponent(V.cat) + '&sort=' + vSort() + '&offset=' + V.items.length + '&limit=60';
+    api('GET', path).then(function (d) {
+      if (my !== V.req) return;
+      var list = V.q ? (V.kind === 'vod' ? d.vod : d.series) || [] : d.items;
+      V.items = V.items.concat(list); V.total = V.q ? list.length : d.total;
+      $('vcount').textContent = V.total;
+      $('vgrid').innerHTML = V.items.length ? V.items.map(posterCard).join('')
+        : '<div class="empty">' + tr(V.q ? 'Aucun titre trouvé.' : 'Aucun titre dans cette catégorie.') + '</div>';
+      $('vmore').hidden = V.q || V.items.length >= V.total;
+    }).catch(function (e) { $('vgrid').innerHTML = '<div class="empty bad">' + esc(e.message) + '</div>'; });
+  }
+  $('vcats').onclick = function (e) {
+    var b = e.target.closest('[data-cat]'); if (!b) return;
+    V.cat = b.getAttribute('data-cat'); V.q = ''; $('vq').value = ''; renderVCats(); loadV(true);
+  };
+  $('vfind').innerHTML = S.svg('search');
+  $('vfind').onclick = function () { $('vcq').hidden = !$('vcq').hidden; if (!$('vcq').hidden) $('vcq').focus(); else { $('vcq').value = ''; renderVCats(); } };
+  $('vcq').oninput = renderVCats;
+  var vqt;
+  $('vq').oninput = function () {
+    clearTimeout(vqt); var q = this.value.trim();
+    vqt = setTimeout(function () { V.q = q.length >= 2 ? q : ''; loadV(true); }, 300);
+  };
+  $('vmore').onclick = function () { loadV(false); };
+  $('vmain').addEventListener('scroll', function () {
+    var m = this; if (!V.q && V.items.length < V.total && m.scrollTop + m.clientHeight > m.scrollHeight - 600 && !$('vmore').hidden) { $('vmore').hidden = true; loadV(false); }
+  });
+
+  var L = { kind: 'movie', cat: 0, data: null };
+  function loadLib() {
+    api('GET', '/api/library?kind=' + L.kind + '&cat=' + L.cat).then(function (d) {
+      L.data = d;
+      $('lcount').textContent = d.total;
+      $('lcats').innerHTML = '<button class="lchip' + (!L.cat ? ' on' : '') + '" data-c="0">' + tr('Tout') + '</button>' +
+        d.cats.filter(function (c) { return c.count; }).map(function (c) {
+          return '<button class="lchip' + (c.id === L.cat ? ' on' : '') + '" data-c="' + c.id + '">' + esc(c.name) + '<span class="n">' + c.count + '</span></button>';
+        }).join('');
+      $('lgrid').innerHTML = d.items.length ? d.items.map(posterCard).join('')
+        : '<div class="empty">' + tr('Rien ici pour l’instant. Ajoutez des titres depuis une fiche, bouton « Bibliothèque ».') + '</div>';
+    }).catch(function (e) { $('lgrid').innerHTML = '<div class="empty bad">' + esc(e.message) + '</div>'; });
+  }
+  $('lkind').onclick = function (e) {
+    var b = e.target.closest('[data-k]'); if (!b) return;
+    L.kind = b.getAttribute('data-k'); L.cat = 0;
+    Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+    loadLib();
+  };
+  $('lcats').onclick = function (e) { var b = e.target.closest('[data-c]'); if (!b) return; L.cat = Number(b.getAttribute('data-c')); loadLib(); };
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('.pc[data-id]'); if (!c) return;
+    openSheet(c.getAttribute('data-kind'), Number(c.getAttribute('data-id')));
+  });
+
+  /* ----- fiche ----- */
+  function mins(sec) { var m = Math.round((sec || 0) / 60); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; }
+  function closeSheet() { $('sheet').hidden = true; $('sheet').innerHTML = ''; }
+  $('sheet').onclick = function (e) { if (e.target === this) closeSheet(); };
+  /* qualité réelle d'un titre de la bibliothèque (définition du fichier, codecs) */
+  function qualityBadge(q) {
+    if (!q || !q.label) return '';
+    var info = [q.video, q.audio].filter(Boolean).join(' · ');
+    return '<span class="qb' + (q.tier >= 2160 ? ' uhd' : '') + '">' + esc(q.label) + '</span>' + (info ? '<span class="qi">' + esc(info) + '</span>' : '');
+  }
+  /* corriger le résumé depuis la fiche : il remplace celui du fournisseur et de TMDB (vide : retour à l'automatique) */
+  function editPlot(kind, m) {
+    var w = $('shplotw'); if (!w) return;
+    w.innerHTML = '<textarea class="sh-ta" id="shta" rows="6"></textarea>' +
+      '<div class="sh-pacts"><button class="pbtn" id="shpsave">' + tr('Enregistrer') + '</button>' +
+      '<button class="btn" id="shpcancel">' + tr('Annuler') + '</button>' +
+      (m.plot_manual ? '<button class="btn" id="shpauto" title="' + esc(tr('Celui du fournisseur, ou celui de TMDB en français')) + '">' + tr('Résumé automatique') + '</button>' : '') +
+      '<span class="sh-pmsg" id="shpmsg"></span></div>';
+    var ta = $('shta'); ta.value = m.plot || ''; ta.focus();
+    function send(v) {
+      $('shpmsg').textContent = tr('Enregistrement…');
+      api('POST', '/api/items/edit', { kind: m.edit_kind, id: m.id, plot: v })
+        .then(function () { openSheet(kind, m.id); })
+        .catch(function (e) { $('shpmsg').textContent = e.message; });
+    }
+    $('shpsave').onclick = function () { send(ta.value.trim()); };
+    $('shpcancel').onclick = function () { openSheet(kind, m.id); };
+    if ($('shpauto')) $('shpauto').onclick = function () { send(''); };
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); openSheet(kind, m.id); } });
+  }
+  function openSheet(kind, id) {
+    var box = $('sheet');
+    box.hidden = false; box.innerHTML = '<div class="sheet"><div class="sh-body" style="padding:40px">' + tr('Chargement…') + '</div></div>';
+    api('GET', kind === 'series' ? '/api/series/detail?id=' + id : '/api/movie?id=' + id).then(function (m) {
+      var meta = [m.year, m.genre, m.duration ? mins(m.duration) : '', m.rating ? '★ ' + String(m.rating).replace('.', LANG === 'en' ? '.' : ',') : '']
+        .filter(Boolean).join(' · ');
+      var p = m.progress, resume = p && !p.done && p.position > 30, people = m.people || [];
+      var acts = '';
+      if (kind === 'series') {
+        var r = m.resume;
+        acts += '<button class="pbtn" id="shplay">' + tr(r ? 'Reprendre S{s} · É{e}' : 'Regarder', r ? { s: r.season, e: r.episode } : {}) + '</button>';
+      } else {
+        acts += '<button class="pbtn" id="shplay">' + (resume ? tr('Reprendre') + ' · ' + mins(p.position) : tr('Regarder')) + '</button>' +
+          (resume ? '<button class="btn" id="shstart">' + tr('Depuis le début') + '</button>' : '');
+        if (m.versions && m.versions.length > 1) {
+          acts += '<select id="shver" aria-label="' + tr('Version') + '"><option value="">' + tr('Version automatique') + '</option>' +
+            m.versions.map(function (v) { return '<option value="' + v.id + '"' + (v.id === m.version_pref ? ' selected' : '') + '>' + esc(v.label) + '</option>'; }).join('') + '</select>';
+        }
+      }
+      if (m.trailer) acts += '<a class="btn" target="_blank" rel="noopener" href="' + esc(S.link('trailer?v=' + encodeURIComponent(m.trailer))) + '">' + tr('Bande-annonce') + '</a>';
+      if (m.downloadable && kind === 'movie') acts += '<button class="btn" id="shkeep" title="' + esc(tr('Le serveur le télécharge pendant que vous le regardez ; à la fin : le garder ou le supprimer')) + '">▶⤓ ' + tr('Regarder et garder') + '</button>';
+      if (m.downloadable) acts += '<span class="dlwrap"><button class="btn" id="shdl">⤓ ' + tr('Télécharger') + '</button><div class="pm-menu dlmenu" id="shdlm" hidden></div></span>';
+      var bg = m.backdrop ? 'background-image:url(\'' + esc(img(m.backdrop)) + '\')' : '';
+      box.innerHTML = '<div class="sheet"><button class="sh-close" aria-label="' + tr('Fermer') + '">✕</button>' +
+        '<div class="sh-hero" style="' + bg + '">' +
+        '<div class="sh-poster">' + (m.poster ? '<img src="' + esc(img(m.poster.replace(/([?&])w=\d+/, '$1w=400'))) + '" alt="">' : '') + '</div>' +
+        '<div class="sh-txt">' + (m.logo ? '<img class="sh-logo" src="' + esc(img(m.logo)) + '" alt="' + esc(m.name) + '">' : '<h2>' + esc(m.name) + '</h2>') +
+        (meta || m.quality || provBadge(m.src) ? '<div class="sh-meta">' +
+          (provBadge(m.src) ? provBadge(m.src, 'inl') + '<span>' + esc(PROV[m.src].name) + (meta ? ' · ' : '') + '</span>' : '') +
+          (meta ? '<span>' + esc(meta) + '</span>' : '') + vtagsHTML(m.vtags, 'inl') + qualityBadge(m.quality) + '</div>' : '') +
+        // le résumé, corrigeable ici (crayon) ; vide : un lien pour en écrire un
+        (m.edit_kind ? '<div class="sh-plotw" id="shplotw">' + (m.plot ? '<p class="sh-plot">' + esc(m.plot) + '</p>' : '') +
+          '<button class="sh-pedit' + (m.plot ? '' : ' add') + '" id="shpedit" title="' + esc(tr('Corriger le résumé')) + '">' +
+          (m.plot ? '✎' : '✎ ' + esc(tr('Écrire un résumé'))) + '</button></div>'
+          : (m.plot ? '<p class="sh-plot">' + esc(m.plot) + '</p>' : '')) +
+        (m.director || (m.cast && !people.length) ? '<div class="sh-cast">' + esc([m.director ? tr(kind === 'series' ? 'Création : {n}' : 'Réalisation : {n}', { n: m.director }) : '',
+          m.cast && !people.length ? tr('Avec : {n}', { n: m.cast }) : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
+        '<div class="sh-acts">' + acts + '</div>' +
+        ((m.others || []).length ? '<div class="sh-others"><span>' + tr('Aussi disponible') + '</span>' + m.others.map(function (o, i) {
+          var sub = [o.quality].concat(o.tags || []).filter(Boolean).join(' · ');
+          return '<button class="oth" data-o="' + i + '">' + esc(o.local ? tr('Médiathèque') : o.where) +
+            (o.bouquet ? '<em>' + esc(o.bouquet) + '</em>' : '') + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</button>';
+        }).join('') + '</div>' : '') +
+        '</div></div>' +
+        (people.length ? '<div class="sh-people"><h3>' + tr('Distribution') + '</h3><div class="pp-row">' + people.map(function (a) {
+          return '<div class="pp"><div class="ph">' + (a.photo ? '<img loading="lazy" src="' + esc(img(a.photo)) + '" alt="" onerror="this.remove()">' : '') +
+            '<span>' + esc(ini(a.name)) + '</span></div><b>' + esc(a.name) + '</b>' + (a.role ? '<small>' + esc(a.role) + '</small>' : '') + '</div>';
+        }).join('') + '</div></div>' : '') +
+        '<div class="sh-body" id="shbody"></div></div>';
+      box.querySelector('.sh-close').onclick = closeSheet;
+      if ($('shpedit')) $('shpedit').onclick = function () { editPlot(kind, m); };
+      if ($('shdl')) $('shdl').onclick = function (e) { e.stopPropagation(); dlMenu(kind, m); };
+      if ($('shkeep')) $('shkeep').onclick = function () { keepPlay({ kind: 'movie', id: m.id }, m.name, m.duration); };
+      Array.prototype.forEach.call(box.querySelectorAll('.oth'), function (b) {
+        b.onclick = function () { var o = m.others[Number(b.getAttribute('data-o'))]; openSheet(o.kind, o.id); };
+      });
+      if (kind === 'series') {
+        seasonsUI(m);
+        $('shplay').onclick = function () {
+          var r = m.resume, ep = null, sn = null;
+          (m.seasons || []).forEach(function (s) { s.episodes.forEach(function (e) {
+            if (!ep && (!r || (s.season === r.season && e.episode === r.episode))) { ep = e; sn = s.season; } }); });
+          if (ep) playEp(m, sn, ep, !!r);
+        };
+      } else {
+        var ver = function () { var v = $('shver'); return v && v.value ? v.value : ''; };
+        $('shplay').onclick = function () { playVod({ kind: 'movie', id: m.id, version: ver(), title: m.name, duration: m.duration, start: resume ? p.position : 0 }); };
+        if ($('shstart')) $('shstart').onclick = function () { playVod({ kind: 'movie', id: m.id, version: ver(), title: m.name, duration: m.duration, start: 0 }); };
+      }
+    }).catch(function (e) { box.innerHTML = '<div class="sheet"><div class="sh-body bad" style="padding:40px">' + esc(e.message) + '</div></div>'; });
+  }
+  function seasonsUI(m) {
+    var body = $('shbody'), seasons = m.seasons || [], cur = m.resume ? m.resume.season : (seasons[0] && seasons[0].season);
+    function draw() {
+      var s = seasons.filter(function (x) { return x.season === cur; })[0] || seasons[0];
+      body.innerHTML = '<div class="seasons">' + seasons.map(function (x) {
+        return '<button class="lchip' + (x.season === cur ? ' on' : '') + '" data-s="' + x.season + '">' + tr('Saison {n}', { n: x.season }) + '</button>';
+      }).join('') + '</div><div class="eps">' + (s ? s.episodes.map(function (e, i) {
+        var pg = e.progress;
+        return '<div class="ep" data-i="' + i + '"><span class="no">' + e.episode + '</span><div class="mid"><div class="t">' + esc(e.title) + '</div>' +
+          (e.plot ? '<div class="s">' + esc(e.plot) + '</div>' : '') + '</div>' +
+          (e.duration ? '<span class="muted">' + mins(e.duration) + '</span>' : '') +
+          (pg ? '<span class="pg"><i style="width:' + pg.pct + '%"></i></span>' : '') +
+          (m.downloadable ? '<button class="ek" data-k="' + i + '" title="' + esc(tr('Regarder et garder')) + '">▶⤓</button>' : '') + '</div>';
+      }).join('') : '') + '</div>';
+      body.querySelector('.seasons').onclick = function (e) { var b = e.target.closest('[data-s]'); if (b) { cur = Number(b.getAttribute('data-s')); draw(); } };
+      body.querySelector('.eps').onclick = function (e) {
+        var k = e.target.closest('[data-k]');
+        if (k && s) {
+          var ep = s.episodes[Number(k.getAttribute('data-k'))];
+          return keepPlay({ kind: 'episode', id: ep.id, series: m.id, ext: ep.ext },
+            m.name + ' · ' + tr('S{s} · É{e}', { s: s.season, e: ep.episode }) + (ep.title ? ' · ' + ep.title : ''), ep.duration);
+        }
+        var r = e.target.closest('[data-i]'); if (!r || !s) return;
+        playEp(m, s.season, s.episodes[Number(r.getAttribute('data-i'))], true);
+      };
+    }
+    draw();
+  }
+  function playEp(m, season, e, resume) {
+    var p = e.progress;
+    playVod({ kind: 'episode', id: e.id, series: m.id, ext: e.ext, duration: e.duration,
+      title: m.name + ' · ' + tr('S{s} · É{e}', { s: season, e: e.episode }) + (e.title ? ' · ' + e.title : ''),
+      start: resume && p && !p.done ? p.position : 0 });
+  }
+
+  /* ----- « Regarder et garder » : le serveur télécharge pendant la lecture ; à la fin, garder ou supprimer ----- */
+  function keepPlay(body, title, duration) {
+    closeSheet();
+    api('POST', '/api/keep', body).then(function (k) {
+      playVod({ kind: 'keep', id: k.job, title: title || k.title, duration: duration, start: k.start, keepJob: k.kept ? 0 : k.job });
+    }).catch(function (e) { alert(e.message); });
+  }
+  function keepAsk(job, title) {
+    var box = $('sheet');
+    box.innerHTML = '<div class="sheet keepask"><h2>' + esc(title) + '</h2><p class="muted">' + tr('Le garder sur le serveur ?') + '</p>' +
+      '<div class="ka"><button class="btn primary" data-v="keep">' + tr('Garder dans ma bibliothèque') + '</button>' +
+      '<button class="btn" data-v="discard">' + tr('Supprimer') + '</button>' +
+      '<button class="btn" data-v="later">' + tr('Plus tard') + '<small>' + tr('dans « À trier », effacé dans 30 jours') + '</small></button></div></div>';
+    box.hidden = false;
+    var done = false;
+    function pick(v) {
+      if (done) return; done = true;
+      api('POST', '/api/downloads/action', { id: job, action: v }).catch(function (e) { alert(e.message); });
+      closeSheet();
+      box.onclick = function (e) { if (e.target === this) closeSheet(); };
+    }
+    box.onclick = function (e) {
+      var b = e.target.closest('[data-v]');
+      if (b) return pick(b.getAttribute('data-v'));
+      if (e.target === box) pick('later');
+    };
+  }
+
+  /* ----- lecture plein écran d'un film ou d'un épisode ----- */
+  var pw = WebPlayer.create($('pmbox')), pItem = null, idleT;
+  function pmsg(t) { $('pmmsg').hidden = !t; $('pmmsg').textContent = t || ''; }
+  function saveProg(pos, dur) {
+    if (!pItem || !pos || pItem.kind === 'replay' || pItem.kind === 'live') return;     // pas de reprise pour un replay ni le direct
+    var b = { kind: pItem.kind, id: pItem.id, position: Math.floor(pos), duration: Math.floor(dur || pItem.duration || 0) };
+    if (pItem.kind === 'episode') b.series_id = pItem.series;
+    api('POST', '/api/progress', b).catch(function () {});
+  }
+  /* ----- langue et sous-titres : la liste vient du serveur (ffprobe) ; ffmpeg extrait la piste choisie ----- */
+  var LANGS = { fre: 'Français', fra: 'Français', fr: 'Français', eng: 'Anglais', en: 'Anglais', dut: 'Néerlandais', nld: 'Néerlandais', nl: 'Néerlandais',
+    ger: 'Allemand', deu: 'Allemand', de: 'Allemand', spa: 'Espagnol', es: 'Espagnol', ita: 'Italien', it: 'Italien', por: 'Portugais', pt: 'Portugais',
+    jpn: 'Japonais', ja: 'Japonais', kor: 'Coréen', chi: 'Chinois', zho: 'Chinois', ara: 'Arabe', rus: 'Russe', tur: 'Turc', pol: 'Polonais' };
+  function langName(t, n) {
+    var l = LANGS[t.lang] ? tr(LANGS[t.lang]) : (t.lang && t.lang !== 'und' ? t.lang.toUpperCase() : tr('Piste {n}', { n: n + 1 }));
+    return t.title && t.title.toLowerCase() !== (LANGS[t.lang] || '').toLowerCase() ? l + ' – ' + t.title : l;
+  }
+  function chanLabel(c) { return c >= 8 ? '7.1' : c >= 6 ? '5.1' : c === 2 ? tr('stéréo') : c === 1 ? 'mono' : ''; }
+  var pT = null;          // { tracks, d, a, s, key, poll, cues, track }
+  function subsStop() { if (pT) { clearInterval(pT.poll); pT.poll = null; pT.track = null; pT.added = 0; } }
+  function subsAttach(video) {
+    if (!pT || pT.s < 0 || !video || !video.addTextTrack) return;
+    var t = pT.tracks.subs[pT.s];
+    pT.track = video.addTextTrack('subtitles', langName(t, pT.s), t.lang || '');
+    pT.track.mode = 'showing'; pT.added = 0;
+    clearInterval(pT.poll);
+    var key = pT.key, pull = function () {
+      fetch(S.link('relay/subs?sk=' + key)).then(function (r) { return r.text(); }).then(function (txt) {
+        if (!pT || pT.key !== key || !pT.track) return;
+        var cues = parseVtt(txt);
+        for (var i = pT.added; i < cues.length; i++) {
+          try { pT.track.addCue(new VTTCue(cues[i][0], cues[i][1], cues[i][2])); } catch (e) { /* rien */ }
+        }
+        pT.added = cues.length;
+      }).catch(function () {});
+    };
+    pull(); pT.poll = setInterval(pull, 3000);
+  }
+  function vttTime(x) { var p = x.trim().split(':').map(parseFloat); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]; }
+  function parseVtt(txt) {
+    var out = [];
+    txt.replace(/\r/g, '').split(/\n\n+/).forEach(function (b) {
+      var lines = b.split('\n'), i = lines.findIndex(function (l) { return l.indexOf('-->') >= 0; });
+      if (i < 0) return;
+      var m = lines[i].split('-->');
+      var text = lines.slice(i + 1).join('\n').trim();
+      // seul l'italique, le gras et le souligné sont gardés
+      text = text.replace(/<(?!\/?[ibu]>)[^>]*>/g, '');
+      if (text) out.push([vttTime(m[0]), vttTime(m[1].trim().split(/\s/)[0]), text]);
+    });
+    // la dernière réplique peut être encore incomplète tant que le fichier grandit
+    return out;
+  }
+  function tracksMenu() {
+    var t = pT.tracks, h = '';
+    if (t.audio.length > 1) {
+      h += '<h4>' + tr('Langue') + '</h4>' + t.audio.map(function (a, i) {
+        return '<button data-a="' + i + '"' + (i === pT.a ? ' class="on"' : '') + '>' + esc(langName(a, i)) +
+          '<small>' + esc([String(a.codec || '').toUpperCase(), chanLabel(a.channels)].filter(Boolean).join(' ')) + '</small></button>';
+      }).join('');
+    }
+    h += '<h4>' + tr('Sous-titres') + '</h4><button data-s="-1"' + (pT.s < 0 ? ' class="on"' : '') + '>' + tr('Désactivés') + '</button>' +
+      t.subs.map(function (x, i) {
+        return '<button data-s="' + i + '"' + (i === pT.s ? ' class="on"' : '') + (x.text ? '' : ' disabled') + '>' + esc(langName(x, i)) +
+          '<small>' + esc(x.text ? (x.forced ? tr('forcés') : '') : tr('image, non pris en charge')) + '</small></button>';
+      }).join('');
+    $('pmtmenu').innerHTML = h;
+  }
+  $('pmtracks').onclick = function (e) {
+    e.stopPropagation();
+    var m = $('pmtmenu'); if (!pT) return;
+    if (m.hidden) { tracksMenu(); m.hidden = false; this.classList.add('on'); } else { m.hidden = true; this.classList.remove('on'); }
+  };
+  $('pmtmenu').onclick = function (e) {
+    e.stopPropagation();
+    var b = e.target.closest('button'); if (!b || b.disabled || !pT) return;
+    if (b.hasAttribute('data-a')) pT.a = Number(b.getAttribute('data-a'));
+    if (b.hasAttribute('data-s')) pT.s = Number(b.getAttribute('data-s'));
+    $('pmtmenu').hidden = true; $('pmtracks').classList.remove('on');
+    try { localStorage.setItem('luciole.web.tracks', JSON.stringify({ a: (pT.tracks.audio[pT.a] || {}).lang || '', s: pT.s >= 0 ? (pT.tracks.subs[pT.s] || {}).lang || '' : '' })); } catch (er) { /* rien */ }
+    vodLoad(pw.position());
+  };
+  document.addEventListener('click', function () { if (!$('pmtmenu').hidden) { $('pmtmenu').hidden = true; $('pmtracks').classList.remove('on'); } });
+  function vodLoad(start) {
+    var it = pItem, d = pT.d;
+    subsStop();
+    var custom = pT.a > 0 || pT.s >= 0;
+    pT.key = custom && pT.s >= 0 ? Math.random().toString(36).slice(2, 12) + Date.now().toString(36) : '';
+    var mp4 = d.mp4 + (pT.a > 0 ? '&audio=' + pT.a : '') + (pT.s >= 0 ? '&sub=' + pT.s + '&sk=' + pT.key : '');
+    pmsg(tr('Connexion…'));
+    seekWant = null;
+    pw.load({ direct: d.direct, mp4: mp4, type: d.type, forceMp4: custom, live: false, ffmpeg: d.ffmpeg, token: token, start: start || 0,
+      duration: it.duration || d.duration || 0, controls: false,
+      onState: function (t) { pmsg(t ? tr(t) : ''); $('pmmode').textContent = pwMode(); },
+      onFail: function (t) { pmsg(tr(t)); }, onTime: saveProg, onVideo: subsAttach });
+  }
+  function playVod(it) {
+    if (playing) stop();
+    pItem = it;
+    $('pmodal').hidden = false; $('pmtitle').textContent = it.title; $('pmmode').textContent = '';
+    pmsg(tr('Connexion…'));
+    var q = 'kind=' + it.kind + '&id=' + it.id + (it.series ? '&series=' + it.series : '') + (it.ext ? '&ext=' + encodeURIComponent(it.ext) : '') +
+      (it.version ? '&version=' + it.version : '') + (it.extra || '');
+    $('pmtracks').hidden = true; $('pmtmenu').hidden = true; $('pmctl').hidden = it.kind === 'live';
+    api('GET', '/api/webplay?' + q).then(function (d) {
+      if (pItem !== it) return;
+      var t = d.tracks || { audio: [], subs: [] };
+      if (!it.duration && t.duration) it.duration = t.duration;     // durée lue par ffprobe quand le fournisseur ne la donne pas
+      pT = { tracks: t, d: d, a: 0, s: -1, key: '' };
+      // la dernière langue et les derniers sous-titres choisis reviennent d'eux-mêmes s'ils existent
+      var pref = {}; try { pref = JSON.parse(localStorage.getItem('luciole.web.tracks')) || {}; } catch (e) { /* rien */ }
+      if (pref.a) t.audio.forEach(function (a, i) { if (a.lang === pref.a && pT.a === 0 && i > 0 && t.audio[0].lang !== pref.a) pT.a = i; });
+      if (pref.s) t.subs.forEach(function (x, i) { if (x.lang === pref.s && x.text && pT.s < 0) pT.s = i; });
+      $('pmtracks').hidden = !(t.audio.length > 1 || t.subs.length);
+      vodLoad(it.start || 0);
+    }).catch(function (e) { pmsg(e.message); });
+  }
+  function pwMode() {
+    var P = WebPlayer.prefs();
+    return { html5: 'HTML5', videojs: 'Video.js', artplayer: 'ArtPlayer' }[P.player] || '';
+  }
+  /* ----- barre de lecture : position sur toute la durée, et saut à n'importe quel moment.
+     Fichier lu tel quel : le navigateur saute lui-même. Copie par ffmpeg : on relance avec ss (même langue et sous-titres). ----- */
+  var seekWant = null, seekT = null;
+  function hms(t) {
+    t = Math.max(0, Math.floor(t || 0));
+    var h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s2 = t % 60;
+    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s2 < 10 ? '0' : '') + s2;
+  }
+  function vodDur() { return (pItem && (pItem.duration || (pT && pT.d && pT.d.duration))) || pw.duration() || 0; }
+  function seekTo(t) {
+    if (!pItem || pItem.kind === 'live' || !pT) return;
+    var dur = vodDur();
+    t = Math.max(0, dur ? Math.min(t, dur - 5) : t);
+    if (pw.seek(t)) { seekWant = null; ctlDraw(); return; }
+    // copie par ffmpeg : on attend que les appuis s'arrêtent avant de relancer, pour ne pas ouvrir dix flux
+    seekWant = t; ctlDraw();
+    clearTimeout(seekT);
+    seekT = setTimeout(function () { if (seekWant === null || !pItem) return; saveProg(seekWant, dur); vodLoad(seekWant); }, 700);
+  }
+  function seekBy(d) { seekTo((seekWant !== null ? seekWant : pw.position()) + d); }
+  function ctlDraw() {
+    if (!pItem || $('pmctl').hidden) return;
+    var dur = vodDur(), pos = seekWant !== null ? seekWant : pw.position();
+    $('pmtc').textContent = hms(pos); $('pmtd').textContent = dur ? hms(dur) : '–:––';
+    var pc = dur ? Math.min(100, pos / dur * 100) : 0;
+    $('pmfill').style.width = pc + '%'; $('pmknob').style.left = pc + '%';
+    $('pmseek').classList.toggle('off', !dur);
+    $('pmpp').innerHTML = S.svg(pw.paused() ? 'play' : 'pause');
+    var v = pw.video(); $('pmvol').innerHTML = S.svg(v && v.muted ? 'mute' : 'volume');
+  }
+  setInterval(ctlDraw, 500);
+  function seekFrac(e) { var r = $('pmseek').getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); }
+  $('pmseek').onclick = function (e) { var dur = vodDur(); if (dur) seekTo(seekFrac(e) * dur); };
+  $('pmseek').onmousemove = function (e) {
+    var dur = vodDur(), tip = $('pmtip'); if (!dur) { tip.hidden = true; return; }
+    var f = seekFrac(e); tip.hidden = false; tip.textContent = hms(f * dur); tip.style.left = f * 100 + '%';
+  };
+  $('pmseek').onmouseleave = function () { $('pmtip').hidden = true; };
+  $('pmb10').onclick = function () { seekBy(-10); };
+  $('pmf30').onclick = function () { seekBy(30); };
+  $('pmpp').onclick = function () { pw.toggle(); setTimeout(ctlDraw, 50); };
+  $('pmvol').onclick = function () { var v = pw.video(); if (v) { v.muted = !v.muted; ctlDraw(); } };
+  $('pmfs').innerHTML = S.svg('fullscreen');
+  $('pmfs').onclick = function () {
+    if (document.fullscreenElement) document.exitFullscreen(); else if ($('pmodal').requestFullscreen) $('pmodal').requestFullscreen();
+  };
+  $('pmbox').addEventListener('click', function (e) { if (e.target.tagName === 'VIDEO' && !$('pmctl').hidden) { pw.toggle(); setTimeout(ctlDraw, 50); } });
+  document.addEventListener('keydown', function (e) {
+    if ($('pmodal').hidden || $('pmctl').hidden || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
+    if (e.key === 'ArrowLeft') { seekBy(-10); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { seekBy(30); e.preventDefault(); }
+    else if (e.key === ' ' || e.key === 'k') { pw.toggle(); setTimeout(ctlDraw, 50); e.preventDefault(); }
+    else if (e.key === 'f') $('pmfs').click();
+    else if (e.key === 'm') $('pmvol').click();
+  });
+  function closePlayer() {
+    var kj = pItem && pItem.keepJob ? pItem : null;
+    if (kj) setTimeout(function () { keepAsk(kj.keepJob, kj.title); }, 50);
+    if (pItem) saveProg(pw.position(), pw.duration());
+    pw.stop(); pItem = null; pmsg(''); subsStop(); pT = null; $('pmtmenu').hidden = true; seekWant = null; clearTimeout(seekT);
+    $('pmodal').hidden = true;
+    api('POST', '/relay/stop', {}).catch(function () {});
+  }
+  $('pmclose').innerHTML = S.svg('back');
+  $('pmclose').onclick = closePlayer;
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!$('pmodal').hidden && !document.fullscreenElement) closePlayer();
+    else if (!$('sheet').hidden) closeSheet();
+  });
+  $('pmodal').addEventListener('mousemove', function () {
+    var m = this; m.classList.remove('idle'); clearTimeout(idleT);
+    idleT = setTimeout(function () { if (!pw.paused()) m.classList.add('idle'); }, 2500);      // en pause, la barre reste
+  });
+
+  /* ----- recherche (barre du haut) : chaînes, films et séries ensemble (remix 92) ----- */
+  var st, SR = { q: '', f: 'all', back: '', req: 0, data: null };
+  $('gq').oninput = function () {
+    clearTimeout(st);
+    var q = this.value.trim();
+    st = setTimeout(function () {
+      if (q.length < 2) {
+        if (SR.q) { SR.q = ''; if (location.hash === '#recherche') location.hash = SR.back || ''; }
+        return;
+      }
+      SR.q = q;
+      if (location.hash !== '#recherche') { SR.back = location.hash; location.hash = '#recherche'; return; }
+      srLoad();
+    }, 280);
+  };
+  $('gq').addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && this.value) { e.stopPropagation(); this.value = ''; this.oninput(); }
+  });
+  function srDraw() {
+    var d = SR.data; if (!d) return;
+    d.progs = d.progs || [];
+    var n = { live: d.live.length, progs: d.progs.length, vod: d.vod.length, series: d.series.length };
+    ['live', 'progs', 'vod', 'series'].forEach(function (k) {
+      var sec = $('sr-' + k), on = SR.f === 'all' || SR.f === k;
+      sec.hidden = !on || !n[k];
+      sec.querySelector('.badge-n').textContent = n[k];
+      if (k === 'live') cards(sec.querySelector('.rcards'), d.live, '');
+      else if (k === 'progs') sec.querySelector('.srp').innerHTML = d.progs.map(srProg).join('');
+      else sec.querySelector('.pgrid').innerHTML = d[k].map(posterCard).join('');
+      $('sr-chips').querySelector('[data-f="' + k + '"] b').textContent = n[k];
+    });
+    [].forEach.call($('sr-chips').children, function (b) { b.classList.toggle('on', b.getAttribute('data-f') === SR.f); });
+    var none = SR.f === 'all' ? !(n.live + n.progs + n.vod + n.series) : !n[SR.f];
+    $('sr-none').hidden = !none;
+    $('sr-none').textContent = tr('Rien trouvé pour « {q} ».', { q: SR.q });
+  }
+  // un programme du guide : quand, sur quelle chaîne ; un clic ouvre sa fiche (regarder, replay, enregistrer)
+  function srWhen(p) {
+    var d = new Date(p.start * 1000), t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    var days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - t0) / 86400000);
+    var day = days === 0 ? tr('Aujourd’hui') : days === 1 ? tr('Demain') : days === -1 ? tr('Hier')
+      : d.toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' });
+    return day + ' · ' + hm(p.start) + ' – ' + hm(p.stop);
+  }
+  function srProg(p, i) {
+    var badge = p.state === 'now' ? '<span class="sp-b now"><span class="live-dot"></span>' + tr('EN COURS') + '</span>'
+      : p.state === 'past' ? '<span class="sp-b">' + tr('REPLAY') + '</span>' : '';
+    return '<button class="sp" data-p="' + i + '">' +
+      (p.image ? '<img class="sp-img" src="' + esc(img(p.image)) + '" alt="" loading="lazy" onerror="this.remove()">' : logo(p.channel, 'sp-img lgonly')) +
+      '<span class="sp-t"><b>' + esc(p.title || tr('Sans titre')) + '</b>' +
+      '<small>' + badge + esc(srWhen(p)) + (p.categ ? ' · ' + esc(p.categ) : '') + '</small>' +
+      '<small class="sp-ch">' + esc(p.channel.name) + '</small></span></button>';
+  }
+  $('sr-progs').onclick = function (e) {
+    var b = e.target.closest('[data-p]'); if (!b || !SR.data) return;
+    var p = SR.data.progs[Number(b.getAttribute('data-p'))];
+    gdSheet(p.channel, p);
+  };
+  function srLoad() {
+    var q = SR.q, my = ++SR.req;
+    $('sr-title').textContent = tr('Résultats pour « {q} »', { q: q });
+    document.title = 'Luciole – ' + tr('Recherche');
+    return api('GET', '/api/search?q=' + encodeURIComponent(q)).then(function (d) {
+      if (my !== SR.req) return;
+      SR.data = d; srDraw();
+    }).catch(function (e) { if (my === SR.req) { $('sr-none').hidden = false; $('sr-none').textContent = e.message; } });
+  }
+  $('sr-chips').onclick = function (e) {
+    var b = e.target.closest('[data-f]'); if (!b) return;
+    SR.f = b.getAttribute('data-f'); srDraw();
+  };
+
+  /* ================= guide TV en grille : chaînes en lignes, heures en colonnes ================= */
+  var G = { cat: null, day: null, data: null, marks: {}, px: 4 };          // px : pixels par minute
+  function gdDayStart(off) { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off); return d.getTime() / 1000; }
+  function gdInit() {
+    if (G.cat === null) {
+      try { G.cat = localStorage.getItem('luciole.web.guidecat'); } catch (e) {}
+    }
+    return api('GET', '/api/categories?kind=live').then(function (d) {
+      var list = [{ id: 'fav', name: tr('Favoris') }, { id: 'all', name: tr('Toutes les chaînes') }, { id: 'replay', name: tr('Avec replay') }].concat(d);
+      if (!G.cat || !list.some(function (c) { return String(c.id) === G.cat; })) {
+        var bq = d.filter(function (c) { return String(c.id).charAt(0) === 'b'; })[0];          // un bouquet à vous d'abord
+        G.cat = String(bq ? bq.id : 'all');
+      }
+      $('gdcat').innerHTML = list.map(function (c) { return '<option value="' + esc(c.id) + '"' + (String(c.id) === G.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+    });
+  }
+  $('gdcat').onchange = function () { G.cat = this.value; try { localStorage.setItem('luciole.web.guidecat', G.cat); } catch (e) {} gdLoad(true); };
+  function gdDays() {
+    var out = [];
+    for (var off = -1; off <= 6; off++) {
+      var t = gdDayStart(off), k = t * 1000;
+      out.push('<button data-day="' + off + '"' + (off === G.day ? ' class="on"' : '') + '>' +
+        (off === 0 ? tr('Aujourd’hui') : off === 1 ? tr('Demain') : dayName(k)) + '</button>');
+    }
+    $('gddays').innerHTML = out.join('');
+  }
+  $('gddays').onclick = function (e) { var b = e.target.closest('[data-day]'); if (b) { G.day = Number(b.getAttribute('data-day')); gdDays(); gdLoad(false); } };
+  $('gdnow').onclick = function () { if (G.day !== 0) { G.day = 0; gdDays(); gdLoad(true); } else gdScrollNow(); };
+  function gdLoad(toNow) {
+    var start = gdDayStart(G.day), q = '/api/guide?cat=' + encodeURIComponent(G.cat) + '&hours=8&limit=150&start=';
+    $('gdgrid').innerHTML = '<div class="gd-empty">' + tr('Chargement…') + '</div>';
+    // une journée = trois tranches de 8 h, réunies par chaîne
+    Promise.all([api('GET', q + start), api('GET', q + (start + 28800)), api('GET', q + (start + 57600)), api('GET', '/api/recordings/marks').catch(function () { return {}; })])
+      .then(function (r) {
+        var chans = r[0].channels;
+        chans.forEach(function (c, i) {
+          var seen = {}, all = [];
+          [r[0], r[1], r[2]].forEach(function (part) {
+            ((part.channels[i] || {}).programmes || []).forEach(function (p) { if (!seen[p.start]) { seen[p.start] = 1; all.push(p); } });
+          });
+          c.programmes = all.sort(function (a, b) { return a.start - b.start; });
+        });
+        G.data = { start: start, now: r[0].now, channels: chans }; G.marks = (r[3] && r[3].marks) || {};
+        gdDraw();
+        if (toNow || G.day === 0) gdScrollNow(); else $('gdwrap').scrollLeft = 18 * 60 * G.px - 40;     // un autre jour : la soirée
+      }).catch(function (e) { $('gdgrid').innerHTML = '<div class="gd-empty bad">' + esc(e.message) + '</div>'; });
+  }
+  function gdDraw() {
+    var d = G.data, W = 24 * 60 * G.px, t0 = d.start, nowT = Date.now() / 1000;
+    if (!d.channels.length) { $('gdgrid').innerHTML = '<div class="gd-empty">' + tr('Aucune chaîne dans cette catégorie.') + '</div>'; return; }
+    var ticks = '';
+    for (var m = 0; m < 24 * 60; m += 30) ticks += '<span style="left:' + (m * G.px) + 'px">' + hm(t0 + m * 60) + '</span>';
+    var rows = d.channels.map(function (c, ci) {
+      var ps = c.programmes.map(function (p, pi) {
+        var a = Math.max(p.start, t0), b = Math.min(p.stop, t0 + 86400);
+        if (b <= a) return '';
+        var left = (a - t0) / 60 * G.px, w = Math.max(6, (b - a) / 60 * G.px - 4);
+        var cls = p.stop <= nowT ? ' past' : p.start <= nowT ? ' air' : '';
+        if (G.marks[c.id + ':' + p.start]) cls += ' mk';
+        return '<button class="gd-p' + cls + '" data-c="' + ci + '" data-p="' + pi + '" style="left:' + left + 'px;width:' + w + 'px" title="' +
+          esc(hm(p.start) + '–' + hm(p.stop) + ' · ' + (p.title || '')) + '"><b>' + esc(p.title || tr('Sans titre')) + '</b>' +
+          (w > 90 ? '<small>' + hm(p.start) + ' – ' + hm(p.stop) + (p.categ ? ' · ' + esc(p.categ) : '') + '</small>' : '') + '</button>';
+      }).join('');
+      return '<div class="gd-row"><div class="gd-ch" data-ch="' + ci + '" title="' + esc(tr('Regarder')) + '"><span class="lg">' + (c.logo ? '<img src="' + esc(img(c.logo)) + '" alt="" loading="lazy">' : '') + '</span>' +
+        '<span class="nm">' + esc(c.name) + '<small>' + esc(String(c.num || '')) + '</small></span></div><div class="gd-line" style="width:' + W + 'px">' + ps + '</div></div>';
+    }).join('');
+    var CHW = window.matchMedia('(max-width: 700px)').matches ? 120 : 210;     // colonne des chaînes (téléphone : plus étroite)
+    var nowLine = nowT > t0 && nowT < t0 + 86400 ? '<div class="gd-now" style="left:' + (CHW + (nowT - t0) / 60 * G.px) + 'px"></div>' : '';
+    $('gdgrid').style.width = (CHW + W) + 'px';
+    $('gdgrid').innerHTML = '<div class="gd-head"><div class="gd-corner"></div><div class="gd-ticks" style="width:' + W + 'px">' + ticks + '</div></div>' + rows + nowLine;
+  }
+  function gdScrollNow() {
+    if (!G.data) return;
+    $('gdwrap').scrollLeft = Math.max(0, (Date.now() / 1000 - G.data.start) / 60 * G.px - 120);
+  }
+  setInterval(function () {
+    if ($('v-guide').hidden || !G.data || G.day !== 0 || document.hidden) return;
+    var w = $('gdwrap'), x = w.scrollLeft, y = w.scrollTop;
+    G.ticks = (G.ticks || 0) + 1;
+    if (G.ticks % 20 === 0 && $('sheet').hidden) {           // toutes les 20 min : guide et enregistrements programmés relus
+      gdLoad(false); setTimeout(function () { w.scrollLeft = x; w.scrollTop = y; }, 1500); return;
+    }
+    gdDraw(); w.scrollLeft = x; w.scrollTop = y;
+  }, 60000);
+  $('gdgrid').onclick = function (e) {
+    var ch = e.target.closest('[data-ch]');
+    if (ch) { var c0 = G.data.channels[+ch.getAttribute('data-ch')]; return openLive({ play: c0 }); }
+    var b = e.target.closest('.gd-p'); if (!b) return;
+    var c = G.data.channels[+b.getAttribute('data-c')], p = c.programmes[+b.getAttribute('data-p')];
+    gdSheet(c, p);
+  };
+  /* flèches des rangées d'affiches : visibles seulement s'il reste des affiches de ce côté */
+  function prowArrows(row) {
+    var w = row.parentNode, l = w.querySelector('.prow-a.l'), r = w.querySelector('.prow-a.r');
+    function upd() { l.hidden = row.scrollLeft <= 4; r.hidden = row.scrollLeft + row.clientWidth >= row.scrollWidth - 4; }
+    if (!row._arrows) {
+      row._arrows = true;
+      row.addEventListener('scroll', upd, { passive: true });
+      window.addEventListener('resize', upd);
+      [l, r].forEach(function (b) { b.onclick = function () { row.scrollLeft += Number(b.getAttribute('data-dir')) * row.clientWidth * 0.85; }; });
+    }
+    upd();
+  }
+  function el(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
+  // image du guide demandée en grand (le serveur ne l'agrandit jamais au-delà de sa taille d'origine)
+  function big(u) { return String(u || '').replace(/([?&])w=\d+/, '$1w=1280'); }
+  // image trop petite pour toute la largeur de la fiche : vignette nette à côté du titre plutôt qu'un bandeau flou
+  function fitImg(sheet, im) {
+    // aussi une affiche en hauteur (guide du grabber sans photo de l'émission) : entière, en vignette
+    function chk() {
+      if (im.naturalWidth && (im.naturalWidth < 640 || im.naturalHeight > im.naturalWidth)) sheet.classList.add('small');
+      else sheet.classList.remove('small');
+    }
+    if (im.complete) chk(); else im.addEventListener('load', chk);
+  }
+  function gdSheet(ch, p) {
+    var t = Date.now() / 1000, past = p.stop <= t, air = p.start <= t && !past, mk = G.marks[ch.id + ':' + p.start];
+    var box = $('sheet'), acts = '';
+    if (air) acts += '<button class="pbtn" data-g="watch">▶ ' + tr('Regarder') + '</button>';
+    if (air && ch.archive) acts += '<button class="btn" data-g="start">↺ ' + tr('Depuis le début') + '</button>';
+    if (past && ch.archive) acts += '<button class="pbtn" data-g="replay">▶ ' + tr('Regarder en replay') + '</button>';
+    if (mk) acts += '<span class="lv">● ' + tr('Programmé') + '</span>';
+    else if (!past) {
+      acts += '<button class="btn" data-g="rec" data-mode="direct">● ' + trRec() + '</button>';
+      if (ch.archive) acts += '<button class="btn" data-g="rec" data-mode="replay" title="' + esc(tr('L’abonnement reste libre pendant l’émission')) + '">⤓ ' + tr('Après la diffusion') + '</button>';
+    } else if (ch.archive) acts += '<button class="btn" data-g="rec" data-mode="replay">⤓ ' + tr('Récupérer') + '</button>';
+    box.innerHTML = '<div class="sheet gd-sheet" style="width:min(720px,100%)"><button class="sh-close" aria-label="' + esc(tr('Fermer')) + '">✕</button>' +
+      (p.image ? '<img class="gd-img" src="' + esc(img(big(p.image))) + '" alt="">' : '') +
+      '<div class="gd-body"><div class="muted">' + esc(ch.name) + ' · ' + esc(new Date(p.start * 1000).toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' })) +
+      ' · ' + hm(p.start) + ' – ' + hm(p.stop) + (p.categ ? ' · ' + esc(p.categ) : '') + '</div>' +
+      '<h2>' + esc(p.title || tr('Sans titre')) + '</h2><div class="gd-card" hidden></div>' +
+      (p.desc ? '<p class="muted gd-desc" style="margin:0">' + esc(p.desc) + '</p>' : '<p class="muted gd-desc" style="margin:0"></p>') +
+      '<div class="gd-acts">' + acts + '</div></div></div>';
+    box.hidden = false;
+    // fiche TMDB (films, séries) ou TheTVDB (émissions), quand le titre est reconnu à l'identique
+    var sheetEl = box.firstChild;
+    if (sheetEl.querySelector('.gd-img')) fitImg(sheetEl, sheetEl.querySelector('.gd-img'));
+    api('GET', '/api/epg/info?title=' + encodeURIComponent(p.title || '') + '&categ=' + encodeURIComponent(p.categ || '') +
+        '&desc=' + encodeURIComponent((p.desc || '').slice(0, 300))).then(function (c) {
+      if (!c || !c.found || box.firstChild !== sheetEl) return;
+      // un fond TMDB en HD passe avant la petite image du guide du fournisseur (remix 119)
+      var gi = sheetEl.querySelector('.gd-img');
+      if (c.backdrop) {
+        var nb = el('<img class="gd-img" src="' + esc(img(c.backdrop)) + '" alt="">');
+        nb.onload = function () { if (gi && gi.parentNode) gi.parentNode.removeChild(gi); sheetEl.classList.remove('small'); nb.hidden = false; fitImg(sheetEl, nb); };
+        nb.hidden = true; sheetEl.insertBefore(nb, sheetEl.children[1]);
+      } else if (!gi && c.poster) {
+        sheetEl.insertBefore(el('<img class="gd-img" src="' + esc(img(c.poster)) + '" alt="">'), sheetEl.children[1]);
+        fitImg(sheetEl, sheetEl.querySelector('.gd-img'));
+      }
+      var facts = [c.year, (c.genres || []).join(', '), c.rating ? '★ ' + c.rating : ''].filter(Boolean).join(' · ');
+      var who = c.director ? tr(c.kind === 'movie' ? 'Réalisation : {n}' : 'Création : {n}', { n: c.director }) : '';
+      var gc = sheetEl.querySelector('.gd-card');
+      gc.innerHTML = (c.poster ? '<img src="' + esc(img(c.poster)) + '" alt="">' : '') + '<div>' +
+        (facts ? '<b>' + esc(facts) + '</b>' : '') +
+        (c.cast && c.cast.length ? '<div>' + esc(tr('Avec {n}', { n: c.cast.slice(0, 5).join(', ') })) + '</div>' : '') +
+        (who ? '<div>' + esc(who) + '</div>' : '') +
+        '<small>' + esc(c.source === 'tvdb' ? 'TheTVDB' : (c.source === 'tmdb+tvdb' ? 'TMDB · TheTVDB' : 'TMDB')) + '</small></div>';
+      gc.hidden = false;
+      var d = sheetEl.querySelector('.gd-desc'), mine = (p.desc || '').trim();
+      if (c.overview && !mine) d.textContent = c.overview;
+      else if (c.overview && mine.length < 160 && c.overview.indexOf(mine.slice(0, 40)) < 0) {
+        d.appendChild(el('<span class="gd-more">' + esc(c.overview) + '</span>'));
+      }
+    }).catch(function () {});
+    box.querySelector('.sh-close').onclick = closeSheet;
+    box.onclick = function (e) { if (e.target === box) closeSheet(); };
+    box.querySelector('.gd-acts').onclick = function (e) {
+      var b = e.target.closest('[data-g]'); if (!b) return;
+      var g = b.getAttribute('data-g');
+      if (g === 'watch') { closeSheet(); return openLive({ play: ch }); }
+      if (g === 'start' || g === 'replay') {
+        closeSheet();
+        return playVod({ kind: 'replay', id: ch.id, title: ch.name + ' · ' + (p.title || '') + ' · ' + hm(p.start),
+                         extra: '&start=' + p.start + '&stop=' + p.stop, duration: p.stop - p.start });
+      }
+      if (g === 'rec') {
+        b.disabled = true;
+        var mode = b.getAttribute('data-mode'), nowRec = air && mode === 'direct';
+        if (nowRec && playing && playing.id === ch.id) { wp.stop(); }
+        api('POST', '/api/recordings/add', { chan: ch.id, start: p.start, stop: p.stop, title: p.title, mode: mode, now: nowRec ? 1 : 0 }).then(function (d) {
+          G.marks[ch.id + ':' + p.start] = 1;
+          box.querySelector('.gd-acts').innerHTML = '<span class="lv">● ' + tr(d.live ? 'Enregistrement en cours' : past ? (d.already ? 'Déjà demandé' : 'Récupération lancée') :
+            mode === 'replay' ? 'Programmé · après la diffusion' : 'Programmé · en direct') + '</span>';
+          if (!$('v-guide').hidden) { var x = $('gdwrap').scrollLeft, y = $('gdwrap').scrollTop; gdDraw(); $('gdwrap').scrollLeft = x; $('gdwrap').scrollTop = y; }
+        }).catch(function (er) { b.disabled = false; alert(er.message); });
+      }
+    };
+  }
+  function gdRoute() {
+    if (G.day === null) G.day = 0;
+    gdDays();
+    gdInit().then(function () { gdLoad(true); }).catch(function (e) { $('gdgrid').innerHTML = '<div class="gd-empty bad">' + esc(e.message) + '</div>'; });
+  }
+  /* ================= vues ================= */
+  var pending = null;
+  function openLive(o) { pending = o || null; if (location.hash === '#live') route(); else location.hash = '#live'; }
+  function route() {
+    var h = location.hash.replace('#', '');
+    var live = h === 'live' || h === 'fav' || h === 'replay', vod = h === 'films' || h === 'series', lib = h === 'lib', dl = h === 'dl', rec = h === 'rec', gd = h === 'guide';
+    var sr = h === 'recherche' && !!SR.q;
+    if (h === 'recherche' && !SR.q) { location.hash = ''; return; }
+    if (!sr && h !== 'recherche' && SR.q) { SR.q = ''; $('gq').value = ''; }    // on quitte la recherche : la barre se vide
+    $('v-dash').hidden = live || vod || lib || dl || rec || gd || sr; $('v-live').hidden = !live; $('v-vod').hidden = !vod; $('v-lib').hidden = !lib;
+    $('v-dl').hidden = !dl; $('v-rec').hidden = !rec; $('v-guide').hidden = !gd; $('v-search').hidden = !sr;
+    if (sr) { if (playing) stop(); clearInterval(dlTimer); return srLoad(); }
+    if (gd) { document.title = 'Luciole – ' + tr('Guide TV'); if (playing) stop(); clearInterval(dlTimer); return gdRoute(); }
+    clearInterval(dlTimer);
+    if (dl) { document.title = 'Luciole – ' + tr('Téléchargements'); if (playing) stop(); loadDl(); dlTimer = setInterval(loadDl, 3000); return; }
+    if (rec) { document.title = 'Luciole – ' + tr('Enregistrements'); if (playing) stop(); loadRec(); return; }
+    document.title = 'Luciole – ' + tr(live ? 'TV en direct' : vod ? (h === 'films' ? 'Films' : 'Séries') : lib ? 'Bibliothèque' : 'Tableau de bord');
+    if (!live && playing) stop();
+    if (vod) return vodRoute(h === 'films' ? 'vod' : 'series');
+    if (lib) return loadLib();
+    if (!live) { loadDash(); return; }
+    if (h === 'fav') cat = 'fav';
+    if (h === 'replay') cat = 'replay';      // l'entrée Replay : les chaînes avec replay, puis « Replay » sur l'une d'elles
+    var go = function () {
+      if (searchQ) doSearch(searchQ);
+      else loadChans().then(function () {
+        if (pending && pending.play) { var c = byId(pending.play.id) || pending.play; pending = null; play(c); }
+      });
+    };
+    // première ouverture du Direct : le bouquet choisi sur le serveur (Réglages › Serveur › Accueil) — remix 118
+    var first = function () {
+      if (h === 'fav' || h === 'replay') return Promise.resolve();
+      return api('GET', '/api/home/prefs').then(function (p) {
+        var v = p.live_start || 'cats', last = null;
+        try { last = localStorage.getItem('luciole.web.livecat'); } catch (e) { /* rien */ }
+        if (v === 'last') v = last || 'all';
+        if (v === 'cats') v = 'all';
+        var c = cats.filter(function (x) { return String(x.id) === String(v); })[0];
+        if (c && !c.locked) { cat = String(c.id); renderCats(); }
+      }).catch(function () {});
+    };
+    if (!liveReady) { liveReady = true; loadCats().then(first).then(go).catch(go); } else { renderCats(); go(); }
+  }
+  window.addEventListener('hashchange', route);
+
+  api('GET', '/api/status').then(function (s) {
+    if (s.setup) { location.replace('assistant' + location.search); return; }   // première installation : l'assistant
+    (s.providers || []).forEach(function (p) { providers[p.src] = p; });
+    catalog(s);
+    route();
+  }).catch(function () { route(); });
+  api('GET', '/api/providers').then(function (d) { subs(d.providers); }).catch(function () {});
+  api('GET', '/api/tv').then(tvCard).catch(function () {});
+  api('GET', '/api/library?cat=-1').then(libCard).catch(function () {});
+
+  $('pref-theme').value = (document.documentElement.className.match(/theme-(\w+)/) || [0, 'luciole'])[1];
+  if (!$('pref-theme').value) $('pref-theme').value = 'luciole';
   $('pref-theme').onchange = function () {
     document.documentElement.className = 'theme-' + this.value;
     try { localStorage.setItem('luciole.web.theme', JSON.stringify(this.value)); } catch (e) { /* navigation privée */ }
+    if (logoTint) location.reload();          // les logos suivent la nouvelle couleur
+  };
+  $('pref-logos').value = logoTint ? '1' : '0';
+  $('pref-logos').onchange = function () {
+    try { localStorage.setItem('luciole.web.logoTint', JSON.stringify(this.value === '1')); } catch (e) { /* navigation privée */ }
+    location.reload();
   };
   $('pref-lang').value = LANG;
   $('pref-lang').onchange = function () {
     try { localStorage.setItem('luciole.web.lang', JSON.stringify(this.value)); } catch (e) { /* navigation privée */ }
     location.reload();
   };
+  /* ================= télécommande par le serveur (domotique…) =================
+     La page se signale au serveur, dit ce qu'elle lit et attend des ordres (longue requête). */
+  var RM = { id: '', last: '', fails: 0 };
+  try { RM.id = JSON.parse(localStorage.getItem('luciole.web.remoteId') || '""'); } catch (e) { RM.id = ''; }
+  if (!RM.id) {
+    RM.id = 'web-' + Math.random().toString(36).slice(2, 10);
+    try { localStorage.setItem('luciole.web.remoteId', JSON.stringify(RM.id)); } catch (e) { /* navigation privée */ }
+  }
+  function rmName() {
+    var ua = navigator.userAgent, b = /Firefox\//.test(ua) ? 'Firefox' : /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : tr('navigateur');
+    var os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
+    return tr('Page web') + ' · ' + b + (os ? ' (' + os + ')' : '');
+  }
+  function rmReport(force) {
+    var st = 'idle', media = null;
+    if (pItem) {
+      st = pw.paused() ? 'paused' : 'playing';
+      media = { kind: pItem.kind === 'keep' ? 'movie' : pItem.kind, id: pItem.id, title: pItem.title };
+      if (pItem.series) media.series = pItem.series;
+      if (pItem.kind !== 'live') { media.position = Math.round(pw.position() || 0); media.duration = Math.round(vodDur() || 0); }
+    } else if (playing) {
+      st = wp.paused() ? 'paused' : 'playing';
+      media = { kind: 'live', id: playing.id };
+    }
+    var key = st + '|' + (media ? media.kind + ':' + media.id : '');
+    if (!force && key === RM.last) return;
+    RM.last = key;
+    api('POST', '/api/remote/state', { dev: RM.id, name: rmName(), kind: 'web', state: st, media: media }).catch(function () {});
+  }
+  setInterval(function () { rmReport(false); }, 2000);
+  setInterval(function () { rmReport(true); }, 30000);
+  function rmRun(c) {
+    if (c.cmd === 'stop') { if (pItem) closePlayer(); else if (playing) stop(); return; }
+    if (c.cmd === 'pause' || c.cmd === 'resume') {
+      var p = pItem ? pw : playing ? wp : null;
+      if (p && p.paused() === (c.cmd === 'resume')) p.toggle();
+      return;
+    }
+    if (c.cmd === 'next' || c.cmd === 'prev') {
+      if (!playing || !chans.length) return;
+      var i = chans.indexOf(playing); if (i < 0) i = chans.findIndex(function (x) { return x.id === playing.id; });
+      return play(chans[(Math.max(0, i) + (c.cmd === 'next' ? 1 : -1) + chans.length) % chans.length]);
+    }
+    if (c.cmd !== 'play') return;
+    if (c.kind === 'live') {
+      if (pItem) closePlayer();
+      closeSheet();
+      var here = location.hash === '#live' && chans.filter(function (x) { return x.id === c.id; })[0];
+      if (here) play(here); else openLive({ play: { id: c.id, name: '' } });
+    } else if (c.kind === 'movie') {
+      api('GET', '/api/movie?id=' + c.id).then(function (m) {
+        closeSheet(); playVod({ kind: 'movie', id: m.id, title: m.name, duration: m.duration });
+      }).catch(function (e) { alert(e.message); });
+    } else if (c.kind === 'episode') {
+      api('GET', '/api/series/detail?id=' + c.series).then(function (m) {
+        var hit = null;
+        (m.seasons || []).forEach(function (sn) { (sn.episodes || []).forEach(function (e) { if (e.id === c.id) hit = { s: sn.season, e: e }; }); });
+        if (!hit) throw new Error(tr('épisode introuvable'));
+        closeSheet(); playEp(m, hit.s, hit.e, true);
+      }).catch(function (e) { alert(e.message); });
+    }
+  }
+  (function rmLoop() {
+    fetch('/api/remote/poll?wait=25&kind=web&dev=' + encodeURIComponent(RM.id) + '&name=' + encodeURIComponent(rmName()),
+          { headers: token ? { 'X-Luciole-Token': token } : {} })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (d) {
+        RM.fails = 0;
+        (d.cmds || []).forEach(function (c) { try { rmRun(c); } catch (e) { /* ordre suivant */ } });
+        setTimeout(rmLoop, 50);
+      }, function () { RM.fails++; setTimeout(rmLoop, Math.min(60000, 2000 * RM.fails)); });
+  })();
+
   translatePage();
 })();
 </script>

@@ -1,0 +1,9 @@
+[Unit]
+Description=Luciole - surveille les partages réseau demandés depuis la page web
+
+[Path]
+PathChanged=/var/lib/luciole/partages/demande.json
+Unit=luciole-partages.service
+
+[Install]
+WantedBy=multi-user.target

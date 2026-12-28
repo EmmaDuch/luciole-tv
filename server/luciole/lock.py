@@ -20,9 +20,20 @@ _state = threading.local()
 
 
 # ---------- état de la requête en cours ----------
-def begin(open_):
-    """Appelé au début de chaque requête : True si les bouquets verrouillés sont ouverts."""
+def begin(open_, admin=False):
+    """Appelé au début de chaque requête : True si les bouquets verrouillés sont ouverts.
+    admin : la page web des réglages et les éditeurs, qui voient aussi les chaînes masquées (remix 106)."""
     _state.open = bool(open_)
+    _state.admin = bool(admin)
+
+
+def is_admin():
+    return getattr(_state, "admin", True)
+
+
+def chan_ref(cid):
+    """Une seule chaîne verrouillée (remix 106)."""
+    return "c%d" % int(cid)
 
 
 def is_open():
@@ -104,13 +115,16 @@ def set_locked(db, kind, ref, on):
 def sql(kind, column="cat"):
     """Fragment SQL : rien de ce qui est verrouillé, sauf si le téléviseur a ouvert les verrous.
     column est la colonne de la catégorie (« cat », « l.cat ») ; l'identifiant se trouve à côté (« id », « l.id »)."""
-    if is_open():
-        return "1"
     assert kind in ("live", "vod", "series")
     idcol = column[:-3] + "id"
+    # chaînes masquées une à une : nulle part sur la TV, mais visibles dans les réglages (remix 106)
+    hide = f" AND {idcol} NOT IN (SELECT id FROM chan_hidden)" if kind == "live" and not is_admin() else ""
+    if is_open():
+        return "1" + hide
+    one = f" AND 'c' || {idcol} NOT IN (SELECT ref FROM locked WHERE kind='live')" if kind == "live" else ""
     return (f"({column} NOT IN (SELECT ref FROM locked WHERE kind='{kind}') AND "
             f"{idcol} NOT IN (SELECT i.chan FROM bouquet_items i JOIN locked k "
-            f"ON k.kind='{kind}' AND k.ref = 'b' || i.bouquet))")
+            f"ON k.kind='{kind}' AND k.ref = 'b' || i.bouquet){one}{hide})")
 
 
 def blocked(db, kind, item_id, cat=None):
@@ -122,6 +136,8 @@ def blocked(db, kind, item_id, cat=None):
         r = db.execute(f"SELECT cat FROM {table} WHERE id=?", (item_id,)).fetchone()
         cat = r["cat"] if r else None
     if cat is not None and db.execute("SELECT 1 FROM locked WHERE kind=? AND ref=?", (kind, str(cat))).fetchone():
+        return True
+    if kind == "live" and db.execute("SELECT 1 FROM locked WHERE kind='live' AND ref=?", (chan_ref(item_id),)).fetchone():
         return True
     return bool(db.execute("SELECT 1 FROM bouquet_items i JOIN locked k ON k.kind=? AND k.ref = 'b' || i.bouquet "
                            "WHERE i.chan=? LIMIT 1", (kind, item_id)).fetchone())

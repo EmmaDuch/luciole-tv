@@ -15,6 +15,11 @@
           --accent:#F5B544; --accent-rgb:245,181,68; --on-accent:#1A1204; }
   /* thème « Luciole » : vert fluo */
   html.theme-luciole { --accent:#B6F23A; --accent-rgb:182,242,58; --on-accent:#0F1A02; }
+  /* autres thèmes : seule la couleur d'accent change */
+  html.theme-ocean { --accent:#4CB8F5; --accent-rgb:76,184,245; --on-accent:#04121C; }
+  html.theme-violet { --accent:#B18CFF; --accent-rgb:177,140,255; --on-accent:#140A2A; }
+  html.theme-corail { --accent:#FF7A6B; --accent-rgb:255,122,107; --on-accent:#2A0905; }
+  html.theme-menthe { --accent:#3EE0B8; --accent-rgb:62,224,184; --on-accent:#03201A; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, "Segoe UI", Inter, sans-serif; }
   main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 80px; }
@@ -39,8 +44,9 @@
   .kv span:nth-child(odd) { color:var(--muted); }
   .meter { height:8px; border-radius:8px; background:rgba(255,255,255,.1); overflow:hidden; }
   .meter i { display:block; height:100%; background:var(--accent); border-radius:8px; }
-  .meter.warn i { background:#FFB37A; } .meter.bad i { background:var(--red); }
+  .meter.warn i { background:#FF8A3D; } .meter.bad i { background:var(--red); }
   .state-ok { color:var(--green); } .state-warn { color:#FFB37A; } .state-bad { color:#FF9DA1; }
+  .sub-ok { color:var(--accent); } .sub-warn { color:#FF8A3D; } .sub-bad { color:#FF9DA1; }
   input[type=color] { width:44px; height:34px; padding:2px; border:1px solid var(--line); border-radius:8px; background:var(--card); }
   h2 { font-size:19px; margin:0 0 12px; }
   .sub { color:var(--muted); margin:0 0 22px; }
@@ -49,7 +55,7 @@
   .tabs { display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap; }
   .tabs button { border:0; border-radius:999px; padding:10px 20px; background:rgba(255,255,255,.08); color:var(--soft); }
   .tabs button[aria-selected="true"] { background:var(--text); color:var(--bg); font-weight:600; }
-  input[type=search], input[type=text], input[type=url], input[type=number], select, .edit { color:var(--text); background:var(--card);
+  input[type=search], input[type=text], input[type=url], input[type=number], input[type=password], select, .edit { color:var(--text); background:var(--card);
     border:1px solid var(--line); border-radius:10px; padding:9px 13px; }
   input::placeholder { color:#6B7384; }
   :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
@@ -136,6 +142,61 @@
   .tmdb.logos .tcard img { aspect-ratio:16/9; object-fit:contain; padding:14px; box-sizing:border-box; background:#2a2f3a; }
   .w100 { width:100%; }
   #t-tv .cols { grid-template-columns: 1fr 1fr; }
+  #t-conf .panel { margin-bottom:18px; }
+  #t-conf .row { margin:8px 0; }
+  #t-conf .row > span { min-width:150px; }
+  #t-stock .row > span { min-width:170px; color:var(--muted); font-size:14px; }
+  #t-stock .row input[type=text], #t-stock .row input[type=password], #t-stock .row select { flex:1; }
+  #t-stock .res { font-size:14px; margin:4px 0 0; }
+  .stsh h3 { margin:0; font-size:17px; display:flex; gap:10px; align-items:center; }
+  #stshares.acct { display:grid; grid-template-columns:repeat(auto-fill, minmax(520px, 1fr)); gap:14px; }
+  .stsh .row > span { min-width:130px !important; }
+  #t-stock input[type=time] { width:auto; color-scheme:dark; background:var(--card2, #2C313A); color:inherit; border:1px solid var(--line, #353B45);
+    border-radius:8px; padding:4px 8px; margin:0 4px; font:inherit; }
+  .stnote { margin:10px 0; padding:10px 14px; border-radius:10px; background:rgba(255,183,77,.08); border:1px solid rgba(255,183,77,.3); font-size:14px; }
+  .stsh h3 .grow { flex:1; }
+  .stst { font-size:13px; padding:3px 10px; border-radius:999px; background:rgba(255,255,255,.08); color:var(--muted); font-weight:500; }
+  .stst.ok { background:rgba(var(--accent-rgb, 74,222,128),.16); color:var(--accent); }
+  .stst.bad { background:rgba(255,138,122,.14); color:#FF8A7A; }
+  .stsh .stmsg { font-size:13px; color:#FF8A7A; margin:6px 0 0; }
+  .pickl { max-height:52vh; overflow:auto; display:flex; flex-direction:column; gap:2px; margin-top:8px; }
+  .pickl button { text-align:left; padding:8px 10px; border-radius:8px; background:transparent; border:0; color:inherit; cursor:pointer; font:inherit; }
+  .pickl button:hover { background:rgba(255,255,255,.07); }
+  #cfsubs { grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr)); }
+  .hb-h { margin:18px 0 4px; font-size:15px; }
+  .hb-cols { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:8px; }
+  .hb-list { display:flex; flex-direction:column; gap:4px; margin-top:6px; max-height:220px; overflow:auto; }
+  .hb-list label { display:flex; gap:8px; align-items:center; font-size:14px; }
+  .hb-list small { opacity:.6; }
+  @media (max-width:640px) { .hb-cols { grid-template-columns:1fr; } }
+  .pairqr { width:260px; height:260px; margin:10px auto; padding:12px; background:#fff; border-radius:14px; }
+  .pairqr svg { width:100%; height:100%; display:block; }
+  .cftype { margin-left:10px; font-size:11.5px; vertical-align:2px; }
+  .cfxt { margin:10px 0 4px; padding:12px 14px; border-radius:10px; background:rgba(251,191,36,.10); }
+  .cfxt p { margin:0 0 10px; }
+  .cfpick { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px; }
+  .cfpick-b { display:flex; flex-direction:column; gap:6px; text-align:left; padding:18px; border-radius:12px; cursor:pointer;
+              border:1px solid var(--line, rgba(255,255,255,.12)); background:var(--card, rgba(255,255,255,.04)); color:inherit; font:inherit; }
+  .cfpick-b b { font-size:20px; }
+  .cfpick-b span { font-size:13px; opacity:.75; line-height:1.4; }
+  .cfpick-b:hover, .cfpick-b:focus-visible { border-color:var(--accent); outline:none; }
+  @media (max-width:640px) {
+    .cfpick { grid-template-columns:1fr; }
+    #t-conf label.row { flex-direction:column; align-items:stretch; gap:4px; }
+    #t-conf label.row > span { width:auto !important; }
+    #t-conf label.row input:not([type=checkbox]), #t-conf label.row select { width:100% !important; box-sizing:border-box; }
+    #t-conf label.row small { align-self:flex-start; }
+    #t-conf .cols { grid-template-columns:minmax(0,1fr) !important; }
+    #t-conf .panel { min-width:0; }
+  }
+  #t-conf .row input[type=number] { width:96px; text-align:right; }
+  #t-conf .row input[type=text], #t-conf .row input[type=password], #t-conf .row input[type=url], #t-conf .row select { flex:1; min-width:0; }
+  .cfcols { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr)); gap:18px; }
+  .cfcols .panel { margin-bottom:0 !important; }
+  .cfsave { position:sticky; bottom:0; padding:14px 0; background:var(--bg); margin-top:18px; }
+  .cfsub h3 { margin:0; font-size:17px; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .cfsub details { margin-top:4px; }
+  .cfsub .res { font-size:14px; }
   #t-tv .row { margin:10px 0; }
   #t-tv .row > span { width:172px; flex-shrink:0; color:var(--muted); font-size:14px; }
   #t-tv .row input[type=text] { flex:1; min-width:0; }
@@ -172,6 +233,9 @@
   /* médiathèque : le dossier choisi */
   li.root-pick { cursor:pointer; }
   li.root-pick:hover { background:rgba(255,255,255,.04); }
+  li.root-pick { gap:10px; align-items:flex-start; }
+  li.root-pick .orig { overflow-wrap:anywhere; }           /* un long chemin passe à la ligne au lieu de passer sous « Retirer » */
+  li.root-pick > button { flex:none; margin-top:1px; }
   /* médiathèque : choisir pour la Bibliothèque */
   .pick-bar { position:sticky; top:0; z-index:2; display:flex; gap:8px; flex-wrap:wrap; align-items:center;
     padding:10px 12px; margin:4px 0 12px; border-radius:12px; background:#1B202B; border:1px solid var(--line); }
@@ -200,39 +264,139 @@
   .pick .lib { margin-top:6px; display:inline-block; max-width:100%; font-size:12px; padding:2px 8px; border-radius:6px;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:rgba(var(--accent-rgb),.15); color:var(--accent); }
   .pick .lib.none { background:rgba(255,255,255,.06); color:var(--muted); }
+  .pl-opt { flex:1; min-width:220px; padding:12px 14px; border-radius:12px; background:var(--card); border:1px solid var(--line); cursor:pointer; }
+  .pl-opt:has(input:checked) { border-color:rgba(var(--accent-rgb),.6); background:rgba(var(--accent-rgb),.08); }
+  /* sources de secours d'une chaîne */
+  .bk-btn { white-space:nowrap; }
+  .bk-btn.on { color:#FFB547; }
+  .bk-dlg { min-width:min(640px, 90vw); }
+  .bk-list { list-style:none; margin:6px 0 14px; padding:0; display:flex; flex-direction:column; gap:6px; max-height:240px; overflow:auto; }
+  ol.bk-list { counter-reset:bk; }
+  /* bouquets fusionnés */
+  .tag.fus { background:rgba(var(--accent-rgb),.15); color:var(--accent); margin-left:8px; }
+  .fus-cols { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .fus-col { min-width:0; }
+  .fus-list { max-height:236px; min-height:236px; gap:4px; }
+  .fus-list li { padding:5px 8px 5px 12px; min-height:40px; }
+  .fus-meta { color:var(--soft); font-size:12.5px; }
+  .fus-list .srcb { margin-right:2px; }
+  .fus-col .edit { margin-bottom:4px; }
+  .fus-row { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .fus-sum { margin:12px 0 4px; color:var(--accent); }
+  .fus-lang { margin-top:12px; max-width:calc(50% - 9px); }
+  @media (max-width:760px) { .fus-lang { max-width:none; } }
+  @media (max-width:760px) { .fus-cols, .fus-row { grid-template-columns:1fr; } .fus-list { min-height:0; } }
+  .bk-list li { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,.05); }
+  ol.bk-list li:not(.empty)::before { counter-increment:bk; content:counter(bk); min-width:20px; color:var(--muted, #9aa); font-weight:700; }
+  .bk-list li.main { background:rgba(var(--accent-rgb, 190,242,100), .12); }
+  .bk-list li.empty { background:none; color:var(--muted, #9aa); }
+  .bk-list .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bk-list .tag { font-size:12px; color:var(--accent); }
+  .bk-list .fails { font-size:12px; color:#FFB547; }
+  .bk-list button:disabled { opacity:.3; }
+  /* logo de chaîne cliquable (Éditeur IPTV) */
+  .chlogo-btn { position:relative; flex:none; padding:0; border:1px solid transparent; border-radius:8px; background:none; cursor:pointer; line-height:0; }
+  .chlogo-btn:hover, .chlogo-btn:focus-visible { border-color:var(--accent, #BEF264); background:rgba(255,255,255,.05); outline:none; }
+  .chlogo-btn .pen { position:absolute; right:-6px; bottom:-6px; width:18px; height:18px; border-radius:50%; background:var(--accent, #BEF264);
+    color:#10140f; font-size:11px; line-height:18px; text-align:center; opacity:0; transition:opacity .15s; }
+  .chlogo-btn:hover .pen, .chlogo-btn:focus-visible .pen, .chlogo-btn.none .pen { opacity:1; }
+  .chlogo-btn.none { border:1px dashed rgba(255,255,255,.25); }
 </style>
+<link rel="stylesheet" href="remix.css">
 </head>
-<body>
+<body data-page="set">
+<script>/* remix 107 : une partie de la configuration affichée dans l'éditeur IPTV ou celui de la bibliothèque */
+  (function () { var e = new URLSearchParams(location.search).get('embed');
+    if (e) document.documentElement.classList.add(/^(fusion|manual|numreset)$/.test(e) ? 'embed-modal' : 'embed'); })();</script>
+<style>
+  .sn-ext { font-style:normal; margin-left:auto; color:var(--muted); font-size:13px; }
+  html.embed .rail, html.embed .topbar, html.embed .setnav, html.embed .sethead, html.embed .snow, html.embed .garland,
+  html.embed .season-msg, html.embed-modal .rail, html.embed-modal .topbar, html.embed-modal .page, html.embed-modal .snow,
+  html.embed-modal .garland, html.embed-modal .season-msg { display:none !important; }
+  html.embed .page { margin:0 !important; padding:16px 20px 60px !important; min-height:0; }
+  html.embed .setlayout { display:block !important; }
+  html.embed main > section { display:none !important; }
+  html.embed main > section#t-embed { display:block !important; }
+  #t-embed .emb-h { margin:22px 0 10px; font-size:13px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+  #t-embed .emb-h:first-child { margin-top:0; }
+  html.embed-modal, html.embed-modal body { background:transparent !important; }
+</style>
+<header class="topbar">
+  <button class="back" id="gback" aria-label="Retour"></button>
+  <label class="gsearch"><span class="si"></span>
+    <input id="gq" type="search" placeholder="Rechercher dans les paramètres…" aria-label="Rechercher dans les paramètres" autocomplete="off"><kbd>Ctrl+K</kbd></label>
+  <span class="grow"></span>
+  <select id="pref-theme" aria-label="Thème">
+    <option value="luciole">Thème Luciole</option><option value="ambre">Thème Ambre</option><option value="ocean">Thème Océan</option><option value="violet">Thème Violet</option><option value="corail">Thème Corail</option><option value="menthe">Thème Menthe</option>
+  </select>
+  <select id="pref-lang" aria-label="Langue"><option value="fr">Français</option><option value="en">English</option></select>
+</header>
+<div class="page"><div class="setlayout">
+  <nav class="setnav" role="tablist">
+    <div class="sn-title">Configuration</div>
+    <div class="sn-grp">Application</div>
+    <button role="tab" data-tab="subs" data-sub="État de vos abonnements, échéances et connexions." aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4z"/><path d="M4 10h16"/></svg><span>Abonnements</span></button>
+    <button role="tab" data-tab="conf" data-sub="Abonnements, réseau, TMDB et synchronisation, sans terminal." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></svg><span>Serveur</span></button>
+    <button role="tab" data-tab="stock" data-sub="Partages réseau (SMB, NFS) et dossiers des téléchargements et des enregistrements." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg><span>Stockage</span></button>
+    <button role="tab" data-tab="play" data-sub="Le lecteur de la page web et la façon de relayer les flux." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg><span>Lecture</span></button>
+    <button role="tab" data-tab="tv" data-sub="Démarrage automatique de Luciole avec le téléviseur." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Téléviseur</span></button>
+    <div class="sn-grp">Bibliothèque</div>
+    <button role="tab" data-open="/editeur/bibliotheque" data-sub="Ouvre l’éditeur de la bibliothèque dans sa propre page." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M15.5 5.1l3.8-1 3 15.4-3.8 1z"/></svg><span>Ma bibliothèque</span><i class="sn-ext">↗</i></button>
+    <div class="sn-grp">Chaînes et guide</div>
+    <button role="tab" data-open="/editeur" data-sub="Ouvre l’éditeur IPTV (bouquets, chaînes, guide, noms) dans sa propre page." aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M3 10h6M3 15h6"/></svg><span>Éditeur IPTV</span><i class="sn-ext">↗</i></button>
+    <div class="sn-foot"><button class="btn main" id="sync">Synchroniser maintenant</button><span id="status"></span></div>
+  </nav>
 <main>
-  <header>
-    <a class="brand" href="./"><span class="brand-dot"></span><h1>luciole</h1></a>
-    <nav class="topnav"><a href="./">Accueil</a><a href="reglages" class="on">Réglages</a></nav>
-    <div class="prefs">
-      <select id="pref-theme" aria-label="Thème">
-        <option value="luciole">Thème Luciole</option><option value="ambre">Thème Ambre</option>
-      </select>
-      <select id="pref-lang" aria-label="Langue"><option value="fr">Français</option><option value="en">English</option></select>
-    </div>
-  </header>
-  <p class="sub">Organisez vos bouquets, vos chaînes et votre guide des programmes. Tout est enregistré tout de suite.</p>
+  <div class="sethead"><h2 id="set-title">Abonnements</h2><p id="set-sub">État de vos abonnements, échéances et connexions.</p></div>
 
-  <div class="tabs" role="tablist">
-    <button role="tab" data-tab="subs" aria-selected="true">Abonnements</button>
-    <button role="tab" data-tab="lib" aria-selected="false">Bibliothèque</button>
-    <button role="tab" data-tab="bq" aria-selected="false">Mes bouquets</button>
-    <button role="tab" data-tab="chans" aria-selected="false">Chaînes</button>
-    <button role="tab" data-tab="items" aria-selected="false">Films et séries</button>
-    <button role="tab" data-tab="medias" aria-selected="false">Médiathèque</button>
-    <button role="tab" data-tab="tv" aria-selected="false">Téléviseur</button>
-    <button role="tab" data-tab="names" aria-selected="false">Noms</button>
-    <button role="tab" data-tab="guide" aria-selected="false">Guide</button>
-    <button role="tab" data-tab="cats" aria-selected="false">Bouquets du fournisseur</button>
-  </div>
+  <!-- ================= ÉDITEUR IPTV : une seule fenêtre en trois colonnes ================= -->
+  <section id="t-iptv" class="editor" hidden>
+    <div class="ed-bar"><div class="seg" id="ed-kind">
+      <button data-ek="live" aria-selected="true">Direct</button><button data-ek="vod" aria-selected="false">Films</button><button data-ek="series" aria-selected="false">Séries</button>
+    </div></div>
+    <div class="ed3">
+      <div class="ed-col" id="ed-left">
+        <div class="ed-h">Mes bouquets</div><div id="ed-bq"></div>
+        <div class="ed-h">Bouquets du fournisseur</div>
+        <button class="ed-all" id="ed-all">Tout le catalogue</button>
+        <div id="ed-cats"></div>
+      </div>
+      <div class="ed-col" id="ed-mid">
+        <div class="ed-h" id="ed-mid-h">Tout le catalogue</div>
+        <div id="ed-mid-bq" hidden></div><div id="ed-mid-live"></div><div id="ed-mid-items" hidden></div>
+      </div>
+      <div class="ed-col" id="ed-right">
+        <details class="ed-d"><summary>Code parental</summary><div id="ed-lock"></div></details>
+        <details class="ed-d" id="ed-d-map" open><summary>Association au guide</summary><div id="ed-map"></div></details>
+        <details class="ed-d" id="ed-d-src"><summary>Sources du guide</summary><div id="ed-src"></div></details>
+        <details class="ed-d"><summary>Règles des noms</summary><div id="ed-names"></div></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= BIBLIOTHÈQUE : une seule fenêtre ================= -->
+  <section id="t-biblio" class="editor" hidden>
+    <div class="ed-bar"><div class="seg" id="bi-kind">
+      <button data-bk="movie" aria-selected="true">Films</button><button data-bk="series" aria-selected="false">Séries</button>
+    </div></div>
+    <div class="ed2">
+      <div class="ed-col" id="bi-left">
+        <div class="ed-h">Ma bibliothèque</div>
+        <button class="ed-all on" data-bv="lib">Titres rangés</button>
+        <div id="bi-cats"></div>
+        <div class="ed-h">Médiathèque</div>
+        <button class="ed-all" data-bv="pick">Ajouter depuis mes dossiers</button>
+        <button class="ed-all" data-bv="files">Fichiers et vérifications</button>
+        <div id="bi-roots"></div>
+      </div>
+      <div class="ed-col" id="bi-mid"><div id="bi-lib"></div><div id="bi-pick" hidden></div><div id="bi-files" hidden></div></div>
+    </div>
+  </section>
 
   <!-- ================= ABONNEMENTS ================= -->
   <section id="t-subs">
-    <p class="help">Un abonnement par bloc <code>[[xtream]]</code> dans <code>/etc/luciole/config.toml</code>.
-      Les identifiants restent dans ce fichier ; cette page n'affiche que l'état de chaque abonnement.</p>
+    <p class="help">Cette page montre l'état de chaque abonnement. Pour en ajouter, en modifier ou en retirer :
+      section <b>Serveur</b>.</p>
     <div class="acct" id="subs"></div>
   </section>
 
@@ -272,7 +436,7 @@
         <ul id="bqlist"></ul>
         <div class="row" style="margin-top:12px">
           <button class="btn main grow" id="bq-new">Nouveau bouquet</button>
-          <button class="btn" id="bq-from-cat" title="Créer à partir d'un bouquet du fournisseur">Depuis une catégorie</button>
+          <button class="btn" id="bq-from-cat" title="Réunir des catégories de un ou plusieurs fournisseurs, suivies à chaque synchro">Fusionner</button>
         </div>
       </div>
       <div class="panel">
@@ -419,6 +583,152 @@
     </div>
   </section>
 
+  <!-- ================= CONFIGURATION ================= -->
+  <!-- ================= LECTURE (page web) ================= -->
+  <section id="t-play" hidden>
+    <div class="panel">
+      <h3 style="margin-top:0">Lecteur</h3>
+      <p class="muted">Comme dans IPTVnator. Réglage propre à ce navigateur.</p>
+      <div class="row" style="gap:16px;flex-wrap:wrap">
+        <label class="pl-opt"><input type="radio" name="wplayer" value="html5"> <b>HTML5</b><br><span class="muted">Le lecteur du navigateur : le plus léger.</span></label>
+        <label class="pl-opt"><input type="radio" name="wplayer" value="videojs"> <b>Video.js</b><br><span class="muted">Commandes plus complètes, vitesse de lecture.</span></label>
+        <label class="pl-opt"><input type="radio" name="wplayer" value="artplayer"> <b>ArtPlayer</b><br><span class="muted">Image dans l'image, plein écran dans la page, réglages.</span></label>
+      </div>
+      <h3>Relais par le serveur</h3>
+      <div class="row" style="gap:16px;flex-wrap:wrap">
+        <label class="pl-opt"><input type="radio" name="wrelay" value="auto"> <b>Automatique</b><br><span class="muted">Le flux tel quel (rapide) ; ffmpeg seulement si le navigateur ne sait pas le lire.</span></label>
+        <label class="pl-opt"><input type="radio" name="wrelay" value="direct"> <b>Toujours direct</b><br><span class="muted">Jamais de conversion.</span></label>
+        <label class="pl-opt"><input type="radio" name="wrelay" value="ffmpeg"> <b>Toujours ffmpeg</b><br><span class="muted">Plus lent à démarrer, mais lit presque tout.</span></label>
+      </div>
+      <p class="ok" id="wpsaved"></p>
+      <p class="muted" id="wpnote">Video.js, ArtPlayer et mpegts.js (pour le direct en .ts) sont chargés depuis internet (jsDelivr) par ce navigateur.
+        Sans internet, la page reste sur le lecteur HTML5 et la conversion par ffmpeg.</p>
+    </div>
+  </section>
+
+  <section id="t-stock" hidden>
+    <p class="help">Les films, séries et enregistrements téléchargés restent sur le serveur, jamais sur le téléviseur.
+      Un partage réseau (par exemple un dossier partagé du NAS) est monté dans <code>/mnt/luciole/&lt;nom&gt;</code>,
+      puis choisi comme dossier ci-dessous. Les fichiers en cours sont gardés dans un dossier caché <code>.luciole</code>.</p>
+    <p class="summary" id="stmsg"></p>
+    <div id="stbody" hidden>
+      <div class="panel">
+        <h2>Partages réseau</h2>
+        <p class="muted" id="sthelper"></p>
+        <div class="acct" id="stshares"></div>
+        <div class="tools" style="margin-top:12px"><button class="btn" id="stadd">Ajouter un partage</button>
+          <button class="btn primary" id="stsave">Enregistrer et monter</button><span class="res" id="stsaved"></span></div>
+      </div>
+      <div class="panel">
+        <h2>Dossiers</h2>
+        <label class="row"><span>Téléchargements</span><input type="text" id="stdl" placeholder="/mnt/luciole/nas/Luciole"><button class="btn" data-pick="stdl">Parcourir…</button></label>
+        <p class="res" id="stdlres"></p>
+        <label class="row"><span>Enregistrements TV</span><input type="text" id="strec" placeholder="vide : le même dossier"><button class="btn" data-pick="strec">Parcourir…</button></label>
+        <p class="res" id="strecres"></p>
+        <label class="row"><span>Films gardés</span><input type="text" id="stkm" placeholder=""><button class="btn" data-pick="stkm">Parcourir…</button></label>
+        <label class="row"><span>Séries gardées</span><input type="text" id="stks" placeholder=""><button class="btn" data-pick="stks">Parcourir…</button></label>
+        <p class="muted" style="font-size:13px;margin:2px 0 8px">Où vont les films et épisodes téléchargés, et ceux gardés après « Regarder et garder ». Par exemple les dossiers
+          Films et Séries de votre bibliothèque sur le NAS. Vide : Films et Séries du dossier des téléchargements.</p>
+        <label class="chk"><input type="checkbox" id="stlib" checked> Ajouter ces dossiers Films et Séries à « Ma bibliothèque » (ce qui est téléchargé y apparaît tout seul)</label>
+        <div class="stnote" id="strecroot" hidden></div>
+        <h3 style="margin:18px 0 6px;font-size:16px">Plage horaire des téléchargements</h3>
+        <label class="chk"><input type="checkbox" id="stwin"> Ne télécharger qu’entre
+          <input type="time" id="stwa" value="01:00" style="width:auto"> et <input type="time" id="stwb" value="07:00" style="width:auto"></label>
+        <p class="muted" style="font-size:13px;margin:2px 0 8px">En dehors de la plage, les téléchargements attendent (« Lancer maintenant » passe outre).
+          Les enregistrements gardent toujours leur heure.</p>
+        <h3 style="margin:18px 0 6px;font-size:16px">Enregistrements</h3>
+        <label class="row"><span>Format des fichiers</span><select id="stfmt"><option value="mkv">MKV (conseillé : se lit partout, on peut y avancer)</option>
+          <option value="ts">TS (le flux tel quel)</option></select></label>
+        <div class="tools" style="margin-top:12px"><button class="btn primary" id="stdirs">Enregistrer les dossiers</button><span class="res" id="stdirsres"></span></div>
+        <p class="muted">Rangement : <code>Films/Titre/Titre.mkv</code>, <code>Séries/Série/Saison 01/Série - S01E02 - Titre.mkv</code>,
+          <code>Enregistrements/Chaîne/Émission - date.mkv</code> (les enregistrements ont leur propre écran, hors de « Ma bibliothèque »). Un téléchargement se met en pause quand l’abonnement sert à regarder
+          (téléviseur, page web ou enregistrement), puis reprend où il en était.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-conf" hidden>
+    <p class="help">Le fichier <code id="cfpath">config.toml</code> du serveur, sans terminal. Les mots de passe et la clé TMDB
+      ne sont jamais renvoyés à cette page : laissez le champ vide pour garder celui enregistré.
+      <b>Enregistrer</b> vérifie tout, garde l'ancienne version et redémarre le serveur.
+      <a class="tok" href="assistant">Relancer l'assistant d'installation</a></p>
+    <p class="summary" id="cfmsg"></p>
+    <div id="cfbody" hidden>
+      <div class="panel">
+        <h2>Abonnements</h2>
+        <div class="acct" id="cfsubs"></div>
+        <div class="tools" style="margin-top:12px"><button class="btn" id="cfadd">Ajouter un abonnement</button></div>
+      </div>
+      <div class="cfcols">
+        <div class="panel">
+          <h2>Réseau</h2>
+          <label class="row"><span>Adresse d'écoute</span><input id="cf-listen" type="text" placeholder="0.0.0.0"></label>
+          <label class="row"><span>Port</span><input id="cf-port" type="number" min="1" max="65535"></label>
+          <p class="help">0.0.0.0 : joignable depuis tout le réseau de la maison. Après un changement de port,
+            réglez la nouvelle adresse dans l'appli du téléviseur (Réglages, Serveur).</p>
+        </div>
+        <div class="panel">
+          <h2>TMDB</h2>
+          <label class="row"><span>Clé API (v3)</span><input id="cf-tmdb" type="password" autocomplete="new-password"></label>
+          <label class="row"><span>Langue</span><input id="cf-langue" type="text" placeholder="fr-FR"></label>
+          <label class="row"><span>Délai d'attente</span><input id="cf-mtimeout" type="number" min="3" max="120"> <small>secondes</small></label>
+          <label class="check"><input id="cf-tmdbclear" type="checkbox"> Retirer la clé enregistrée</label>
+          <label class="check" style="margin-top:10px"><input id="cf-posters" type="checkbox"> Affiches TMDB pour les films et séries (sans le bandeau « MULTI VFF » du fournisseur)</label>
+          <p class="help" id="cf-posters-st"></p>
+        </div>
+        <div class="panel">
+          <h2>TheTVDB <small style="font-weight:400;color:var(--muted)">facultatif</small></h2>
+          <label class="row"><span>Clé API (v4)</span><input id="cf-tvdb" type="password" autocomplete="new-password"></label>
+          <label class="row"><span>Code PIN</span><input id="cf-tvdbpin" type="password" autocomplete="new-password" placeholder="seulement pour une clé personnelle"></label>
+          <label class="check"><input id="cf-tvdbclear" type="checkbox"> Retirer la clé enregistrée</label>
+          <p class="help">Les fiches des programmes du guide viennent de TMDB pour les films et les séries. Pour les
+            émissions (magazines, jeux, documentaires…), souvent absentes de TMDB, Luciole demande aussi à TheTVDB
+            si une clé est renseignée (thetvdb.com › API).</p>
+        </div>
+        <div class="panel">
+          <h2>Accueil</h2>
+          <label class="row"><span>Nouveautés</span><select id="cf-homelang">
+            <option value="fr">Versions françaises seulement (sans VOST)</option>
+            <option value="all">Toutes les versions</option></select></label>
+          <p class="help">Bandeau, rangées « Nouveaux films » et « Nouvelles séries » de l'accueil (TV et page web) et
+            économiseur. S'applique tout de suite.</p>
+          <label class="row" style="margin-top:14px"><span>Direct : ouvrir sur</span><select id="cf-livestart"></select></label>
+          <p class="help">Le bouquet affiché d'office en entrant dans le Direct, sur la TV, la page web et tous les appareils.
+            Une TV peut garder son propre choix (Réglages › Catégorie à l'ouverture).</p>
+          <h3 class="hb-h">Bouquets surveillés</h3>
+          <p class="help">Les derniers titres ajoutés à ces bouquets remplissent le bandeau, les rangées « Nouveaux films » et
+            « Nouvelles séries » et l'économiseur. Rien de coché : vos bouquets dont le nom contient « Nouveautés ».</p>
+          <div class="hb-cols"><div><b>Films</b><div id="hb-vod" class="hb-list"></div></div>
+            <div><b>Séries</b><div id="hb-series" class="hb-list"></div></div></div>
+          <p class="help" id="hb-msg"></p>
+        </div>
+        <div class="panel">
+          <h2>Synchronisation</h2>
+          <label class="row"><span>Guide</span><input id="cf-epg" type="number" min="6" max="240"> <small>heures</small></label>
+          <label class="row"><span>Délai d'attente</span><input id="cf-stimeout" type="number" min="10" max="600"> <small>secondes</small></label>
+        </div>
+        <div class="panel">
+          <h2>Sauvegarde</h2>
+          <p class="help">Un fichier avec vos bouquets et leurs règles, les catégories cochées, les noms et logos changés,
+            les chaînes de secours, le code parental, les favoris, les reprises, la bibliothèque et le guide. Pour
+            repartir à l'identique sur un autre serveur Luciole. Les identifiants des abonnements et les clés ne sont
+            jamais dans le fichier.</p>
+          <label class="check"><input id="bk-caches" type="checkbox" checked> Inclure les affiches et résumés TMDB déjà trouvés (fichier plus gros, l'autre serveur n'a pas à tout rechercher)</label>
+          <div class="tools" style="margin-top:12px"><button class="btn" id="bk-export">Télécharger une sauvegarde</button>
+            <button class="btn" id="bk-restore">Restaurer…</button><input id="bk-file" type="file" accept=".luciole,.gz,.json" hidden></div>
+          <p class="help" id="bk-msg"></p>
+        </div>
+        <div class="panel">
+          <h2>Mot de passe d'administration</h2>
+          <p class="help" id="cfadmin"></p>
+          <div class="tools"><button class="btn" id="cfadminset"></button><button class="btn" id="cfadmindel" hidden>Retirer</button></div>
+        </div>
+      </div>
+      <div class="tools cfsave"><button class="btn main" id="cfsave">Enregistrer et redémarrer le serveur</button>
+        <span class="summary" id="cfsavemsg"></span></div>
+    </div>
+  </section>
+
   <!-- ================= NOMS ================= -->
   <section id="t-names" hidden>
     <div class="cols">
@@ -466,7 +776,7 @@
       <h2>Association des chaînes</h2>
       <p class="help">Les chaînes sans guide externe apparaissent ici. Cliquez sur « Associer » pour la chercher à la main.</p>
       <div class="tools">
-        <input id="gq" type="search" placeholder="Rechercher une chaîne" aria-label="Rechercher une chaîne">
+        <input id="gmq" type="search" placeholder="Rechercher une chaîne" aria-label="Rechercher une chaîne">
         <label class="row" style="gap:6px"><input type="checkbox" id="only-unmapped" checked> Seulement les non associées</label>
       </div>
       <ul id="maplist" class="scroll"></ul>
@@ -491,11 +801,8 @@
     <ul id="list"></ul>
   </section>
 
-  <div class="foot">
-    <button class="btn main" id="sync">Synchroniser maintenant</button>
-    <span id="status"></span>
-  </div>
 </main>
+</div></div>
 
 <dialog id="dlg2">
   <h2 id="dlg2-title">Titre</h2>
@@ -516,6 +823,7 @@
 </dialog>
 
 <script src="i18n.js"></script>
+<script src="remix.js"></script>
 <script src="reglages.js"></script>
 </body>
 </html>

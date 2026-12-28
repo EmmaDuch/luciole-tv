@@ -42,8 +42,11 @@ def listing(db, kind="live"):
         f"SELECT b.id, b.name, b.pos, COUNT(t.id) AS n FROM bouquets b "
         f"LEFT JOIN bouquet_items i ON i.bouquet = b.id LEFT JOIN {kind} t ON t.id = i.chan "
         f"WHERE COALESCE(b.kind, 'live') = ? GROUP BY b.id ORDER BY b.pos, b.id", (kind,))
+    from . import fusion
+    rules = fusion.rules(db)
     return [{"id": cat_id(r["id"]), "bouquet": r["id"], "name": r["name"], "count": r["n"], "kind": kind,
-             "own": True, "hidden": False, "manual": False, "orig_name": r["name"]} for r in rows]
+             "own": True, "hidden": False, "manual": False, "orig_name": r["name"],
+             "follow": rules.get(r["id"])} for r in rows]
 
 
 def items_sql(kind):
@@ -79,20 +82,38 @@ def rename(db, bouquet_id, name):
 
 def delete(db, bouquet_id):
     """Supprime le bouquet : les chaînes elles-mêmes ne sont pas touchées."""
+    from . import fusion
+    fusion.forget(db, bouquet_id)
     with db:
+        db.execute("DELETE FROM chan_backup WHERE auto=?", (bouquet_id,))
         db.execute("DELETE FROM bouquet_items WHERE bouquet=?", (bouquet_id,))
         db.execute("DELETE FROM bouquets WHERE id=?", (bouquet_id,))
 
 
 def move(db, bouquet_id, delta):
-    rows = [r["id"] for r in db.execute("SELECT id FROM bouquets ORDER BY pos, id")]
-    if bouquet_id not in rows:
+    """Monte ou descend un bouquet parmi ceux de sa sorte (chaînes, films ou séries) :
+    les bouquets des autres sortes, invisibles dans la même liste, ne comptent pas."""
+    kind = kind_of(db, bouquet_id)
+    if kind is None:
         return
+    rows = [r["id"] for r in db.execute(
+        "SELECT id FROM bouquets WHERE COALESCE(kind, 'live')=? ORDER BY pos, id", (kind,))]
     i = rows.index(bouquet_id)
     j = max(0, min(len(rows) - 1, i + delta))
     rows.insert(j, rows.pop(i))
+    reorder(db, kind, rows)
+
+
+def reorder(db, kind, ids):
+    """Range les bouquets d'une sorte dans l'ordre donné (glisser-déposer). Ceux qui manquent
+    dans la liste gardent leur ordre, à la suite. Les autres sortes ne bougent pas."""
+    kind = check_kind(kind)
+    have = [r["id"] for r in db.execute(
+        "SELECT id FROM bouquets WHERE COALESCE(kind, 'live')=? ORDER BY pos, id", (kind,))]
+    ids = [int(i) for i in ids if int(i) in set(have)]
+    ids = list(dict.fromkeys(ids)) + [b for b in have if b not in set(ids)]
     with db:
-        db.executemany("UPDATE bouquets SET pos=? WHERE id=?", [(p, b) for p, b in enumerate(rows)])
+        db.executemany("UPDATE bouquets SET pos=? WHERE id=?", [(p, b) for p, b in enumerate(ids)])
 
 
 def set_items(db, bouquet_id, chan_ids):
@@ -103,10 +124,17 @@ def set_items(db, bouquet_id, chan_ids):
     chan_ids = [c for c in chan_ids if c in known]
     # les numéros propres au bouquet suivent leur chaîne quand l'ordre change
     nums = {r["chan"]: r["num"] for r in db.execute("SELECT chan, num FROM bouquet_items WHERE bouquet=?", (bouquet_id,))}
+    old = set(nums)
     with db:
         db.execute("DELETE FROM bouquet_items WHERE bouquet=?", (bouquet_id,))
         db.executemany("INSERT OR REPLACE INTO bouquet_items(bouquet, chan, pos, num) VALUES (?,?,?,?)",
                        [(bouquet_id, c, i, nums.get(c)) for i, c in enumerate(chan_ids)])
+    # bouquet fusionné : ce qui a disparu est retenu comme retiré, ce qui est nouveau comme ajouté,
+    # et l'ordre fait à la main est gardé aux mises à jour suivantes
+    from . import fusion
+    fusion.on_remove(db, bouquet_id, kind, [c for c in old if c not in set(chan_ids)])
+    fusion.on_add(db, bouquet_id, [c for c in chan_ids if c not in old])
+    fusion.on_reorder(db, bouquet_id)
     return len(chan_ids)
 
 
@@ -125,10 +153,14 @@ def add(db, bouquet_id, chan_ids):
         added += 1
     with db:
         db.executemany("INSERT OR REPLACE INTO bouquet_items(bouquet, chan, pos) VALUES (?,?,?)", rows)
+    from . import fusion
+    fusion.on_add(db, bouquet_id, [r[1] for r in rows])
     return added
 
 
 def remove(db, bouquet_id, chan_ids):
+    from . import fusion
+    fusion.on_remove(db, bouquet_id, check_kind(kind_of(db, bouquet_id)), chan_ids)
     with db:
         db.executemany("DELETE FROM bouquet_items WHERE bouquet=? AND chan=?",
                        [(bouquet_id, int(c)) for c in chan_ids])

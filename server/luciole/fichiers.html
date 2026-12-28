@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Luciole · Fichiers</title>
+<script>/* même thème que les autres pages (remix 91), appliqué avant l'affichage */
+  try { document.documentElement.className = 'theme-' + (JSON.parse(localStorage.getItem('luciole.web.theme')) || 'luciole'); }
+  catch (e) { document.documentElement.className = 'theme-luciole'; }
+  // thème changé dans un autre onglet (accueil, réglages) : suivi tout de suite
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'luciole.web.theme') try { document.documentElement.className = 'theme-' + (JSON.parse(e.newValue) || 'luciole'); } catch (x) { /* */ }
+  });</script>
+<style>
+  :root { --bg:#1E2221; --rail:#171B18; --panel:#242927; --card:#292F2D; --card2:#303734; --line:#3A423F;
+          --txt:#EEF2EF; --soft:#B4BDB8; --muted:#86918B; --accent:#B6F23A; --accent-rgb:182,242,58; --on-accent:#0F1A02; --red:#FF6B72; }
+  html.theme-luciole { --bg:#1E2221; --rail:#171B18; --panel:#242927; --card:#292F2D; --card2:#303734; --line:#3A423F; --accent:#B6F23A; --accent-rgb:182,242,58; --on-accent:#0F1A02; }
+  html.theme-ambre { --bg:#202121; --rail:#191918; --panel:#272727; --card:#2B2C2D; --card2:#333435; --line:#3E3F3F; --accent:#F5B544; --accent-rgb:245,181,68; --on-accent:#1A1204; }
+  html.theme-ocean { --bg:#1B2126; --rail:#14191E; --panel:#20272E; --card:#242D35; --card2:#2B343E; --line:#343F4A; --accent:#4CB8F5; --accent-rgb:76,184,245; --on-accent:#04121C; }
+  html.theme-violet { --bg:#1E1F27; --rail:#17181E; --panel:#24252F; --card:#282B35; --card2:#30323E; --line:#3A3C4B; --accent:#B18CFF; --accent-rgb:177,140,255; --on-accent:#140A2A; }
+  html.theme-corail { --bg:#201F22; --rail:#19171A; --panel:#272529; --card:#2C2A2F; --card2:#343137; --line:#3E3B42; --accent:#FF7A6B; --accent-rgb:255,122,107; --on-accent:#2A0905; }
+  html.theme-menthe { --bg:#1A2225; --rail:#131A1C; --panel:#1F292C; --card:#232E32; --card2:#2A363B; --line:#334146; --accent:#3EE0B8; --accent-rgb:62,224,184; --on-accent:#03201A; }
+</style>
+<style>
+  /* Gestionnaire de fichiers : page sans lien dans le menu, protégée par un code (remix 45) */
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  .root svg, .pick svg, td svg { width:18px; height:18px; flex:none; }
+  .gate-box .btn { justify-content:center; height:44px; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--txt); font:15px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, input { font:inherit; color:inherit; }
+  .btn { height:36px; padding:0 14px; border:1px solid var(--line); border-radius:10px; background:var(--card); cursor:pointer;
+         display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
+  .btn:hover { border-color:rgba(var(--accent-rgb),.6); }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:700; }
+  .btn.red { color:var(--red); }
+  .btn:disabled { opacity:.4; cursor:default; }
+  .btn svg, .ic svg { width:18px; height:18px; }
+  input.edit { height:38px; padding:0 12px; border-radius:10px; border:1px solid var(--line); background:var(--rail); outline:none; width:100%; }
+  input.edit:focus { border-color:var(--accent); }
+
+  /* écran du code */
+  #gate { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  .gate-box { width:min(380px, 92vw); padding:32px; border-radius:18px; background:var(--panel); border:1px solid var(--line); display:flex; flex-direction:column; gap:14px; }
+  .gate-box h1 { margin:0; font-size:22px; }
+  .gate-box p { margin:0; color:var(--soft); }
+  .gate-box input { text-align:center; letter-spacing:.5em; font-size:22px; height:52px; }
+  .gate-box input::placeholder { letter-spacing:normal; font-size:15px; color:var(--muted); }   /* l'espacement des chiffres coupait le texte d'aide */
+  .err { color:var(--red); min-height:20px; font-size:14px; }
+
+  /* application */
+  #app { display:none; height:100%; grid-template-columns:270px 1fr; }
+  #app.on { display:grid; }
+  aside { background:var(--rail); border-right:1px solid var(--line); padding:18px 12px; overflow:auto; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:18px; padding:0 8px 18px; }
+  .brand i { width:12px; height:12px; border-radius:50%; background:var(--accent); box-shadow:0 0 12px var(--accent); }
+  .grp { font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); padding:14px 10px 6px; }
+  .root { display:flex; align-items:center; gap:10px; width:100%; padding:9px 10px; border:0; border-radius:10px; background:none; cursor:pointer; text-align:left; color:var(--soft); }
+  .root:hover { background:var(--card); color:var(--txt); }
+  .root.on { background:rgba(var(--accent-rgb),.14); color:var(--accent); }
+  .root .lk { margin-left:auto; font-size:11px; color:var(--muted); }
+  main { display:flex; flex-direction:column; min-width:0; }
+  .top { display:flex; align-items:center; gap:10px; padding:14px 20px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .crumbs { display:flex; align-items:center; gap:4px; flex:1 1 360px; min-width:200px; flex-wrap:wrap; overflow:hidden; font-size:16px; }
+  .crumbs button { border:0; background:none; cursor:pointer; padding:4px 6px; border-radius:6px; color:var(--soft); white-space:nowrap; }
+  .crumbs button:hover { background:var(--card); color:var(--txt); }
+  .crumbs button:last-child { color:var(--txt); font-weight:700; }
+  .crumbs span { color:var(--muted); }
+  .disk { font-size:13px; color:var(--muted); white-space:nowrap; }
+  .ro-note { margin:10px 20px 0; padding:10px 14px; border-radius:10px; background:var(--card); color:var(--soft); font-size:14px; }
+  .list { flex:1; overflow:auto; padding:8px 12px 80px; position:relative; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:12px; font-weight:600; color:var(--muted); padding:8px 10px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); }
+  td { padding:7px 10px; border-bottom:1px solid rgba(255,255,255,.04); }
+  tr.it:hover td { background:var(--panel); }
+  td.nm { cursor:pointer; }
+  td.nm .ic { display:inline-flex; vertical-align:-4px; margin-right:10px; color:var(--soft); }
+  tr.dir td.nm .ic { color:var(--accent); }
+  td.sz, td.dt { color:var(--soft); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  td.act { text-align:right; white-space:nowrap; }
+  .mini { width:32px; height:32px; border:0; border-radius:8px; background:none; cursor:pointer; color:var(--soft); display:inline-flex; align-items:center; justify-content:center; }
+  .mini:hover { background:var(--card2); color:var(--txt); }
+  .mini.red:hover { color:var(--red); }
+  .empty { padding:40px; text-align:center; color:var(--muted); }
+  .drop { position:absolute; inset:8px; border:2px dashed var(--accent); border-radius:16px; background:rgba(var(--accent-rgb),.06);
+          display:none; align-items:center; justify-content:center; font-size:18px; color:var(--accent); pointer-events:none; }
+  .list.over .drop { display:flex; }
+
+  /* envois en cours */
+  #ups { position:fixed; right:18px; bottom:18px; width:340px; display:flex; flex-direction:column; gap:8px; z-index:20; }
+  .up { padding:10px 12px; border-radius:12px; background:var(--panel); border:1px solid var(--line); font-size:13px; }
+  .up .bar { height:4px; border-radius:4px; background:var(--card2); margin-top:6px; overflow:hidden; }
+  .up .bar i { display:block; height:100%; width:0; background:var(--accent); transition:width .2s; }
+  .up.bad { border-color:var(--red); }
+
+  /* fenêtres */
+  .back { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; z-index:30; }
+  .dlg { width:min(520px, 94vw); max-height:86vh; overflow:auto; padding:22px; border-radius:16px; background:var(--panel); border:1px solid var(--line); display:flex; flex-direction:column; gap:12px; }
+  .dlg h2 { margin:0; font-size:18px; }
+  .dlg > * { flex-shrink:0; }
+  .dlg .crumbs { flex:none; min-width:0; color:var(--soft); }   /* chemin de destination : une ligne, pas une colonne étirée */
+  .dlg p { margin:0; color:var(--soft); }
+  .dlg .row { display:flex; gap:10px; justify-content:flex-end; margin-top:6px; }
+  .pick { border:1px solid var(--line); border-radius:10px; max-height:300px; overflow:auto; }
+  .pick button { display:flex; width:100%; gap:10px; padding:9px 12px; border:0; border-bottom:1px solid rgba(255,255,255,.04); background:none; cursor:pointer; text-align:left; }
+  .pick button:hover { background:var(--card); }
+  .viewer { width:min(1200px, 96vw); max-height:92vh; padding:14px; }
+  .viewer video, .viewer img { max-width:100%; max-height:76vh; border-radius:10px; background:#000; display:block; margin:0 auto; }
+  .textv { width:min(1000px, 96vw); }
+  pre.txt { margin:0; max-height:70vh; overflow:auto; padding:16px; border-radius:10px; background:var(--rail); border:1px solid var(--line);
+            font:13px/1.45 ui-monospace, "DejaVu Sans Mono", Consolas, monospace; white-space:pre; tab-size:4; color:#DDE3DF; }
+  pre.txt.wrap { white-space:pre-wrap; word-break:break-word; }
+  pre.txt.nfo { line-height:1.15; font-size:12.5px; }   /* les cadres ASCII art des .nfo se raccordent */
+  .dlg.wide { width:min(820px, 96vw); }
+  .vinfo h3 { margin:16px 0 6px; font-size:15px; color:var(--accent); }
+  table.kv th { width:150px; text-align:left; font-weight:500; color:var(--muted); padding:4px 10px 4px 0; position:static; background:none; border:0; font-size:14px; }
+  table.kv td, table.list2 td { padding:4px 10px 4px 0; border:0; font-size:14px; }
+  table.list2 td:first-child { color:var(--muted); width:26px; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--card2); font-size:12px; color:var(--soft); }
+  .sc-bar { display:flex; gap:8px; align-items:center; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; flex:none; }
+  .seg button { height:36px; padding:0 14px; border:0; background:none; cursor:pointer; color:var(--soft); }
+  .seg button.on { background:rgba(var(--accent-rgb),.16); color:var(--accent); }
+  .sc-res { display:flex; flex-direction:column; gap:6px; max-height:46vh; overflow:auto; }
+  .sc-it { display:flex; gap:12px; padding:8px; border:1px solid var(--line); border-radius:12px; background:none; cursor:pointer; text-align:left; }
+  .sc-it:hover { border-color:rgba(var(--accent-rgb),.5); }
+  .sc-it.on { border-color:var(--accent); background:rgba(var(--accent-rgb),.08); }
+  .sc-it img, .sc-it .noimg { width:54px; height:81px; object-fit:cover; border-radius:6px; flex:none; background:var(--card2); }
+  .sc-it span { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .sc-it small { color:var(--muted); }
+  .sc-it em { font-style:normal; font-size:13px; color:var(--soft); }
+  .bar2 { height:6px; border-radius:6px; background:var(--card2); overflow:hidden; }
+  .bar2 i { display:block; height:100%; width:0; background:var(--accent); transition:width .3s; }
+  .sc-pick { display:flex; flex-direction:column; gap:12px; }
+  .sc-sec { display:flex; flex-direction:column; gap:6px; }
+  .ck { display:flex; align-items:center; gap:8px; cursor:pointer; }
+  .ck small { color:var(--muted); }
+  .ck-row { flex-direction:row; flex-wrap:wrap; gap:18px; }
+  .strip { display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; }
+  .strip .th { position:relative; flex:none; padding:0; border:2px solid transparent; border-radius:8px; background:var(--card2); cursor:pointer; line-height:0; }
+  .strip .th.on { border-color:var(--accent); }
+  .strip .th i { position:absolute; left:4px; top:4px; padding:1px 5px; border-radius:4px; background:rgba(0,0,0,.7); font-size:10px; font-style:normal; line-height:1.4; color:#fff; }
+  .strip.poster .th img { width:70px; height:105px; object-fit:cover; border-radius:6px; }
+  .strip.fanart .th img { width:160px; height:90px; object-fit:cover; border-radius:6px; }
+  .strip.logo .th img { width:150px; height:60px; object-fit:contain; padding:6px; background:repeating-conic-gradient(#3a3f3c 0 25%, #2c302e 0 50%) 0 0/14px 14px; border-radius:6px; }
+  .tb { display:inline-flex; align-items:center; gap:5px; margin-left:10px; padding:1px 8px 1px 7px; border-radius:999px; font-size:11.5px; vertical-align:1px; white-space:nowrap; }
+  .tb::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .tb.todo { color:#FBBF24; background:rgba(251,191,36,.12); }
+  .tb.ok { color:var(--muted); background:none; padding-left:0; }
+  .tb.ok::before { background:var(--accent); }
+  .gp-it { display:flex; gap:10px; align-items:center; padding:6px 10px; border-radius:8px; background:var(--card); }
+  .gp-it img, .gp-it .noimg { width:34px; height:51px; object-fit:cover; border-radius:4px; flex:none; background:var(--card2); }
+  .gp-t { display:flex; flex-direction:column; min-width:0; flex:1; font-size:13.5px; }
+  .gp-t small { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .gp-t em { font-style:normal; color:#FBBF24; }
+  .gp-it.done { opacity:.55; }
+  .bk-list { display:flex; flex-direction:column; gap:4px; max-height:44vh; overflow:auto; }
+  .bk-it { display:flex; gap:10px; align-items:flex-start; padding:7px 10px; border-radius:8px; background:var(--card); cursor:pointer; }
+  .bk-it .ic { color:var(--soft); margin-top:2px; }
+  .bk-t { display:flex; flex-direction:column; min-width:0; font-size:13.5px; }
+  .bk-t s { color:var(--muted); text-decoration:line-through; word-break:break-all; }
+  .bk-t b { font-weight:600; word-break:break-all; color:var(--accent); }
+  .bk-t em { font-style:normal; color:var(--red); font-size:12.5px; }
+  .bk-it.bad { opacity:.75; }
+  @media (max-width: 760px) { #app.on { grid-template-columns:1fr; } aside { display:none; } td.dt { display:none; } }
+</style>
+</head>
+<body>
+<div id="gate" hidden>
+  <form class="gate-box" id="gateForm">
+    <h1 id="gTitle">Fichiers</h1>
+    <p id="gText"></p>
+    <input class="edit" id="gCode" type="password" inputmode="numeric" autocomplete="off" maxlength="8" autofocus>
+    <input class="edit" id="gCode2" type="password" inputmode="numeric" autocomplete="off" maxlength="8" hidden>
+    <div class="err" id="gErr"></div>
+    <button class="btn pri" id="gBtn" type="submit">Entrer</button>
+  </form>
+</div>
+
+<div id="app">
+  <aside>
+    <div class="brand"><i></i>Fichiers</div>
+    <div id="roots"></div>
+
+  </aside>
+  <main>
+    <div class="top">
+      <div class="crumbs" id="crumbs"></div>
+      <span class="disk" id="disk"></span>
+      <button class="btn" id="bMkdir" title="Nouveau dossier"></button>
+      <button class="btn" id="bUp" title="Envoyer des fichiers"></button>
+      <button class="btn" id="bBulk" title="Renommer plusieurs fichiers et dossiers d'un coup"></button>
+      <button class="btn" id="bTmdb" title="Infos TMDB pour ce dossier : affiche, fond, logo, .nfo"></button>
+      <button class="btn" id="bGroup" title="Infos TMDB de tous les dossiers de films et de séries ouverts ici" hidden></button>
+      <button class="btn" id="bRefresh" title="Actualiser"></button>
+      <button class="btn" id="bCode" title="Changer le code"></button>
+      <input type="file" id="fileIn" multiple hidden>
+    </div>
+    <div class="ro-note" id="roNote" hidden>Dossier de travail du serveur, en lecture seule. La base de données, la configuration et les identifiants n'y sont pas affichés.</div>
+    <div class="list" id="list"><div class="drop">Déposer ici pour envoyer</div><div id="tbl"></div></div>
+  </main>
+</div>
+<div id="ups"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var srvTok = new URLSearchParams(location.search).get('token') || '';
+  var ftok = '';
+  try { ftok = localStorage.getItem('luciole.files.tok') || ''; } catch (e) {}
+  var st = { roots: [], root: null, path: '', data: null };
+
+  var ICO = {
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+    text: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 15.5h6M9 9h2"/>',
+    video: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>',
+    image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-8 8"/>',
+    dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', up: '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', move: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+    refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>', key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
+    disk: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h.01"/>', home: '<path d="M4 11l8-7 8 7v9H4z"/>',
+    server: '<rect x="4" y="4" width="16" height="7" rx="1"/><rect x="4" y="13" width="16" height="7" rx="1"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+    tmdb: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>'
+  };
+  function svg(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICO[n] + '</svg>'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function size(n) {
+    if (n < 1024) return n + ' o';
+    var u = ['Ko', 'Mo', 'Go', 'To'], i = -1;
+    do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
+    return n.toFixed(n < 10 ? 1 : 0).replace('.', ',') + ' ' + u[i];
+  }
+  function date(t) { return new Date(t * 1000).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+  function kind(name) {
+    var e = (name.split('.').pop() || '').toLowerCase();
+    if (/^(mkv|mp4|m4v|avi|ts|mov|webm|mpg|mpeg|m2ts|wmv)$/.test(e)) return 'video';
+    if (/^(jpe?g|png|gif|webp|bmp)$/.test(e)) return 'image';
+    if (/^(nfo|txt|text|log|srt|ass|ssa|sub|vtt|md|ini|cfg|xml|json|csv|m3u8?|cue|sfv|md5|sha1|sh|py|js|css|html?|yml|yaml|diz|me|1st)$/.test(e) ||
+        /^(readme|lisezmoi|changelog|license)/i.test(name)) return 'text';
+    return 'file';
+  }
+
+  function api(method, path, body) {
+    var h = {};
+    if (srvTok) h['X-Luciole-Token'] = srvTok;
+    if (ftok) h['X-Files-Token'] = ftok;
+    if (body) h['Content-Type'] = 'application/json';
+    return fetch(path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (r.status === 401 && path.indexOf('/api/files/login') < 0 && path.indexOf('/api/files/code') < 0) { gate(); throw new Error('code demandé'); }
+        if (!r.ok) throw new Error(d.error || ('erreur ' + r.status));
+        return d;
+      });
+    });
+  }
+  function fileUrl(rel, dl) {
+    return '/files/get?root=' + encodeURIComponent(st.root.id) + '&path=' + encodeURIComponent(rel) + '&ft=' + encodeURIComponent(ftok) +
+      (srvTok ? '&token=' + encodeURIComponent(srvTok) : '') + (dl ? '&dl=1' : '');
+  }
+  function join(a, b) { return a ? a + '/' + b : b; }
+
+  /* ---------- le code ---------- */
+  var gateMode = 'login';
+  function gate() {
+    $('app').classList.remove('on'); $('gate').hidden = false; $('gErr').textContent = '';
+    api('GET', '/api/files/state').then(function (d) {
+      gateMode = d.has_code ? 'login' : 'create';
+      $('gTitle').textContent = d.has_code ? 'Fichiers' : 'Choisir un code';
+      $('gText').textContent = d.has_code ? 'Tapez le code du gestionnaire de fichiers.' :
+        'Première visite : choisissez un code de 4 à 8 chiffres. Il sera demandé à chaque nouveau navigateur.';
+      $('gCode2').hidden = d.has_code; $('gCode2').placeholder = 'Retapez le code'; $('gCode').placeholder = d.has_code ? 'Code' : 'Nouveau code';
+      $('gBtn').textContent = d.has_code ? 'Entrer' : 'Enregistrer le code';
+      $('gCode').value = ''; $('gCode2').value = ''; $('gCode').focus();
+    }).catch(function (e) { $('gErr').textContent = e.message; });
+  }
+  $('gateForm').onsubmit = function (e) {
+    e.preventDefault();
+    var c = $('gCode').value.trim();
+    if (gateMode === 'create' && c !== $('gCode2').value.trim()) { $('gErr').textContent = 'Les deux codes ne sont pas pareils.'; return; }
+    api('POST', gateMode === 'create' ? '/api/files/code' : '/api/files/login', { code: c }).then(function (d) {
+      ftok = d.token; try { localStorage.setItem('luciole.files.tok', ftok); } catch (er) {}
+      $('gate').hidden = true; start();
+    }).catch(function (er) { $('gErr').textContent = er.message; $('gCode').value = ''; $('gCode').focus(); });
+  };
+
+  /* ---------- racines et dossiers ---------- */
+  function start() {
+    $('app').classList.add('on');
+    api('GET', '/api/files/roots').then(function (d) {
+      st.roots = d.roots || [];
+      var box = $('roots'); box.innerHTML = '';
+      [['luciole', 'Dossiers Luciole', 'home'], ['share', 'Partages', 'disk'], ['data', 'Serveur', 'server']].forEach(function (g) {
+        var list = st.roots.filter(function (r) { return r.kind === g[0]; });
+        if (!list.length) return;
+        box.insertAdjacentHTML('beforeend', '<div class="grp">' + g[1] + '</div>');
+        list.forEach(function (r) {
+          var b = document.createElement('button'); b.className = 'root'; b.setAttribute('data-id', r.id);
+          b.innerHTML = svg(g[2]) + '<span>' + esc(r.label) + '</span>' + (r.ro ? '<span class="lk">lecture</span>' : '');
+          b.onclick = function () { open(r, ''); };
+          box.appendChild(b);
+        });
+      });
+      var h = decodeURIComponent(location.hash.slice(1)), i = h.indexOf(':/');
+      var want = i > 0 ? h.slice(0, i) : '', r0 = st.roots.filter(function (r) { return r.id === want; })[0] || st.roots[0];
+      if (r0) open(r0, i > 0 ? h.slice(i + 2) : ''); else $('tbl').innerHTML = '<div class="empty">Aucun dossier accessible : aucun partage monté ?</div>';
+    }).catch(function () {});
+  }
+  function open(root, path) {
+    st.root = root; st.path = path || '';
+    [].forEach.call(document.querySelectorAll('.root'), function (b) { b.classList.toggle('on', b.getAttribute('data-id') === root.id); });
+    history.replaceState(null, '', '#' + encodeURIComponent(root.id + ':/' + st.path));
+    $('roNote').hidden = !root.ro;
+    ['bMkdir', 'bUp', 'bBulk'].forEach(function (id) { $(id).disabled = !!root.ro; });
+    $('bTmdb').hidden = !!root.ro || !st.path;
+    $('tbl').innerHTML = '<div class="empty">Chargement…</div>';
+    api('GET', '/api/files/list?root=' + encodeURIComponent(root.id) + '&path=' + encodeURIComponent(st.path)).then(draw)
+      .catch(function (e) { $('tbl').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+  function reload() { open(st.root, st.path); }
+  function draw(d) {
+    st.data = d;
+    var c = $('crumbs'); c.innerHTML = '';
+    var parts = d.path ? d.path.split('/') : [];
+    var b0 = document.createElement('button'); b0.textContent = st.root.label; b0.onclick = function () { open(st.root, ''); }; c.appendChild(b0);
+    parts.forEach(function (p, i) {
+      c.insertAdjacentHTML('beforeend', '<span>›</span>');
+      var b = document.createElement('button'); b.textContent = p;
+      b.onclick = function () { open(st.root, parts.slice(0, i + 1).join('/')); }; c.appendChild(b);
+    });
+    $('disk').textContent = d.disk ? size(d.disk.free) + ' libres sur ' + size(d.disk.total) : '';
+    // « Infos TMDB » seulement dans le dossier d'un film ou d'une série (une vidéo ou des dossiers de saison dedans)
+    $('bTmdb').hidden = !!st.root.ro || !d.path || !d.items.some(function (x) {
+      return x.dir ? /^(saison|season|s)\s*\d+|^specials?$/i.test(x.name) : kind(x.name) === 'video';
+    });
+    // « Infos TMDB en groupe » : quand le dossier ouvert contient des dossiers de films ou de séries
+    $('bGroup').hidden = !!st.root.ro || !d.items.some(function (x) { return x.dir && x.tmdb; });
+    var todo = d.items.filter(function (x) { return x.dir && x.tmdb === 'todo'; }).length;
+    $('bGroup').innerHTML = svg('tmdb') + 'Infos TMDB en groupe' + (todo ? ' <span class="tb todo" style="margin-left:4px">' + todo + '</span>' : '');
+    if (!d.items.length) { $('tbl').innerHTML = '<div class="empty">Dossier vide' + (st.root.ro ? '' : ' — déposez des fichiers ici pour les envoyer') + '</div>'; return; }
+    var ro = st.root.ro;
+    $('tbl').innerHTML = '<table><thead><tr><th>Nom</th><th>Taille</th><th>Modifié</th><th></th></tr></thead><tbody>' +
+      d.items.map(function (it, i) {
+        var k = it.dir ? 'folder' : kind(it.name);
+        return '<tr class="it' + (it.dir ? ' dir' : '') + '" data-i="' + i + '"><td class="nm" data-a="open"><span class="ic">' + svg(k) + '</span>' + esc(it.name) +
+          (it.tmdb === 'todo' ? '<span class="tb todo" title="Pas encore d’infos TMDB (.nfo, affiche, fond) dans ce dossier">Sans infos</span>'
+            : it.tmdb === 'ok' ? '<span class="tb ok" title="Infos TMDB présentes (.nfo)">Infos</span>' : '') + '</td>' +
+          '<td class="sz">' + (it.dir ? '' : size(it.size)) + '</td><td class="dt">' + date(it.mtime) + '</td><td class="act">' +
+          (k === 'video' ? '<button class="mini" data-a="info" title="Infos de la vidéo">' + svg('info') + '</button>' : '') +
+          (it.dir && !ro ? '<button class="mini" data-a="tmdb" title="Infos TMDB : affiche, fond, logo, .nfo">' + svg('tmdb') + '</button>' : '') +
+          (it.dir ? '' : '<button class="mini" data-a="dl" title="Télécharger">' + svg('dl') + '</button>') +
+          (ro ? '' : '<button class="mini" data-a="ren" title="Renommer">' + svg('edit') + '</button>' +
+            '<button class="mini" data-a="mv" title="Déplacer">' + svg('move') + '</button>' +
+            '<button class="mini red" data-a="del" title="Supprimer">' + svg('del') + '</button>') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  $('tbl').onclick = function (e) {
+    var a = e.target.closest('[data-a]'), tr = e.target.closest('tr.it');
+    if (!a || !tr) return;
+    var it = st.data.items[+tr.getAttribute('data-i')], rel = join(st.path, it.name), act = a.getAttribute('data-a');
+    if (act === 'open') {
+      if (it.dir) return open(st.root, rel);
+      var k = kind(it.name);
+      if (k === 'video' || k === 'image') return view(it, rel, k);
+      if (k === 'text') return viewText(it, rel);
+      return window.open(fileUrl(rel), '_blank');
+    }
+    if (act === 'dl') { var l = document.createElement('a'); l.href = fileUrl(rel, true); l.download = it.name; document.body.appendChild(l); l.click(); l.remove(); }
+    if (act === 'ren') ask('Renommer', '', it.name, 'Renommer', function (v) {
+      return api('POST', '/api/files/op', { op: 'rename', root: st.root.id, path: rel, name: v });
+    });
+    if (act === 'del') confirmBox('Supprimer « ' + it.name + ' » ?',
+      it.dir ? 'Le dossier et tout ce qu’il contient seront supprimés définitivement du disque.' : 'Le fichier sera supprimé définitivement du disque.',
+      'Supprimer', function () { return api('POST', '/api/files/op', { op: 'delete', root: st.root.id, path: rel }); });
+    if (act === 'mv') movePick(it, rel);
+    if (act === 'info') videoInfo(it, rel);
+    if (act === 'tmdb') scrapeBox(it, rel);
+  };
+
+  /* ---------- fenêtres ---------- */
+  function dlg(html) {
+    var b = document.createElement('div'); b.className = 'back'; b.innerHTML = '<div class="dlg">' + html + '</div>';
+    b.onclick = function (e) { if (e.target === b) b.remove(); };
+    document.body.appendChild(b);
+    return b;
+  }
+  function ask(title, text, val, okLbl, run) {
+    var b = dlg('<h2>' + esc(title) + '</h2>' + (text ? '<p>' + esc(text) + '</p>' : '') +
+      '<input class="edit" value="' + esc(val) + '"><div class="err"></div><div class="row"><button class="btn" data-x>Annuler</button><button class="btn pri" data-ok>' + esc(okLbl) + '</button></div>');
+    var inp = b.querySelector('input'); inp.focus();
+    var dot = val.lastIndexOf('.'); inp.setSelectionRange(0, dot > 0 ? dot : val.length);
+    function go() { run(inp.value.trim()).then(function () { b.remove(); reload(); }).catch(function (e) { b.querySelector('.err').textContent = e.message; }); }
+    b.querySelector('[data-ok]').onclick = go;
+    inp.onkeydown = function (e) { if (e.key === 'Enter') go(); if (e.key === 'Escape') b.remove(); };
+    b.querySelector('[data-x]').onclick = function () { b.remove(); };
+  }
+  function confirmBox(title, text, okLbl, run) {
+    var b = dlg('<h2>' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="err"></div><div class="row"><button class="btn" data-x>Annuler</button><button class="btn pri" style="background:var(--red);border-color:var(--red)" data-ok>' + esc(okLbl) + '</button></div>');
+    b.querySelector('[data-ok]').onclick = function () { run().then(function () { b.remove(); reload(); }).catch(function (e) { b.querySelector('.err').textContent = e.message; }); };
+    b.querySelector('[data-x]').onclick = function () { b.remove(); };
+  }
+  function movePick(it, rel) {
+    var pick = { root: st.root, path: st.path };
+    var b = dlg('<h2>Déplacer « ' + esc(it.name) + ' »</h2><p>Choisissez le dossier de destination.</p><div class="crumbs" data-c></div><div class="pick" data-p></div>' +
+      '<div class="err"></div><div class="row"><button class="btn" data-x>Annuler</button><button class="btn pri" data-ok>Déplacer ici</button></div>');
+    function show() {
+      var c = b.querySelector('[data-c]'), p = b.querySelector('[data-p]');
+      c.textContent = pick.root.label + (pick.path ? ' › ' + pick.path.split('/').join(' › ') : '');
+      p.innerHTML = '<div class="empty">Chargement…</div>';
+      api('GET', '/api/files/list?root=' + encodeURIComponent(pick.root.id) + '&path=' + encodeURIComponent(pick.path)).then(function (d) {
+        p.innerHTML = '';
+        var add = function (label, ico, fn) { var x = document.createElement('button'); x.innerHTML = svg(ico) + '<span>' + esc(label) + '</span>'; x.onclick = fn; p.appendChild(x); };
+        if (pick.path) add('.. (dossier parent)', 'up', function () { pick.path = pick.path.split('/').slice(0, -1).join('/'); show(); });
+        else st.roots.filter(function (r) { return !r.ro && r.id !== pick.root.id; }).forEach(function (r) {
+          add(r.label, 'disk', function () { pick.root = r; pick.path = ''; show(); });
+        });
+        d.items.filter(function (x) { return x.dir && !(pick.root.id === st.root.id && join(pick.path, x.name) === rel); }).forEach(function (x) {
+          add(x.name, 'folder', function () { pick.path = join(pick.path, x.name); show(); });
+        });
+      }).catch(function (e) { p.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+    }
+    show();
+    b.querySelector('[data-ok]').onclick = function () {
+      api('POST', '/api/files/op', { op: 'move', root: st.root.id, path: rel, to_root: pick.root.id, to_path: pick.path })
+        .then(function () { b.remove(); reload(); }).catch(function (e) { b.querySelector('.err').textContent = e.message; });
+    };
+    b.querySelector('[data-x]').onclick = function () { b.remove(); };
+  }
+  function view(it, rel, k) {
+    var b = dlg('<h2>' + esc(it.name) + '</h2>' + (k === 'video' ? '<video controls autoplay src="' + esc(fileUrl(rel)) + '"></video>' : '<img alt="" src="' + esc(fileUrl(rel)) + '">') +
+      (k === 'video' ? '<p style="font-size:13px">Si la vidéo ne démarre pas (son AC3/DTS, certains MKV), téléchargez-la et ouvrez-la avec mpv.</p>' : '') +
+      '<div class="row">' + (k === 'video' ? '<button class="btn" data-i>' + svg('info') + 'Infos</button>' : '') + '<button class="btn" data-x>Fermer</button></div>');
+    if (k === 'video') b.querySelector('[data-i]').onclick = function () { videoInfo(it, rel); };
+    b.querySelector('.dlg').classList.add('viewer');
+    var close = function () { var v = b.querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } b.remove(); };
+    b.querySelector('[data-x]').onclick = close;
+    b.onclick = function (e) { if (e.target === b) close(); };
+  }
+
+  /* ---------- lecture des fichiers texte (.nfo, .txt, sous-titres…) ---------- */
+  // les .nfo des sorties sont souvent en CP437 (le jeu de caractères du DOS, avec les cadres en ASCII art)
+  var CP437 = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ';
+  function decodeText(buf, name) {
+    var bytes = new Uint8Array(buf);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^﻿/, ''); } catch (e) {}
+    if (/\.(nfo|diz)$/i.test(name)) {
+      var out = '';
+      for (var i = 0; i < bytes.length; i++) out += bytes[i] < 128 ? String.fromCharCode(bytes[i]) : CP437.charAt(bytes[i] - 128);
+      return out;
+    }
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+  function viewText(it, rel) {
+    var MAX = 2 * 1024 * 1024;
+    var b = dlg('<h2>' + esc(it.name) + '</h2><pre class="txt">' + esc('Chargement…') + '</pre>' +
+      '<div class="row"><button class="btn" data-w>Retour à la ligne</button><button class="btn" data-d>' + svg('dl') + 'Télécharger</button><button class="btn" data-x>Fermer</button></div>');
+    b.querySelector('.dlg').classList.add('viewer', 'textv');
+    var pre = b.querySelector('pre');
+    b.querySelector('[data-x]').onclick = function () { b.remove(); };
+    b.querySelector('[data-w]').onclick = function () { pre.classList.toggle('wrap'); };
+    b.querySelector('[data-d]').onclick = function () { var l = document.createElement('a'); l.href = fileUrl(rel, true); l.download = it.name; document.body.appendChild(l); l.click(); l.remove(); };
+    if (/\.nfo$/i.test(it.name)) pre.classList.add('nfo');
+    var h = { Range: 'bytes=0-' + (MAX - 1) };
+    fetch(fileUrl(rel), { headers: h }).then(function (r) {
+      if (!r.ok && r.status !== 206) throw new Error('erreur ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      pre.textContent = decodeText(buf, it.name) + (it.size > MAX ? '\n\n… (fichier tronqué : seuls les 2 premiers Mo sont affichés)' : '');
+    }).catch(function (e) { pre.textContent = e.message; });
+  }
+
+  /* ---------- infos techniques d'une vidéo (ffprobe) ---------- */
+  function dur(sec) {
+    sec = Math.round(sec || 0);
+    var h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60;
+    return (h ? h + ' h ' : '') + (h ? (m < 10 ? '0' : '') : '') + m + ' min ' + (x < 10 ? '0' : '') + x + ' s';
+  }
+  function kbps(b) { return b ? (b >= 1e6 ? (b / 1e6).toFixed(1).replace('.', ',') + ' Mb/s' : Math.round(b / 1000) + ' kb/s') : ''; }
+  function resName(w, h) {
+    if (!w) return '';
+    var t = w >= 3800 || h >= 2100 ? '4K' : w >= 1900 || h >= 1060 ? '1080p' : w >= 1260 || h >= 700 ? '720p' : h >= 560 ? '576p' : h >= 470 ? '480p' : h + 'p';
+    return w + ' × ' + h + ' (' + t + ')';
+  }
+  function chans(n, l) { return l ? l.replace('(side)', '') : n === 1 ? 'mono' : n === 2 ? 'stéréo' : n === 6 ? '5.1' : n === 8 ? '7.1' : n ? n + ' canaux' : ''; }
+  var LANGS = { fre: 'français', fra: 'français', fr: 'français', eng: 'anglais', en: 'anglais', ger: 'allemand', deu: 'allemand', spa: 'espagnol',
+    ita: 'italien', dut: 'néerlandais', nld: 'néerlandais', por: 'portugais', jpn: 'japonais', und: '', ara: 'arabe', rus: 'russe', pol: 'polonais', tur: 'turc' };
+  function lang(c) { return c ? (LANGS[c.toLowerCase()] !== undefined ? LANGS[c.toLowerCase()] : c) : ''; }
+  function videoInfo(it, rel) {
+    var b = dlg('<h2>' + esc(it.name) + '</h2><div class="vinfo">Lecture du fichier…</div><div class="row"><button class="btn" data-x>Fermer</button></div>');
+    b.querySelector('.dlg').classList.add('wide');
+    b.querySelector('[data-x]').onclick = function () { b.remove(); };
+    api('GET', '/api/files/info?root=' + encodeURIComponent(st.root.id) + '&path=' + encodeURIComponent(rel)).then(function (d) {
+      var row = function (k, v) { return v ? '<tr><th>' + esc(k) + '</th><td>' + esc(v) + '</td></tr>' : ''; };
+      var h = '<table class="kv">' + row('Durée', dur(d.duration)) + row('Taille', size(d.size)) + row('Débit total', kbps(d.bitrate)) +
+        row('Conteneur', d.format) + row('Titre interne', d.title) + '</table>';
+      d.video.forEach(function (v, i) {
+        h += '<h3>Vidéo' + (d.video.length > 1 ? ' ' + (i + 1) : '') + '</h3><table class="kv">' + row('Résolution', resName(v.width, v.height)) +
+          row('Codec', v.codec + (v.profile ? ' · ' + v.profile : '')) + row('Images/s', v.fps ? String(v.fps).replace('.', ',') : '') +
+          row('HDR', v.hdr || 'non (SDR)') + row('Couleurs', v.pix) + row('Format d’image', v.dar) + row('Débit', kbps(v.bitrate)) + '</table>';
+      });
+      if (d.audio.length) h += '<h3>Son (' + d.audio.length + ')</h3><table class="list2">' + d.audio.map(function (a, i) {
+        return '<tr><td>' + (i + 1) + '</td><td>' + esc(lang(a.lang) || '—') + '</td><td>' + esc(a.codec + (a.profile && a.profile !== a.codec ? ' ' + a.profile : '')) + '</td><td>' +
+          esc(chans(a.channels, a.layout)) + '</td><td>' + esc(kbps(a.bitrate)) + '</td><td>' + esc(a.title) + (a.default ? ' <span class="pill">par défaut</span>' : '') + '</td></tr>';
+      }).join('') + '</table>';
+      if (d.subs.length) h += '<h3>Sous-titres (' + d.subs.length + ')</h3><table class="list2">' + d.subs.map(function (x, i) {
+        return '<tr><td>' + (i + 1) + '</td><td>' + esc(lang(x.lang) || '—') + '</td><td>' + esc(x.codec) + '</td><td>' + esc(x.title) +
+          (x.forced ? ' <span class="pill">forcés</span>' : '') + (x.default ? ' <span class="pill">par défaut</span>' : '') + '</td></tr>';
+      }).join('') + '</table>';
+      else h += '<h3>Sous-titres</h3><p>Aucun sous-titre intégré.</p>';
+      b.querySelector('.vinfo').innerHTML = h;
+    }).catch(function (e) { b.querySelector('.vinfo').textContent = e.message; });
+  }
+
+  /* ---------- infos TMDB écrites dans le dossier (Kodi / Jellyfin) ---------- */
+  function scrapeBox(it, rel, onDone) {
+    var S2 = { kind: '', pick: null };
+    var b = dlg('<h2>Infos TMDB · ' + esc(it.name) + '</h2>' +
+      '<p>Choisissez le bon titre, puis les images. Les anciennes images et les anciens .nfo du dossier seront supprimés puis remplacés. Film : movie.nfo, poster.jpg, fanart.jpg, clearlogo.png (noms standard, reconnus par Luciole, Jellyfin, Plex et Kodi). Série : tvshow.nfo, poster.jpg, fanart.jpg, clearlogo.png, affiches des saisons, .nfo et vignette de chaque épisode. Les vidéos et les sous-titres ne sont pas touchés.</p>' +
+      '<div class="sc-bar"><div class="seg"><button data-k="movie">Film</button><button data-k="tv">Série</button></div>' +
+      '<input class="edit" data-q placeholder="Titre à chercher"><button class="btn" data-s>Chercher</button></div>' +
+      '<div class="sc-res">Recherche…</div><div class="sc-pick" hidden></div><div class="err"></div>' +
+      '<div class="row"><button class="btn" data-x>Annuler</button><button class="btn pri" data-ok disabled>Remplacer les infos</button></div>');
+    b.querySelector('.dlg').classList.add('wide');
+    var res = b.querySelector('.sc-res'), q = b.querySelector('[data-q]'), ok = b.querySelector('[data-ok]');
+    b.querySelector('[data-x]').onclick = function () { b.remove(); };
+    function seg() { [].forEach.call(b.querySelectorAll('[data-k]'), function (x) { x.classList.toggle('on', x.getAttribute('data-k') === S2.kind); }); }
+    function search() {
+      res.textContent = 'Recherche…'; S2.pick = null; ok.disabled = true;
+      api('GET', '/api/files/scrape/search?root=' + encodeURIComponent(st.root.id) + '&path=' + encodeURIComponent(rel) +
+        (S2.kind ? '&kind=' + S2.kind : '') + (q.value.trim() ? '&q=' + encodeURIComponent(q.value.trim()) : '')).then(function (d) {
+        S2.kind = d.kind; seg();
+        if (!q.value) q.value = d.query + (d.year ? ' (' + d.year + ')' : '');
+        if (!d.results.length) { res.innerHTML = '<p>Rien trouvé sur TMDB. Corrigez le titre ou changez Film / Série.</p>'; return; }
+        res.innerHTML = d.results.map(function (r, i) {
+          return '<button class="sc-it" data-i="' + i + '">' + (r.poster ? '<img src="' + esc(r.poster) + '" alt="" loading="lazy">' : '<span class="noimg"></span>') +
+            '<span><b>' + esc(r.title) + (r.year ? ' (' + esc(r.year) + ')' : '') + '</b>' + (r.original && r.original !== r.title ? '<small>' + esc(r.original) + '</small>' : '') +
+            '<em>' + esc(r.overview.slice(0, 220)) + (r.overview.length > 220 ? '…' : '') + '</em></span></button>';
+        }).join('');
+        res.onclick = function (e) {
+          var x = e.target.closest('[data-i]'); if (!x) return;
+          [].forEach.call(res.querySelectorAll('.sc-it'), function (y) { y.classList.toggle('on', y === x); });
+          S2.pick = d.results[+x.getAttribute('data-i')]; ok.disabled = false;
+          pickImages();
+        };
+        if (d.results.length === 1) res.querySelector('.sc-it').click();
+      }).catch(function (e) { res.textContent = e.message; });
+    }
+    /* étape 2 : choisir les fichiers à écrire, et l'image de chaque sorte */
+    var pk = b.querySelector('.sc-pick');
+    function pickImages() {
+      S2.sel = { poster: null, fanart: null, logo: null }; S2.on = { poster: true, fanart: true, logo: true, nfo: true, seasons: true, episodes: true };
+      pk.hidden = false; pk.innerHTML = '<p>Chargement des images…</p>';
+      res.querySelectorAll('.sc-it:not(.on)').forEach(function (y) { y.hidden = true; });
+      var who = S2.pick;
+      api('GET', '/api/files/scrape/images?kind=' + S2.kind + '&id=' + who.id).then(function (im) {
+        if (S2.pick !== who) return;
+        var rows = [['poster', 'Affiche', im.posters], ['fanart', 'Fond (fanart)', im.backdrops], ['logo', 'Logo (clearlogo)', im.logos]];
+        var h = '<button class="btn" data-back style="align-self:flex-start">‹ Autre titre</button>';
+        rows.forEach(function (r) {
+          S2.sel[r[0]] = r[2][0] ? r[2][0].path : '';
+          h += '<div class="sc-sec"><label class="ck"><input type="checkbox" data-on="' + r[0] + '"' + (r[2].length ? ' checked' : ' disabled') + '> ' + r[1] +
+            ' <small>' + (r[2].length ? r[2].length + ' au choix' : 'aucune sur TMDB') + '</small></label>' +
+            '<div class="strip ' + r[0] + '">' + r[2].map(function (x, i) {
+              return '<button class="th' + (i === 0 ? ' on' : '') + '" data-t="' + r[0] + '" data-p="' + esc(x.path) + '" title="' +
+                esc((x.lang ? x.lang.toUpperCase() : 'sans texte') + (x.w ? ' · ' + x.w + '×' + x.h : '')) + '"><img src="' + esc(x.thumb) + '" alt="" loading="lazy">' +
+                (x.lang ? '<i>' + esc(x.lang.toUpperCase()) + '</i>' : '') + '</button>';
+            }).join('') + '</div></div>';
+        });
+        h += '<div class="sc-sec ck-row"><label class="ck"><input type="checkbox" data-on="nfo" checked> Fichier .nfo (titre, résumé, acteurs, genres…)</label>' +
+          (S2.kind === 'tv' ? '<label class="ck"><input type="checkbox" data-on="seasons" checked> Affiches des saisons</label>' +
+            '<label class="ck"><input type="checkbox" data-on="episodes" checked> Épisodes : .nfo et vignette</label>' : '') + '</div>';
+        pk.innerHTML = h;
+        rows.forEach(function (r) { if (!r[2].length) S2.on[r[0]] = false; });
+        pk.onclick = function (e) {
+          if (e.target.closest('[data-back]')) { pk.hidden = true; S2.pick = null; ok.disabled = true; res.querySelectorAll('.sc-it').forEach(function (y) { y.hidden = false; y.classList.remove('on'); }); return; }
+          var t = e.target.closest('[data-t]'); if (!t) return;
+          var k = t.getAttribute('data-t');
+          pk.querySelectorAll('[data-t="' + k + '"]').forEach(function (y) { y.classList.toggle('on', y === t); });
+          S2.sel[k] = t.getAttribute('data-p');
+          var c = pk.querySelector('[data-on="' + k + '"]'); if (c && !c.checked) { c.checked = true; S2.on[k] = true; }
+        };
+        pk.onchange = function (e) { var c = e.target.closest('[data-on]'); if (c) S2.on[c.getAttribute('data-on')] = c.checked; };
+      }).catch(function (e) { pk.innerHTML = '<p>' + esc(e.message) + '</p>'; });
+    }
+    [].forEach.call(b.querySelectorAll('[data-k]'), function (x) { x.onclick = function () { S2.kind = x.getAttribute('data-k'); seg(); search(); }; });
+    b.querySelector('[data-s]').onclick = search;
+    q.onkeydown = function (e) { if (e.key === 'Enter') search(); };
+    ok.onclick = function () {
+      if (!S2.pick) return;
+      ok.disabled = true; b.querySelector('.err').textContent = '';
+      var body = { root: st.root.id, path: rel, kind: S2.kind, id: S2.pick.id };
+      if (S2.sel) ['poster', 'fanart', 'logo'].forEach(function (k) { body[k] = S2.on[k] ? (S2.sel[k] || '') : ''; });
+      if (S2.on) { body.nfo = S2.on.nfo; body.seasons = S2.on.seasons; body.episodes = S2.on.episodes; }
+      pk.hidden = true;
+      api('POST', '/api/files/scrape', body).then(function (j) {
+        res.innerHTML = '<p>Récupération de « ' + esc(S2.pick.title) + ' »…</p><div class="bar2"><i></i></div><p class="sc-st"></p>';
+        (function poll() {
+          api('GET', '/api/files/scrape/status?job=' + j.id).then(function (x) {
+            res.querySelector('i').style.width = Math.round(x.done / Math.max(1, x.total) * 100) + '%';
+            res.querySelector('.sc-st').textContent = x.written + ' fichier(s) écrit(s), ' + x.removed + ' ancien(s) supprimé(s)';
+            if (x.state === 'encours') return setTimeout(poll, 800);
+            if (x.state === 'erreur') { b.querySelector('.err').textContent = 'Erreur : ' + x.msg; return; }
+            res.querySelector('.sc-st').textContent = 'Terminé : ' + x.written + ' fichier(s) écrit(s), ' + x.removed + ' ancien(s) supprimé(s).';
+            ok.hidden = true; b.querySelector('[data-x]').textContent = 'Fermer';
+            b.querySelector('[data-x]').onclick = function () { b.remove(); if (onDone) onDone(S2.kind, S2.pick); else reload(); };
+          }).catch(function (e) { b.querySelector('.err').textContent = e.message; });
+        })();
+      }).catch(function (e) { ok.disabled = false; b.querySelector('.err').textContent = e.message; });
+    };
+    search();
+  }
+
+  /* ---------- infos TMDB en groupe (remix 86) : chaque dossier reçoit le titre trouvé tout seul ---------- */
+  function groupBox() {
+    var where = st.root.label + (st.path ? ' › ' + st.path.split('/').join(' › ') : '');
+    var G = { items: [], job: null };
+    var b = dlg('<h2>Infos TMDB en groupe</h2><p>Dans « ' + esc(where) + ' ». Luciole cherche chaque dossier sur TMDB. Vérifiez les titres trouvés, décochez ceux qui sont faux ou réglez-les avec « Choisir… », puis lancez. ' +
+      'Pour chaque dossier coché : anciennes images et anciens .nfo remplacés, meilleures images choisies automatiquement. Les vidéos ne sont pas touchées.</p>' +
+      '<div class="ck-row" style="display:flex;gap:18px;flex-wrap:wrap"><label class="ck"><input type="checkbox" data-o="todo" checked> Seulement les dossiers « Sans infos »</label></div>' +
+      '<div class="sc-bar"><button class="btn" data-pv>Chercher sur TMDB</button><span class="gp-n" style="color:var(--muted)"></span>' +
+      '<button class="btn" data-all hidden style="margin-left:auto">Tout cocher / décocher</button></div>' +
+      '<div class="bar2" hidden><i></i></div><div class="bk-list"></div><div class="err"></div>' +
+      '<div class="row"><button class="btn" data-x>Fermer</button><button class="btn pri" data-go disabled>Remplacer les infos</button></div>');
+    b.querySelector('.dlg').classList.add('wide');
+    var list = b.querySelector('.bk-list'), go = b.querySelector('[data-go]'), n = b.querySelector('.gp-n'), bar = b.querySelector('.bar2'), err = b.querySelector('.err');
+    var closeBtn = b.querySelector('[data-x]'), dirty = false;
+    closeBtn.onclick = function () { b.remove(); if (dirty) reload(); };
+    function row(it, i) {
+      var m = it.match;
+      return '<label class="gp-it' + (it.done ? ' done' : '') + '"><input type="checkbox" data-k="' + i + '"' + (m && !it.done && !it.warn ? ' checked' : '') + (m && !it.done ? '' : ' disabled') + '>' +
+        (m && m.poster ? '<img src="' + esc(m.poster) + '" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=noimg></span>\'">' : '<span class="noimg"></span>') +
+        '<span class="gp-t"><b>' + (m ? esc(m.title) + (m.year ? ' (' + esc(m.year) + ')' : '') : '<em>Aucun titre sûr trouvé</em>') +
+        ' <span class="pill">' + (it.kind === 'tv' ? 'Série' : 'Film') + '</span>' + (it.state === 'ok' ? ' <span class="pill">a déjà des infos</span>' : '') + '</b>' +
+        (it.warn && !it.done ? '<em>À vérifier : ' + esc(it.warn) + '</em>' : '') +
+        '<small>' + esc(it.name) + (it.error ? ' — ' + esc(it.error) : '') + (it.done ? ' — fait' : '') + '</small></span>' +
+        (it.done ? '' : '<button class="btn" data-pick="' + i + '">Choisir…</button>') + '</label>';
+    }
+    function draw() {
+      list.innerHTML = G.items.map(row).join('');
+      var found = G.items.filter(function (x) { return x.match && !x.done; }).length;
+      n.textContent = G.items.length ? G.items.length + ' dossier(s), ' + found + ' titre(s) trouvé(s)' : 'Aucun dossier à traiter ici.';
+      b.querySelector('[data-all]').hidden = !found; count();
+    }
+    function count() {
+      var k = list.querySelectorAll('input[data-k]:checked').length;
+      go.disabled = !k || !!G.job; go.textContent = k ? 'Remplacer les infos (' + k + ')' : 'Remplacer les infos';
+    }
+    list.onchange = count;
+    list.onclick = function (e) {
+      var p = e.target.closest('[data-pick]'); if (!p) return;
+      e.preventDefault();
+      var it = G.items[+p.getAttribute('data-pick')];
+      // le choix à la main : la fenêtre habituelle du dossier, qui écrit tout de suite
+      scrapeBox({ name: it.name }, it.path, function () { it.done = true; dirty = true; draw(); });
+    };
+    b.querySelector('[data-all]').onclick = function () {
+      var boxes = [].slice.call(list.querySelectorAll('input[data-k]:not(:disabled)')), on = boxes.some(function (c) { return !c.checked; });
+      boxes.forEach(function (c) { c.checked = on; }); count();
+    };
+    function poll(id, step, end) {
+      api('GET', '/api/files/scrape/status?job=' + id).then(function (x) {
+        bar.querySelector('i').style.width = Math.round(x.done / Math.max(1, x.total) * 100) + '%';
+        step(x);
+        if (x.state === 'encours') return setTimeout(function () { poll(id, step, end); }, 900);
+        end(x);
+      }).catch(function (e) { G.job = null; err.textContent = e.message; });
+    }
+    b.querySelector('[data-pv]').onclick = function () {
+      if (G.job) return;
+      err.textContent = ''; list.innerHTML = ''; G.items = []; bar.hidden = false; bar.querySelector('i').style.width = '0';
+      G.job = 'search'; count();
+      api('POST', '/api/files/scrape/group', { root: st.root.id, path: st.path, only_todo: b.querySelector('[data-o="todo"]').checked }).then(function (j) {
+        poll(j.id, function (x) { n.textContent = 'Recherche ' + x.done + ' / ' + x.total + '…'; },
+          function (x) { G.job = null; bar.hidden = true; G.items = x.items; draw(); });
+      }).catch(function (e) { G.job = null; bar.hidden = true; err.textContent = e.message; });
+    };
+    go.onclick = function () {
+      var items = [].map.call(list.querySelectorAll('input[data-k]:checked'), function (c) {
+        var it = G.items[+c.getAttribute('data-k')]; return { name: it.name, kind: it.kind, id: it.match.id };
+      });
+      if (!items.length) return;
+      err.textContent = ''; G.job = 'apply'; count(); bar.hidden = false; bar.querySelector('i').style.width = '0';
+      api('POST', '/api/files/scrape/group', { root: st.root.id, path: st.path, items: items }).then(function (j) {
+        poll(j.id, function (x) { n.textContent = x.done + ' / ' + x.total + (x.current ? ' — ' + x.current : '') + ' · ' + x.written + ' fichier(s) écrit(s)'; },
+          function (x) {
+            G.job = null; dirty = true; bar.hidden = true;
+            var names = {}; items.forEach(function (i) { names[i.name] = 1; });
+            var bad = {}; (x.errors || []).forEach(function (e) { bad[e.path.split('/').pop()] = e.error; });
+            G.items.forEach(function (it) { if (names[it.name] && !bad[it.name]) it.done = true; else if (bad[it.name]) it.error = bad[it.name]; });
+            draw();
+            n.textContent = 'Terminé : ' + x.ok + ' dossier(s) traité(s), ' + x.written + ' fichier(s) écrit(s)' + (x.errors.length ? ', ' + x.errors.length + ' erreur(s)' : '') + '.';
+          });
+      }).catch(function (e) { G.job = null; count(); err.textContent = e.message; });
+    };
+    b.querySelector('[data-pv]').click();
+  }
+
+  /* ---------- renommage en groupe : retirer les {…} ou rechercher / remplacer, aperçu à cocher ---------- */
+  function bulkBox() {
+    var where = st.root.label + (st.path ? ' › ' + st.path.split('/').join(' › ') : '');
+    var B = { mode: 'tags', items: [] };
+    var b = dlg('<h2>Renommer en groupe</h2><p>Dans « ' + esc(where) + ' ». Rien n’est renommé avant d’avoir vu l’aperçu et cliqué sur « Renommer ».</p>' +
+      '<div class="seg" style="align-self:flex-start"><button data-m="tags" class="on">Retirer les {…}</button><button data-m="replace">Rechercher / remplacer</button></div>' +
+      '<div class="bk-rep" hidden><div class="sc-bar"><input class="edit" data-f placeholder="Rechercher"><input class="edit" data-r placeholder="Remplacer par (vide = supprimer)"></div>' +
+      '<div class="ck-row" style="display:flex;gap:18px;flex-wrap:wrap"><label class="ck"><input type="checkbox" data-o="regex"> Expression régulière</label>' +
+      '<label class="ck"><input type="checkbox" data-o="case"> Respecter les majuscules</label></div></div>' +
+      '<div class="ck-row" style="display:flex;gap:18px;flex-wrap:wrap"><label class="ck"><input type="checkbox" data-o="recursive" checked> Sous-dossiers aussi</label>' +
+      '<label class="ck"><input type="checkbox" data-o="dirs" checked> Dossiers</label><label class="ck"><input type="checkbox" data-o="files" checked> Fichiers</label>' +
+      '<label class="ck"><input type="checkbox" data-o="keep_ext" checked> Ne pas toucher à l’extension</label></div>' +
+      '<div class="sc-bar"><button class="btn" data-pv>Aperçu</button><span class="bk-n" style="color:var(--muted)"></span>' +
+      '<button class="btn" data-all hidden style="margin-left:auto">Tout cocher / décocher</button></div>' +
+      '<div class="bk-list"></div><div class="err"></div>' +
+      '<div class="row"><button class="btn" data-x>Fermer</button><button class="btn pri" data-go disabled>Renommer</button></div>');
+    b.querySelector('.dlg').classList.add('wide');
+    var list = b.querySelector('.bk-list'), go = b.querySelector('[data-go]'), cnt = b.querySelector('.bk-n');
+    b.querySelector('[data-x]').onclick = function () { b.remove(); };
+    function opts() {
+      var o = { root: st.root.id, path: st.path, mode: B.mode, find: b.querySelector('[data-f]').value, repl: b.querySelector('[data-r]').value };
+      [].forEach.call(b.querySelectorAll('[data-o]'), function (c) { o[c.getAttribute('data-o')] = c.checked; });
+      return o;
+    }
+    function stale() { B.items = []; list.innerHTML = ''; go.disabled = true; go.textContent = 'Renommer'; cnt.textContent = ''; b.querySelector('[data-all]').hidden = true; }
+    [].forEach.call(b.querySelectorAll('[data-m]'), function (x) {
+      x.onclick = function () {
+        B.mode = x.getAttribute('data-m');
+        [].forEach.call(b.querySelectorAll('[data-m]'), function (y) { y.classList.toggle('on', y === x); });
+        b.querySelector('.bk-rep').hidden = B.mode !== 'replace'; stale();
+      };
+    });
+    b.querySelectorAll('input').forEach(function (i) { i.addEventListener('input', stale); i.addEventListener('change', stale); });
+    function count() {
+      var n = list.querySelectorAll('input[data-k]:checked').length;
+      go.disabled = !n; go.textContent = n ? 'Renommer (' + n + ')' : 'Renommer';
+    }
+    b.querySelector('[data-pv]').onclick = function () {
+      list.innerHTML = '<p>Calcul de l’aperçu…</p>'; b.querySelector('.err').textContent = '';
+      api('POST', '/api/files/bulk', opts()).then(function (d) {
+        B.items = d.items;
+        cnt.textContent = d.items.length ? d.items.length + ' élément(s) à renommer' + (d.truncated ? ' (liste limitée)' : '') : 'Aucun nom ne change.';
+        b.querySelector('[data-all]').hidden = !d.items.length;
+        list.innerHTML = d.items.map(function (it, i) {
+          return '<label class="bk-it' + (it.problem ? ' bad' : '') + '"><input type="checkbox" data-k="' + i + '"' + (it.problem ? ' disabled' : ' checked') + '>' +
+            '<span class="ic">' + svg(it.dir ? 'folder' : kind(it.name)) + '</span><span class="bk-t"><s>' + esc(it.path) + '</s><b>' + esc(it.new) + '</b>' +
+            (it.problem ? '<em>' + esc(it.problem) + '</em>' : '') + '</span></label>';
+        }).join('');
+        count();
+      }).catch(function (e) { list.innerHTML = ''; b.querySelector('.err').textContent = e.message; });
+    };
+    list.onchange = count;
+    b.querySelector('[data-all]').onclick = function () {
+      var boxes = [].slice.call(list.querySelectorAll('input[data-k]:not(:disabled)')), on = boxes.some(function (c) { return !c.checked; });
+      boxes.forEach(function (c) { c.checked = on; }); count();
+    };
+    go.onclick = function () {
+      var items = [].map.call(list.querySelectorAll('input[data-k]:checked'), function (c) { var it = B.items[+c.getAttribute('data-k')]; return { path: it.path, new: it.new }; });
+      if (!items.length) return;
+      go.disabled = true; go.textContent = 'Renommage…';
+      api('POST', '/api/files/bulk', { root: st.root.id, path: st.path, items: items }).then(function (r) {
+        list.innerHTML = '<p>' + r.renamed + ' élément(s) renommé(s).' + (r.errors.length ? ' ' + r.errors.length + ' erreur(s) :' : '') + '</p>' +
+          r.errors.map(function (e) { return '<p class="err">' + esc(e.path) + ' : ' + esc(e.error) + '</p>'; }).join('');
+        cnt.textContent = ''; b.querySelector('[data-all]').hidden = true; go.textContent = 'Renommer';
+        b.querySelector('[data-x]').onclick = function () { b.remove(); reload(); };
+      }).catch(function (e) { go.disabled = false; go.textContent = 'Renommer'; b.querySelector('.err').textContent = e.message; });
+    };
+  }
+
+  /* ---------- envoi de fichiers ---------- */
+  function upload(files) {
+    if (!st.root || st.root.ro) return;
+    var root = st.root, path = st.path, queue = [].slice.call(files);
+    (function next() {
+      var f = queue.shift(); if (!f) return reload();
+      var el = document.createElement('div'); el.className = 'up';
+      el.innerHTML = '<div>' + esc(f.name) + ' <span style="color:var(--muted)">' + size(f.size) + '</span></div><div class="bar"><i></i></div>';
+      $('ups').appendChild(el);
+      var x = new XMLHttpRequest();
+      x.open('PUT', '/files/put?root=' + encodeURIComponent(root.id) + '&path=' + encodeURIComponent(path) + '&name=' + encodeURIComponent(f.name));
+      if (srvTok) x.setRequestHeader('X-Luciole-Token', srvTok);
+      x.setRequestHeader('X-Files-Token', ftok);
+      x.upload.onprogress = function (e) { if (e.lengthComputable) el.querySelector('i').style.width = (e.loaded / e.total * 100) + '%'; };
+      x.onload = function () {
+        var d = {}; try { d = JSON.parse(x.responseText); } catch (er) {}
+        if (x.status === 200) { el.querySelector('i').style.width = '100%'; setTimeout(function () { el.remove(); }, 1500); }
+        else { el.classList.add('bad'); el.insertAdjacentHTML('beforeend', '<div style="color:var(--red)">' + esc(d.error || ('erreur ' + x.status)) + '</div>'); setTimeout(function () { el.remove(); }, 8000); }
+        next();
+      };
+      x.onerror = function () { el.classList.add('bad'); el.insertAdjacentHTML('beforeend', '<div style="color:var(--red)">envoi interrompu</div>'); next(); };
+      x.send(f);
+    })();
+  }
+  var list = $('list');
+  list.addEventListener('dragover', function (e) { if (st.root && !st.root.ro) { e.preventDefault(); list.classList.add('over'); } });
+  list.addEventListener('dragleave', function (e) { if (e.target === list) list.classList.remove('over'); });
+  list.addEventListener('drop', function (e) { e.preventDefault(); list.classList.remove('over'); upload(e.dataTransfer.files); });
+  $('fileIn').onchange = function () { upload(this.files); this.value = ''; };
+
+  $('bMkdir').innerHTML = svg('plus') + 'Nouveau dossier';
+  $('bUp').innerHTML = svg('up') + 'Envoyer';
+  $('bRefresh').innerHTML = svg('refresh');
+  $('bTmdb').innerHTML = svg('tmdb') + 'Infos TMDB';
+  $('bBulk').innerHTML = svg('edit') + 'Renommer en groupe';
+  $('bBulk').onclick = function () { bulkBox(); };
+  $('bGroup').onclick = function () { groupBox(); };
+  $('bTmdb').onclick = function () { scrapeBox({ name: st.path.split('/').pop() }, st.path); };
+  $('bCode').innerHTML = svg('key');
+  $('bMkdir').onclick = function () { ask('Nouveau dossier', '', '', 'Créer', function (v) { return api('POST', '/api/files/op', { op: 'mkdir', root: st.root.id, path: st.path, name: v }); }); };
+  $('bUp').onclick = function () { $('fileIn').click(); };
+  $('bRefresh').onclick = reload;
+  $('bCode').onclick = function () {
+    ask('Changer le code', 'Nouveau code de 4 à 8 chiffres. Les autres navigateurs devront le retaper.', '', 'Changer', function (v) {
+      return api('POST', '/api/files/code', { code: v }).then(function (d) { ftok = d.token; try { localStorage.setItem('luciole.files.tok', ftok); } catch (e) {} });
+    });
+  };
+
+  api('GET', '/api/files/state').then(function (d) { if (d.ok) start(); else gate(); }).catch(function () { gate(); });
+})();
+</script>
+</body>
+</html>

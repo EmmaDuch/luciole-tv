@@ -224,7 +224,7 @@ class Converter:
             kept = ""
             if keep_original(db):
                 root = f["root_path"] or os.path.dirname(src)
-                rel = os.path.relpath(src, root) if src.startswith(root.rstrip("/") + "/") else os.path.basename(src)
+                rel = os.path.relpath(src, root) if src.startswith(root.rstrip("/\\") + os.sep) else os.path.basename(src)
                 dest = os.path.join(root, KEEP_DIR, rel)
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
                 shutil.move(src, dest)

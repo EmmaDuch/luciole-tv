@@ -19,7 +19,7 @@ from .common import merge_hosts, norm, now, xmltv_time
 
 log = logging.getLogger("luciole.epg")
 
-from . import UA
+from . import UA, ua_for
 _CLEAN = re.compile(r"(?:\b(?:hd|fhd|uhd|sd|4k|hevc|h265|tv|tnt)\b|[^a-z0-9]+)")
 
 
@@ -74,14 +74,24 @@ def automap(db):
     """Associe chaque chaîne non réglée à la main à la meilleure chaîne du guide."""
     cands = {}
     for r in db.execute("SELECT c.src, c.xid, c.norm FROM epg_chan c JOIN epg_src s ON s.id = c.src "
-                        "WHERE s.enabled = 1 ORDER BY s.pos, s.id"):
+                        "WHERE s.enabled = 1 AND s.url != 'grabber:local' ORDER BY s.pos, s.id"):
         cands.setdefault(r["norm"], (r["src"], r["xid"]))  # la première source gagne
     manual = {r["chan"] for r in db.execute("SELECT chan FROM epg_map WHERE auto = 0")}
+    # grabber intégré : la chaîne récupérée pour elle passe avant tout, si elle a bien des programmes
+    forced = {}
+    try:
+        for r in db.execute("SELECT a.chan, s.id AS src, a.xid FROM grab_assign a JOIN epg_src s "
+                            "ON s.url = 'grabber:local' AND s.enabled = 1 WHERE EXISTS "
+                            "(SELECT 1 FROM epg e WHERE e.channel = 's' || s.id || ':' || a.xid)"):
+            forced[r["chan"]] = (r["src"], r["xid"])
+    except Exception:
+        forced = {}
+    # (le grabber n'est jamais choisi par le nom : ses chaînes sont attribuées une à une, ci-dessus)
     rows = []
     for r in db.execute("SELECT id, name, orig_name FROM live"):
         if r["id"] in manual:
             continue
-        hit = cands.get(match_key(r["name"])) or cands.get(match_key(r["orig_name"]))
+        hit = forced.get(r["id"]) or cands.get(match_key(r["name"])) or cands.get(match_key(r["orig_name"]))
         if hit:
             rows.append((r["id"], hit[0], hit[1]))
     with db:
@@ -140,9 +150,18 @@ def search_channels(db, term, limit=40):
 
 
 # ---------- téléchargement ----------
+_GRAB_FILE = {"path": ""}       # fichier produit par le grabber intégré (réglé par le serveur)
+
+
+def set_grabber_file(path):
+    _GRAB_FILE["path"] = path
+
+
 def _open(url, timeout):
     """Flux de lecture : le fichier n'est jamais chargé en entier en mémoire."""
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "identity"})
+    if url == "grabber:local":
+        return open(_GRAB_FILE["path"], "rb")
+    req = urllib.request.Request(url, headers={"User-Agent": ua_for(url), "Accept-Encoding": "identity"})
     r = urllib.request.urlopen(req, timeout=timeout)
     head = r.peek(2)[:2] if hasattr(r, "peek") else b""
     if head == b"\x1f\x8b" or url.endswith(".gz"):
@@ -178,17 +197,17 @@ def fetch(db, src_id, hours, timeout=180):
             # les chaînes sont toutes lues : on enregistre et on calcule l'association
             _save_channels(db, src_id, chans, hosts)
             automap(db)
-            wanted = {r["xid"] for r in db.execute("SELECT xid FROM epg_map WHERE src=? AND xid IS NOT NULL",
-                                                   (src_id,))}
+            if row["url"] == "grabber:local":
+                wanted = {c[1] for c in chans}      # le grabber n'a récupéré que les chaînes voulues
+            else:
+                wanted = {r["xid"] for r in db.execute("SELECT xid FROM epg_map WHERE src=? AND xid IS NOT NULL",
+                                                       (src_id,))}
             log.info("source %d : %d chaînes dans le fichier, %d associées", src_id, len(chans), len(wanted))
         ch = el.get("channel")
         if ch in wanted:
             start, stop = xmltv_time(el.get("start")), xmltv_time(el.get("stop"))
             if start and stop and stop > lo and start < hi and len(rows) < 600000:
-                icon_el = el.find("icon")
-                icon = (icon_el.get("src") if icon_el is not None else "") or ""
-                if icon:
-                    hosts.add(urllib.parse.urlsplit(icon).hostname)
+                icon = _picture(el, hosts)
                 rows.append((key_for(src_id, ch), start, stop, (el.findtext("title") or "").strip(),
                              (el.findtext("desc") or "").strip()[:600], icon,
                              (el.findtext("category") or "").strip()[:60], src_id))
@@ -198,14 +217,39 @@ def fetch(db, src_id, hours, timeout=180):
         automap(db)
     hosts.discard(None)
     hosts.discard("")
+    # par paquets (remix 97) : la base n'est plus bloquée pendant tout l'import
     with db:
         db.execute("DELETE FROM epg WHERE src=?", (src_id,))
-        db.executemany("INSERT INTO epg(channel, start, stop, title, descr, icon, categ, src) "
-                       "VALUES (?,?,?,?,?,?,?,?)", rows)
+    for i in range(0, len(rows), 5000):
+        with db:
+            db.executemany("INSERT INTO epg(channel, start, stop, title, descr, icon, categ, src) "
+                           "VALUES (?,?,?,?,?,?,?,?)", rows[i:i + 5000])
+    with db:
         merge_hosts(db, hosts)
         db.execute("UPDATE epg_src SET last=?, count=?, status='ok' WHERE id=?", (now(), len(rows), src_id))
     apply_map(db)
     return len(rows)
+
+
+def _picture(el, hosts):
+    """Image d'un programme : une image en largeur (<image orient="L"> : photo de l'émission) passe avant
+    l'<icon>, souvent une affiche en hauteur. Les deux sont gardées, séparées par une espace : la seconde
+    sert si la première ne se charge pas (voir images.py)."""
+    icon_el = el.find("icon")
+    icon = (icon_el.get("src") if icon_el is not None else "") or ""
+    wide = ""
+    for im in el.findall("image"):
+        u = (im.text or "").strip()
+        if u.startswith(("http://", "https://")) and (im.get("orient") == "L" or im.get("type") in ("still", "backdrop")) \
+                and im.get("system") != "titleTreatment":
+            wide = u
+            break
+    pics = [u for u in (wide, icon) if u and " " not in u]
+    for u in pics:
+        hosts.add(urllib.parse.urlsplit(u).hostname)
+    if len(pics) == 2 and pics[0] == pics[1]:
+        pics = pics[:1]
+    return " ".join(pics[:2])
 
 
 def _save_channels(db, src_id, chans, hosts):
@@ -224,7 +268,7 @@ def fetch_all(db, hours, timeout=180):
             total += fetch(db, r["id"], hours, timeout)
         except Exception as e:
             msg = str(e)[:200]
-            log.error("source %s non mise à jour : %s", r["url"], msg)
+            log.error("source %s non mise à jour : %s", r["url"].split("?")[0], msg)
             errors.append(msg)
             with db:
                 db.execute("UPDATE epg_src SET status=? WHERE id=?", ("erreur : " + msg, r["id"]))

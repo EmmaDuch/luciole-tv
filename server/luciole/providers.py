@@ -19,6 +19,7 @@ import time
 
 from .common import norm, now
 from .xtream import Xtream
+from .m3u import M3u
 
 STRIDE = 10 ** 10          # identifiants du fournisseur : jusqu'à dix chiffres
 
@@ -212,7 +213,15 @@ class Registry:
     def refresh(self, db):
         self.items = register(db, self.cfg)
         self.by_src = {p["src"]: p for p in self.items}
-        self.clients = {p["src"]: Xtream(p, self.cfg["sync"]["timeout"]) for p in self.items}
+        old = getattr(self, "clients", {})
+        self.clients = {}
+        for p in self.items:
+            if p.get("type") == "m3u":            # liste M3U : le client garde la liste lue d'une fois sur l'autre
+                c = old.get(p["src"])
+                self.clients[p["src"]] = c if isinstance(c, M3u) and c.url == p.get("m3u") else \
+                    M3u(p, self.cfg["sync"]["timeout"], self.cfg["server"]["data_dir"])
+            else:
+                self.clients[p["src"]] = Xtream(p, self.cfg["sync"]["timeout"])
         self.tz = {r["src"]: r["tz"] or "" for r in db.execute("SELECT src, tz FROM provider")}
 
     def client(self, src):

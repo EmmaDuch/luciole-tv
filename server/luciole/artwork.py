@@ -12,7 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import UA
+from . import ua_for, UA
 from PIL import Image
 
 MAX = 12 * 1024 * 1024
@@ -90,7 +90,7 @@ def fetch(url, timeout=20):
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError("adresse invalide : il faut une adresse commençant par http:// ou https://")
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "image/*"})
+    req = urllib.request.Request(url, headers={"User-Agent": ua_for(url), "Accept": "image/*"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             data = r.read(MAX + 1)

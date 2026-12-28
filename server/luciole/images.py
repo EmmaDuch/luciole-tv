@@ -8,7 +8,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from . import UA, logos
+from . import ua_for, UA, logos
 from PIL import Image
 
 WIDTHS = (64, 96, 128, 160, 240, 320, 480, 640, 1280, 1920)
@@ -85,12 +85,27 @@ class ImageCache:
         parts = urllib.parse.urlsplit(url)
         return parts.scheme in ("http", "https") and parts.hostname in self._hosts
 
-    def get(self, url, width, mode=""):
+    def get(self, url, width, mode="", tint="", fallback=""):
+        """fallback : autre image à prendre si la première ne se charge pas (photo absente d'un programme)."""
+        res = self._get(url, width, mode, tint)
+        if res is None and fallback:
+            res = self._get(fallback, width, mode, tint)
+        return res
+
+    def _get(self, url, width, mode="", tint=""):
         """Renvoie (chemin, type MIME) ou None. mode="logo" : logo de chaîne normalisé (logos.py) ;
-        mode="logow" : le même, au plus près, sans carré autour."""
+        mode="logow" : le même, au plus près, sans carré autour. tint="B6F23A" : logo d'une seule couleur
+        (celle du thème de l'appareil), seulement pour les logos."""
         width = next((w for w in WIDTHS if w >= width), WIDTHS[-1])
         logo = mode in ("logo", "logow")
-        key = hashlib.sha1((url + ("|" + mode + logos.VERSION if logo else "")).encode()).hexdigest()
+        color = None
+        if logo and tint and len(tint) == 6:
+            try:
+                color = (int(tint[0:2], 16), int(tint[2:4], 16), int(tint[4:6], 16))
+            except ValueError:
+                color = None
+        key = hashlib.sha1((url + ("|" + mode + logos.VERSION if logo else "") +
+                            ("|t" + tint.upper() if color else "")).encode()).hexdigest()
         for ext, mime in (("jpg", "image/jpeg"), ("png", "image/png")):
             path = os.path.join(self.dir, key[:2], f"{key}-{width}.{ext}")
             if os.path.exists(path):
@@ -104,7 +119,7 @@ class ImageCache:
                 with open(local, "rb") as fh:
                     data = fh.read(MAX_SOURCE + 1)
             else:
-                req = urllib.request.Request(url, headers={"User-Agent": UA})
+                req = urllib.request.Request(url, headers={"User-Agent": ua_for(url)})
                 with urllib.request.urlopen(req, timeout=15) as r:
                     data = r.read(MAX_SOURCE + 1)
             if len(data) > MAX_SOURCE:
@@ -114,7 +129,7 @@ class ImageCache:
                 img.draft("RGB", (width, width * 2))  # décodage JPEG plus rapide
             img.load()
             if logo:
-                img = logos.process(img, width, tight=mode == "logow")
+                img = logos.process(img, width, tight=mode == "logow", tint=color)
         except Exception:
             return None
         if not logo and img.width > width:
@@ -128,6 +143,6 @@ class ImageCache:
         else:
             path, mime = os.path.join(self.dir, key[:2], f"{key}-{width}.jpg"), "image/jpeg"
             tmp = f"{path}.{threading.get_ident()}.tmp"
-            img.convert("RGB").save(tmp, "JPEG", quality=82, optimize=True)
+            img.convert("RGB").save(tmp, "JPEG", quality=90 if width >= 1280 else 82, optimize=True)   # les grands fonds restent nets
         os.replace(tmp, path)
         return path, mime

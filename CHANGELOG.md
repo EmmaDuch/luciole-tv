@@ -1,81 +1,98 @@
-# Changements
+# Changelog
 
-## 1.0.1 — 21 novembre 2026
+*[Version française](CHANGELOG.fr.md)*
 
-- Lecteur : un **titre ou une ligne d'infos trop longs défilent** lentement au lieu d'être coupés.
-- Fiches : **réalisation et distribution** aussi sur les séries (« Création : … · Avec : … ») ; quand le fournisseur
-  ne donne aucun nom, TMDB complète (films et séries).
-- Direct : la barre du lecteur montre le **numéro de la chaîne à gauche et son logo en grand à droite**, sans répéter le nom
-  (le nom reste quand la chaîne n'a pas de logo).
-- **Logo du titre** sur les fiches des films et des séries (abonnements et médiathèque) : celui choisi à la main,
-  sinon le `clearlogo.png` posé à côté, sinon celui de TMDB (langue de l'interface, puis anglais). Il se choisit
-  dans la page web parmi tous les logos TMDB, par adresse web ou depuis le PC.
-- **Bande-annonce à la main** : un lien YouTube dans la fiche (page web) remplace celle du fournisseur ou de TMDB.
-- Direct : après une coupure, la chaîne est **relancée tout de suite** (avant les essais espacés), et une image figée
-  est repérée plus vite (10 s plus la durée du tampon, au lieu de 20 s).
-- Direct : la **liste des chaînes** affiche les programmes à jour dès l'ouverture (plus seulement ceux des chaînes
-  déjà regardées) et se ferme seule après 10 secondes sans appui ; la **mosaïque** se ferme seule après 30 secondes.
-- Médiathèque, **versions d'un film** mieux distinguées : le nom de l'édition est lu aussi entre parenthèses ou crochets
-  (« (The Remus Cut) », « [Version 35 MM] ») et dans `{edition-…}`, la durée de chaque version est affichée,
-  et **Nommer la version** (page web, Médiathèque) permet de lui donner un nom à la main.
-- Accueil : le grand bandeau ne montre plus que **les nouveautés des abonnements** : quatre films et quatre séries,
-  pris dans le bouquet « Nouveautés » du fournisseur s'il en a un, sinon les derniers ajoutés (la médiathèque
-  n'y figure pas). La reprise reste dans la rangée « Reprendre la lecture » juste en dessous.
-- **Ajouter une chaîne à la main** depuis la page web (onglet Chaînes) : un lien de flux, ou une liste M3U
-  (adresse ou contenu collé). Elles arrivent dans le bouquet « Mes liens » et peuvent aller directement
-  dans un de vos bouquets ; nom, numéro, logo et guide se règlent comme pour les autres.
-- Lecteur, séries : l'image à côté du titre est celle de l'épisode ; à défaut l'affiche de la série si elle est bien en hauteur, sinon rien (plus d'image mal rognée).
-- Le cache d'images se vide tout seul : une image qui n'a pas été affichée depuis 30 jours est effacée
-  à la synchronisation (vignettes de programmes passés surtout). Les images choisies à la main ne sont jamais touchées.
-- **Code parental** : depuis la page web, choisissez un code et verrouillez des bouquets (chaînes, films ou séries).
-  Sur la TV, ils gardent un cadenas ; leurs titres n'apparaissent nulle part (recherche, accueil, reprise, favoris)
-  et ne se lisent pas sans le code. Une fois tapé, tout reste ouvert jusqu'à la fermeture de l'appli.
-- **Langue audio et sous-titres choisis d'avance**, séparément pour le direct, les films et les séries
-  (Réglages › Langue audio et sous-titres). Dans une série, un changement fait pendant un épisode
-  est gardé pour les épisodes suivants.
-- **Format de l'image** dans le lecteur : entière avec bandes noires, plein écran (étirée), ou d'après la vidéo.
-  Retenu chaîne par chaîne en direct, une fois pour toutes en films et séries.
-- **Mémoire tampon du direct** réglable (3, 8, 15 ou 30 secondes) : moins de coupures sur un flux irrégulier.
-- **Taille des sous-titres** réglable : petite, moyenne, grande, très grande.
-- Accueil : le fond est un vrai fond de film en HD (1920 px), demandé au fournisseur en arrière-plan
-  la première fois ; la petite jaquette étirée n'est plus qu'un dernier recours.
-- Pendant le direct, **changer de bouquet** sans quitter la lecture : en tête de la liste rapide (Gauche),
-  ou touche bleue dans la mosaïque. Haut et Bas suivent ensuite le nouveau bouquet.
-- Accueil : le bouton « Voir la fiche » est de nouveau atteignable avec la flèche droite.
-- Abonnements : la dernière erreur porte sa date et son heure, pour savoir si elle est plus récente que la dernière synchronisation réussie.
+## 1.1.0
+
+Version 1.1.0 gathers more than a hundred development builds. Luciole gets a new look, inspired by IPTVnator,
+a much richer web page and a Windows server. The server, the TV app and their settings carry over from 1.0:
+install the new server over the old one and the new app over the old one.
+
+### TV app
+
+- **New interface**: a fixed side menu (Home, TV, Movies, Series, Favourites, History, Library, Search, Settings),
+  focus in the theme colour, the current channel and the time at the bottom of the menu.
+- **Home**: a wide banner with the new movies and series of your subscriptions (summary, Watch, Details), then
+  rows for recent channels, resume watching, movies, series and favourite channels.
+- **Live TV**: categories on the left, the channel list with the current programme and its progress, and a large
+  preview on the right. A full-screen **grid guide** (now, earlier, later, day by day).
+- **Player**: floating channel list and floating guide over the picture (adjustable transparency), quick menu,
+  **Record** button, programme sheets with a short summary and the full one in large type, a "next episode" screen,
+  cleaner subtitles (no more `{\an8}` codes, top-aligned subtitles shown at the top).
+- **Screensaver**, and a subscription gauge in the theme colour that turns orange 30 days before the end and red 7 days before.
+- Sorting for movies, series and the Library; actors and video quality on the sheets; the programme picture while zapping.
+- The language follows the TV: French if the TV is in French, English otherwise (it can still be changed in Settings).
+
+### Web page
+
+- **Redesigned**: an icon bar to watch (Dashboard, Live TV, Favourite channels, Movies, Series, Library),
+  a top bar with search (Ctrl+K), theme and language. Everything else is under the cog, in **Configuration**.
+- **Dashboard**: a carousel of the new titles and the last channel watched in large (programme, summary, progress).
+- **Watch in the browser**: live TV, replay, movies and series, with three players to choose from (HTML5, Video.js,
+  ArtPlayer), a direct relay for a fast start and ffmpeg as a fallback (AC3 sound, .mkv…), audio language and
+  subtitles, seeking, resume from one device to another.
+- **Grid guide**, Movies and Series by category, Library by category, title sheets with Watch, Resume and From the start.
+- **Configuration without a terminal**: subscriptions (Xtream or M3U playlist, typed on your phone with a QR code),
+  network, TMDB, synchronisation, an optional administration password, and **backup and restore** of all settings.
+- **Editors**: your bouquets by drag and drop, **merged bouquets** across several providers, channels hidden one by one,
+  backup sources for a channel, name rules (cleaning, separating original-language versions), posters and
+  backdrops from TMDB, a parental code.
+- **Recordings and downloads**: record a programme or a time slot, watch while recording, "Watch and keep" for
+  series; network shares.
+- **File manager** (`/fichiers`): browse your media folders, read text files, write TMDB information (.nfo and
+  images) next to a movie or a series.
+- **Built-in guide grabber** (iptv-org/epg): the channels' country, test and ranking of the guide sites, choice per channel.
+- Logos tinted in the theme colour (per device), four more colour themes, and the `luciole-tester-chaines` tool,
+  which tests every channel of a bouquet on all its sources.
+- The language follows the browser: French if the browser is in French, English otherwise.
+
+### Server
+
+- **Windows version**: a zip with `installer-windows.cmd`, which installs Python and ffmpeg itself.
+- **Device remote control** (`/api/remote/…`): the TV app, the web page and the desktop app report what they
+  are playing, and another tool (home automation…) can send them a channel, a movie or an episode, and play,
+  pause, next, previous or stop. A play order can ask to start from the beginning.
+- The provider is spared: fewer requests, one connection per subscription, sessions closed properly.
+
+### Desktop app (Linux)
+
+- **New**: Luciole for computers (Qt + mpv): live TV and guide, movies and series, recordings, Library, audio track
+  and subtitle choice. An Arch Linux package is built with `outils/paquet-desktop.sh`.
+
+## 1.0.1 — 21 November 2026
+
+- Player: a title or an information line that is too long scrolls slowly instead of being cut.
+- Sheets: director and cast on series too; TMDB fills in when the provider gives no names.
+- Live: the channel number on the left of the player bar and its logo in large on the right.
+- A **title logo** on movie and series sheets (chosen by hand, the `clearlogo.png` next to the file, or TMDB's).
+- **Trailer by hand**: a YouTube link on the sheet (web page) replaces the provider's or TMDB's.
+- Live: after a cut, the channel restarts at once, and a frozen picture is detected sooner.
+- Live: the channel list shows up-to-date programmes as soon as it opens and closes after 10 seconds without a
+  key press; the mosaic closes after 30 seconds.
+- Media library: versions of a movie are better told apart (edition name, duration of each version, **Name the version**).
+- Home: the large banner only shows the new titles of the subscriptions (four movies and four series).
+- **Add a channel by hand** from the web page: a stream link or an M3U playlist, in the "My links" bouquet.
+- Series player: the picture next to the title is the episode's.
+- The image cache empties itself (images not shown for 30 days), except images chosen by hand.
+- **Parental code**: lock bouquets from the web page; their titles appear nowhere and do not play without the code.
+- **Audio language and subtitles chosen in advance**, separately for live TV, movies and series.
+- **Picture format** in the player: whole with black bars, full screen, or from the video.
+- **Live buffer** adjustable (3, 8, 15 or 30 seconds) and **subtitle size** adjustable.
+- Home: the background is a real HD movie backdrop.
+- **Change bouquet during live TV** without leaving playback.
+- Subscriptions: the last error shows its date and time.
 
 ## 1.0 — Luciole
 
-Première version publique.
+First public version.
 
-### Fonctions
-
-- **Plusieurs abonnements IPTV** dans une seule installation : un bloc `[[xtream]]` par abonnement.
-  Le direct mélange toutes les chaînes dans une liste, avec une pastille de provenance (lettre sur couleur)
-  et un filtre par abonnement. Option `decalage` pour séparer les numéros de chaînes.
-- **État des abonnements** : statut, date d'expiration, jours restants, connexions utilisées sur autorisées.
-  Sur la page web et dans les réglages du téléviseur.
-- **Bibliothèque** : une sélection personnelle de films et de séries, dans des catégories que vous créez,
-  pré-remplies d'après le genre TMDB (ou celui du fournisseur), traduit, puis corrigeable.
-- **Mosaïque** en direct, sur la touche droite : toutes les chaînes en vignettes, programme en cours et suivant,
-  la chaîne regardée continue dans un cadre.
-- **Démarrage automatique réglable depuis le téléviseur**, avec l'adresse du téléviseur proposée d'office.
-- **Deux thèmes** sombres, Luciole (vert) et Ambre, et **français / anglais** dans l'appli et la page web.
-- **Logos** préparés par le serveur : fond noir retiré, rognés, taille homogène, sur fond transparent.
-- **Page d'accueil web** à la racine, et adresse `http://luciole.local:8765` (Avahi).
-- Installation documentée sur Proxmox, Raspberry Pi ou PC ; fuseau horaire réglé par le script d'installation.
-- **Médiathèque → Bibliothèque** depuis la page web : cocher des films ou des séries de vos dossiers
-  et les ranger d'un coup, selon leur genre ou dans la catégorie choisie. Un clic sur un dossier ne montre que lui.
-- **Conversion du son** (DTS, TrueHD → AC3) depuis la page web, si l'installation autorise l'écriture
-  dans la médiathèque. La vidéo n'est pas touchée ; l'original est supprimé, ou gardé sur demande.
-- **Plusieurs versions d'un film** (4K, 1080p, 720p) : une seule fiche, la meilleure version lisible démarre,
-  une autre se choisit sur la fiche, et Luciole passe à la suivante si une version ne démarre pas.
-  Limite de qualité réglable sur le téléviseur.
-- **Arborescence Kodi / Plex / Jellyfin** : bandes-annonces et bonus reconnus (plus jamais pris pour des films),
-  bouton **Bonus** sur la fiche, bande-annonce locale lue avant YouTube, logo `clearlogo` à la place du titre.
-- **En direct en vignettes** : l'image du programme en cours (XMLTV) ou le logo de la chaîne, à la place des blocs
-  de la grille ; la grille horaire reste à un OK, sur la ligne « Affichage ».
-- **Numérotation par bouquet** : chaque bouquet a ses numéros, la TV les suit (touches 0–9 comprises).
-- **Tri de la Bibliothèque** : ajout récent, date de sortie, ou de A à Z.
-- **Résumé pendant la lecture** d'un film ou d'un épisode : la touche Bas ouvre un volet sous les commandes.
-- En-tête : loupe, réglages et heure sur la ligne du logo ; la pastille de la chaîne en cours à droite des onglets.
+- **Several IPTV subscriptions** in one installation; live TV mixes every channel in one list, with a source badge
+  and a filter per subscription.
+- **Subscription status**: status, expiry date, days left, connections used out of allowed.
+- **Library**: your own selection of movies and series, in categories you create, pre-filled from the TMDB genre.
+- **Mosaic** in live TV (right key): every channel as a thumbnail, the channel being watched carries on in a frame.
+- **Automatic start set from the TV**; two dark themes (Luciole green and Amber); **French and English**.
+- **Logos** prepared by the server; a home web page and the `http://luciole.local:8765` address (Avahi).
+- **Media library**: your own movies and series next to the catalogue, several versions of a movie, Kodi / Plex /
+  Jellyfin folder layouts (trailers and extras recognised), sound conversion (DTS, TrueHD → AC3).
+- **Live TV as thumbnails**, numbering per bouquet, Library sorting, summary during playback.
