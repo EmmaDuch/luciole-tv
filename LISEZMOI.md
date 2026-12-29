@@ -2,6 +2,8 @@
 
 ![Luciole : petite lumière, grand écran](images/presentation-fr.png)
 
+Site : **[luciole-tv.com/fr](https://luciole-tv.com/fr/)**
+
 **Luciole** met le direct, les films et les séries de vos abonnements IPTV sur votre téléviseur, dans votre
 navigateur et sur votre ordinateur, avec une interface pensée pour la télécommande. Un petit serveur à la maison
 fait le travail lourd : catalogue, guide des programmes, images, enregistrements. Les écrans, eux, ne font
