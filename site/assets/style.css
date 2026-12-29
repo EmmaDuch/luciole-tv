@@ -135,3 +135,14 @@ dialog[open] { animation: pop .18s ease-out; }
 .dlg .more { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: .9rem; }
 .x { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--text); font-size: 1.5rem; line-height: 1; cursor: pointer; }
 .x:hover { border-color: var(--muted); }
+
+/* défilement dans la fenêtre : barre discrète, coins arrondis préservés, croix toujours visible */
+dialog { overflow: hidden; display: none; flex-direction: column; }
+dialog[open] { display: flex; }
+.dlg { overflow-y: auto; overscroll-behavior: contain; padding-top: 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.dlg::-webkit-scrollbar { width: 8px; }
+.dlg::-webkit-scrollbar-track { background: transparent; }
+.dlg::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+.dlg header { position: sticky; top: 0; z-index: 1; background: var(--dusk); padding: 26px 0 10px; margin-bottom: 0; }
+.dlg p code { white-space: nowrap; }
+.dlg pre code { display: block; white-space: pre; line-height: 1.7; }
