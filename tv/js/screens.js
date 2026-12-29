@@ -2013,12 +2013,12 @@ function PlayerScreen(o) {
       if (c && !LiveUrls.get(c.id)) API.get('/api/play?kind=live&preview=1&id=' + c.id).then(function (r) { if (!r.local) LiveUrls.put(c.id, r); }).catch(function () {});
     });
   }
-  function zap(delta, absolute) {
+  function zap(delta, absolute, compact) {
     if (!live) return;
     var n = o.channels.length;
     idx = absolute !== undefined ? absolute : (idx + delta + n) % n;
     ensureNow(o.channels[idx], function () { if (alive) { liveInfo(); popular(); } });
-    liveInfo(); showUI(false, !ui.classList.contains('compact'));
+    liveInfo(); showUI(false, compact ? false : !ui.classList.contains('compact'));
     zapBox.textContent = o.channels[idx].num || o.channels[idx].name; zapBox.classList.remove('hidden');
     var t = Date.now(), burst = t - lastZap < 700; lastZap = t;
     clearTimeout(zapTimer);
@@ -2560,8 +2560,11 @@ function PlayerScreen(o) {
     }
     if (live) {
       /* Haut / P+ : chaîne suivante (1 → 2 → 3…), Bas / P- : précédente ; boucle aux extrémités */
-      if (!Router.overlays.length && (k === KEY.CH_UP || (k === KEY.UP && wasHidden))) { setStatus(''); zap(1); return true; }
-      if (!Router.overlays.length && (k === KEY.CH_DOWN || (k === KEY.DOWN && wasHidden))) { setStatus(''); zap(-1); return true; }
+      /* Android TV : les télécommandes n'ont souvent pas de touches P+ / P- ; Haut et Bas zappent aussi tant que
+         seule la barre discrète est affichée, et le zapping la garde discrète */
+      var arrowZap = wasHidden || (IS_ANDROID && ui.classList.contains('compact'));
+      if (!Router.overlays.length && (k === KEY.CH_UP || (k === KEY.UP && arrowZap))) { setStatus(''); zap(1, undefined, IS_ANDROID); return true; }
+      if (!Router.overlays.length && (k === KEY.CH_DOWN || (k === KEY.DOWN && arrowZap))) { setStatus(''); zap(-1, undefined, IS_ANDROID); return true; }
       if (k === KEY.GUIDE) { guidePanel(); return true; }
       if (k === KEY.YELLOW) { App.toggleFavChannel(o.channels[idx], liveInfo); return true; }
       if (k === KEY.RED) {

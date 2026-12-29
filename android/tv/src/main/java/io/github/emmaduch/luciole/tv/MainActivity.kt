@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.SurfaceView
 import android.view.View
@@ -39,11 +40,16 @@ class MainActivity : Activity() {
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
 
-        val videoBox = AspectRatioFrameLayout(this).apply { visibility = View.GONE }
+        // le rectangle demandé par la page, et dedans la vidéo à ses proportions, centrée
+        // (un film en 2,39:1 ne colle plus en haut de l'écran)
+        val videoArea = FrameLayout(this).apply { visibility = View.GONE }
+        val videoBox = AspectRatioFrameLayout(this)
         val surface = SurfaceView(this)
         videoBox.addView(surface, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        root.addView(videoBox, FrameLayout.LayoutParams(0, 0))
+        videoArea.addView(videoBox, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+        root.addView(videoArea, FrameLayout.LayoutParams(0, 0))
 
         web = WebView(this)
         root.addView(web, FrameLayout.LayoutParams(
@@ -78,7 +84,7 @@ class MainActivity : Activity() {
         // version d'essai : la page s'inspecte depuis un PC (chrome://inspect), téléviseur branché par adb
         WebView.setWebContentsDebuggingEnabled(true)
 
-        player = NativePlayer(this, web, videoBox, surface)
+        player = NativePlayer(this, web, videoArea, videoBox, surface)
         web.addJavascriptInterface(player.bridge, "LucioleNative")
         web.loadUrl("file:///android_asset/index.html")
         web.requestFocus()
@@ -106,6 +112,14 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // OK : appuyé, répété tant qu'il est tenu, relâché. Laissé au WebView, un appui long ouvrait son menu
+        // contextuel (au milieu de l'écran) au lieu de l'appui long de Luciole.
+        if (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER ||
+            event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            val type = if (event.action == KeyEvent.ACTION_UP) "keyup" else "keydown"
+            web.evaluateJavascript("window.__lucioleAV && __lucioleAV.key(13, '$type')", null)
+            return true
+        }
         val code = tizenCode(event.keyCode) ?: return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN) {
             web.evaluateJavascript("window.__lucioleAV && __lucioleAV.key($code)", null)

@@ -50,6 +50,7 @@ import kotlin.math.roundToInt
 class NativePlayer(
     private val activity: Activity,
     private val web: WebView,
+    private val area: FrameLayout,
     private val box: AspectRatioFrameLayout,
     private val surface: SurfaceView,
 ) {
@@ -161,7 +162,7 @@ class NativePlayer(
         stateStr = "NONE"
         posMs = 0; durMs = 0
         tracks = Tracks.EMPTY; refs = emptyList(); tracksJson = "[]"; currentJson = "[]"
-        box.visibility = View.GONE
+        area.visibility = View.GONE
         keepScreenOn(false)
     }
 
@@ -263,8 +264,8 @@ class NativePlayer(
         val lp = FrameLayout.LayoutParams((w * s).roundToInt(), (h * s).roundToInt())
         lp.leftMargin = (x * s).roundToInt()
         lp.topMargin = (y * s).roundToInt()
-        box.layoutParams = lp
-        box.visibility = View.VISIBLE
+        area.layoutParams = lp
+        area.visibility = View.VISIBLE
     }
 
     private fun doSelect(type: String, index: Int) {
