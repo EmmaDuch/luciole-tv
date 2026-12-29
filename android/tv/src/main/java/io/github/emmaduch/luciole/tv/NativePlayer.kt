@@ -1,14 +1,18 @@
 package io.github.emmaduch.luciole.tv
 
 import android.app.Activity
-import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
-import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.EditorInfo
+import android.app.AlertDialog
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.widget.EditText
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -283,6 +287,56 @@ class NativePlayer(
         describeTracks()
     }
 
+    /** fenêtre de saisie Android : le texte part dans le champ de la page au fur et à mesure */
+    private var editor: AlertDialog? = null
+
+    private fun showEditor(value: String, label: String, hint: String, mode: String) {
+        editor?.dismiss()
+        var done = false
+        val field = EditText(activity).apply {
+            setText(value)
+            setSelection(value.length)
+            this.hint = hint
+            isSingleLine = true
+            inputType = if (mode == "numeric") InputType.TYPE_CLASS_NUMBER
+            else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    js("__lucioleAV.edit(" + JSONObject.quote(s?.toString() ?: "") + ")")
+                }
+            })
+        }
+        fun finish(ok: Boolean) {
+            if (done) return
+            done = true
+            js("__lucioleAV.editDone(" + ok + "," + JSONObject.quote(field.text.toString()) + ")")
+        }
+        val pad = (24 * activity.resources.displayMetrics.density).roundToInt()
+        val frame = FrameLayout(activity).apply { setPadding(pad, pad / 2, pad, 0); addView(field) }
+        val d = AlertDialog.Builder(activity)
+            .setTitle(label.ifBlank { hint })
+            .setView(frame)
+            .setPositiveButton(android.R.string.ok) { _, _ -> finish(true) }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> finish(false) }
+            .setOnCancelListener { finish(false) }
+            .create()
+        field.setOnEditorActionListener { _, action, _ ->
+            if (action == EditorInfo.IME_ACTION_DONE) { finish(true); d.dismiss(); true } else false
+        }
+        d.setOnDismissListener { finish(true) }
+        d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        d.show()
+        field.requestFocus()
+        editor = d
+    }
+
+    private fun js(code: String) {
+        main.post { web.evaluateJavascript("window.__lucioleAV && $code", null) }
+    }
+
     fun pauseInBackground() { main.post { exo?.pause() } }
 
     fun release() {
@@ -321,12 +375,8 @@ class NativePlayer(
         @JavascriptInterface fun model(): String = listOf(Build.MANUFACTURER, Build.MODEL)
             .filter { it.isNotBlank() }.distinct().joinToString(" ")
         @JavascriptInterface fun exit() = ui { activity.finish() }
-        @JavascriptInterface fun keyboard(show: Boolean) = ui {
-            val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            if (show) {
-                web.requestFocus()
-                imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT)
-            } else imm.hideSoftInputFromWindow(web.windowToken, 0)
+        @JavascriptInterface fun edit(value: String, label: String, hint: String, mode: String) = ui {
+            showEditor(value, label, hint, mode)
         }
     }
 }

@@ -91,8 +91,32 @@
     }
   };
 
-  /* clavier à l'écran : Android ne l'ouvre pas tout seul quand la page donne le focus à un champ */
-  var focus = HTMLInputElement.prototype.focus, blur = HTMLInputElement.prototype.blur;
-  HTMLInputElement.prototype.focus = function () { focus.apply(this, arguments); N.keyboard(true); };
-  HTMLInputElement.prototype.blur = function () { N.keyboard(false); blur.apply(this, arguments); };
+  /* saisie : le clavier d'Android ne tient pas sur un champ de la page (il s'ouvre et se referme aussitôt).
+     Quand la page donne le focus à un champ, l'appli ouvre une petite fenêtre de saisie Android ; ce qu'on y tape
+     arrive dans le champ au fur et à mesure (événement input), puis OK fait comme la touche « Terminé » de Samsung. */
+  var editing = null, original = '';
+  function labelOf(inp) {
+    var l = inp.id && document.querySelector('label[for="' + inp.id + '"]');
+    return (l && l.textContent) || inp.getAttribute('aria-label') || inp.placeholder || '';
+  }
+  function setValue(v) {
+    if (!editing) return;
+    editing.value = v;
+    editing.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  window.__lucioleAV.edit = function (text) { setValue(String(text)); };
+  window.__lucioleAV.editDone = function (ok, text) {
+    if (!editing) return;
+    setValue(ok ? String(text) : original);
+    if (ok) editing.dispatchEvent(new Event('change', { bubbles: true }));
+    editing = null;
+    window.__lucioleAV.key(ok ? 65376 : 65385);   // DONE / CANCEL de la télécommande Samsung
+  };
+  var focus = HTMLInputElement.prototype.focus;
+  HTMLInputElement.prototype.focus = function () {
+    focus.apply(this, arguments);
+    if (editing === this) return;
+    editing = this; original = this.value || '';
+    N.edit(original, labelOf(this), this.placeholder || '', this.getAttribute('inputmode') || '');
+  };
 })();
