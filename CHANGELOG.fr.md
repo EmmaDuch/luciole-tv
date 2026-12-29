@@ -66,6 +66,14 @@ ceux de la 1.0 : installez le nouveau serveur par-dessus l'ancien et la nouvelle
 - **Nouveau** : Luciole pour ordinateur (Qt + mpv) : direct et guide, films et séries, enregistrements, Bibliothèque,
   choix de la piste audio et des sous-titres. Un paquet Arch Linux se construit avec `outils/paquet-desktop.sh`.
 
+### Appli Android pour téléphone (aperçu)
+
+- `Luciole-1.1.0.apk` est un **premier aperçu** de Luciole pour téléphone Android (Kotlin, Media3) : accueil, direct,
+  films, séries, recherche, image dans l'image et reprise. Il est fabriqué automatiquement depuis le dépôt à chaque
+  version.
+- Il **demande le serveur Luciole**, est **en français seulement** pour l'instant et n'a pas encore reçu la nouvelle
+  interface de la 1.1.0. Il n'est pas fait pour Android TV : une version Android TV de l'appli TV est la prochaine étape.
+
 ## 1.0.1 — 21 novembre 2026
 
 - Lecteur : un **titre ou une ligne d'infos trop longs défilent** lentement au lieu d'être coupés.

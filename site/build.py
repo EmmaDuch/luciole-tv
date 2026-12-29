@@ -40,7 +40,8 @@ T = {
             ("Any browser", "Watch, organise and configure, from a PC, a tablet or a phone", "ok", "Available"),
             ("Linux PC", "A desktop app with mpv, for the desk or the living room", "ok", "Available"),
             ("The server", "Debian (Proxmox container, Raspberry Pi, PC) or Windows 10 and 11", "ok", "Available"),
-            ("LG TVs, Android TV", "The same app, for more TVs", "soon", "Coming"),
+            ("Android phones", "An early preview, with the server (French only for now)", "soon", "Preview"),
+            ("Android TV, LG TVs", "The same app, for more TVs", "soon", "Coming"),
         ],
         "f": [
             ("tv-live", "Live TV with the picture next to the list",
@@ -147,7 +148,8 @@ T = {
             ("Tout navigateur", "Regarder, ranger et configurer, depuis un PC, une tablette ou un téléphone", "ok", "Disponible"),
             ("PC sous Linux", "Une appli de bureau avec mpv, pour le bureau ou le salon", "ok", "Disponible"),
             ("Le serveur", "Debian (conteneur Proxmox, Raspberry Pi, PC) ou Windows 10 et 11", "ok", "Disponible"),
-            ("Téléviseurs LG, Android TV", "La même appli, pour plus de téléviseurs", "soon", "À venir"),
+            ("Téléphones Android", "Un premier aperçu, avec le serveur (en français pour l'instant)", "soon", "Aperçu"),
+            ("Android TV, téléviseurs LG", "La même appli, pour plus de téléviseurs", "soon", "À venir"),
         ],
         "f": [
             ("tv-live", "Le direct, avec l'image à côté de la liste",

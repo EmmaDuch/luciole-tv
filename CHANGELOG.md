@@ -64,6 +64,13 @@ install the new server over the old one and the new app over the old one.
 - **New**: Luciole for computers (Qt + mpv): live TV and guide, movies and series, recordings, Library, audio track
   and subtitle choice. An Arch Linux package is built with `outils/paquet-desktop.sh`.
 
+### Android phone app (preview)
+
+- `Luciole-1.1.0.apk` is an **early preview** of Luciole for Android phones (Kotlin, Media3): home, live TV, movies,
+  series, search, picture-in-picture and resume. It is built automatically from the repository with each release.
+- It **needs the Luciole server**, is **in French only** for now, and has not received the new 1.1.0 interface yet.
+  It is not made for Android TV: an Android TV version of the TV app is planned next.
+
 ## 1.0.1 — 21 November 2026
 
 - Player: a title or an information line that is too long scrolls slowly instead of being cut.
