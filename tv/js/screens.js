@@ -3895,9 +3895,10 @@ function SettingsScreen() {
       '<div class="set-row focusable" data-act="local" data-key="local"><div>' + tr('Sans serveur (lecteur simple)') +
       '<small>' + tr('La TV lit vos abonnements elle-même, sans enregistrement ni bibliothèque') + '</small></div>' +
       '<span class="val">›</span></div>' +
+      (IS_ANDROID ? '' :   // le réveil du téléviseur par le serveur est propre aux TV Samsung
       '<div class="set-row focusable" data-act="autostart" data-key="autostart"><div>' + tr('Démarrage automatique') +
       '<small>' + tr('Ouvrir Luciole quand le téléviseur s’allume') + '</small></div>' +
-      '<span class="val">' + (st && st.tv ? tr(st.tv.enabled ? 'activé' : 'désactivé') : '') + ' ›</span></div>') +
+      '<span class="val">' + (st && st.tv ? tr(st.tv.enabled ? 'activé' : 'désactivé') : '') + ' ›</span></div>')) +
       '<div class="set-row focusable" data-act="lang" data-key="lang"><div>' + tr('Langue') + '<small>' + tr('Langue de l’interface') + '</small></div>' +
       '<span class="val">' + (LANG === 'en' ? 'English' : 'Français') + '</span></div>' +
       '<div class="set-row focusable" data-act="theme" data-key="theme"><div>' + tr('Thème') + '<small>' + tr('Couleur d’accent de l’interface') + '</small></div>' +

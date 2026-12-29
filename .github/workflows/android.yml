@@ -1,4 +1,4 @@
-# Fabrique l'application Android (Luciole.apk).
+# Fabrique les applications Android : téléphone (android/app) et Android TV (android/tv, qui reprend tv/).
 # - à chaque publication (gh release create) : l'APK est ajouté à la publication ;
 # - à chaque envoi qui touche android/ (git push), ou à la demande (Actions › Android › Run workflow) :
 #   l'APK est dans les « Artifacts » du travail.
@@ -11,6 +11,7 @@ on:
   push:
     paths:
       - "android/**"
+      - "tv/**"
       - ".github/workflows/android.yml"
 
 permissions:
@@ -60,7 +61,8 @@ jobs:
       - name: Nommer l'APK
         run: |
           mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk "out/Luciole-${{ steps.v.outputs.name }}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "out/Luciole-phone-${{ steps.v.outputs.name }}.apk"
+          cp android/tv/build/outputs/apk/release/tv-release.apk "out/Luciole-androidtv-${{ steps.v.outputs.name }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -1,0 +1,98 @@
+/* Luciole — Android TV.
+ * Chargé seulement dans l'appli Android TV (android/tv), qui affiche cette même appli web dans un WebView et
+ * lit les flux avec le lecteur d'Android (Media3 / ExoPlayer), sous la page.
+ * On imite ici les quelques API Samsung dont l'appli se sert (webapis.avplay, tizen.application,
+ * tizen.tvinputdevice, webapis.productinfo) : player.js, core.js et screens.js restent les mêmes que sur la TV Samsung.
+ * Le pont natif s'appelle window.LucioleNative ; il répond par window.__lucioleAV.ev(nom, a, b). */
+'use strict';
+
+(function () {
+  var N = window.LucioleNative;
+  if (!N) return;
+
+  /* la vidéo est dessinée sous la page : le fond de la page doit laisser voir à travers */
+  var css = document.createElement('style');
+  css.textContent = 'html { background: transparent !important; }';
+  document.head.appendChild(css);
+
+  var listener = {}, prepareOk = null, prepareErr = null, seekCb = [];
+
+  function call(name, a, b) {
+    var f = listener[name];
+    if (typeof f === 'function') { try { f(a, b); } catch (e) { /* écouteur en panne */ } }
+  }
+  function parse(s, dflt) { try { return JSON.parse(s); } catch (e) { return dflt; } }
+
+  /* événements du lecteur natif */
+  window.__lucioleAV = {
+    ev: function (name, a, b) {
+      switch (name) {
+        case 'prepared': { var ok = prepareOk; prepareOk = prepareErr = null; if (ok) ok(); break; }
+        case 'error':
+          if (prepareErr) { var ko = prepareErr; prepareOk = prepareErr = null; ko({ name: a }); }
+          else call('onerror', a);
+          break;
+        case 'seeked': { var cbs = seekCb; seekCb = []; cbs.forEach(function (c) { try { c(); } catch (e) { /* rien */ } }); break; }
+        case 'time': call('oncurrentplaytime', a); break;
+        case 'bufstart': call('onbufferingstart'); break;
+        case 'bufend': call('onbufferingcomplete'); break;
+        case 'ended': call('onstreamcompleted'); break;
+        case 'subtitle': call('onsubtitlechange', b || 0, a || ''); break;
+      }
+    },
+    /* touches de la télécommande qu'Android ne donne pas à la page (Retour, couleurs, chaînes, lecture…) */
+    key: function (code, type) {
+      var e = document.createEvent('Event');
+      e.initEvent(type || 'keydown', true, true);
+      try {
+        Object.defineProperty(e, 'keyCode', { get: function () { return code; } });
+        Object.defineProperty(e, 'which', { get: function () { return code; } });
+        Object.defineProperty(e, 'key', { get: function () { return ''; } });
+      } catch (err) { e.keyCode = code; }
+      (document.activeElement || document).dispatchEvent(e);
+    }
+  };
+
+  /* le même lecteur que webapis.avplay de Samsung, du moins ce dont player.js se sert */
+  var avplay = {
+    open: function (url) { prepareOk = prepareErr = null; seekCb = []; N.open(String(url)); },
+    setListener: function (l) { listener = l || {}; },
+    setBufferingParam: function (kind, unit, sec) { N.setBuffer(String(kind), Number(sec) || 0); },
+    prepareAsync: function (ok, err) { prepareOk = ok; prepareErr = err; N.prepare(); },
+    play: function () { N.play(); },
+    pause: function () { N.pause(); },
+    stop: function () { N.stop(); },
+    close: function () { listener = {}; prepareOk = prepareErr = null; N.close(); },
+    seekTo: function (ms, ok, err) { if (ok) seekCb.push(ok); N.seek(Math.max(0, Math.floor(ms))); },
+    getState: function () { return N.state(); },
+    getDuration: function () { return N.duration(); },
+    getCurrentTime: function () { return N.position(); },
+    setDisplayRect: function (x, y, w, h) { N.rect(x, y, w, h); },
+    setDisplayMethod: function (m) { N.display(String(m)); },
+    getTotalTrackInfo: function () { return parse(N.tracks(), []); },
+    getCurrentStreamInfo: function () { return parse(N.current(), []); },
+    setSelectTrack: function (type, index) { N.selectTrack(String(type), Number(index)); },
+    setSilentSubtitle: function (off) { N.silentSubtitle(!!off); },
+    suspend: function () { N.pause(); },
+    restore: function () { /* la page reprend elle-même la lecture */ }
+  };
+
+  window.webapis = {
+    avplay: avplay,
+    productinfo: { getRealModel: function () { return N.model(); } }
+  };
+
+  window.tizen = {
+    tvinputdevice: { registerKey: function () { /* Android donne déjà toutes les touches */ } },
+    application: {
+      getCurrentApplication: function () {
+        return { exit: function () { N.exit(); }, appInfo: { id: 'androidtv' } };
+      }
+    }
+  };
+
+  /* clavier à l'écran : Android ne l'ouvre pas tout seul quand la page donne le focus à un champ */
+  var focus = HTMLInputElement.prototype.focus, blur = HTMLInputElement.prototype.blur;
+  HTMLInputElement.prototype.focus = function () { focus.apply(this, arguments); N.keyboard(true); };
+  HTMLInputElement.prototype.blur = function () { N.keyboard(false); blur.apply(this, arguments); };
+})();

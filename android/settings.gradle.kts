@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Luciole"
 include(":app")
+include(":tv")
