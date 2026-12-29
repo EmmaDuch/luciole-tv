@@ -95,8 +95,8 @@ T = {
              "enter the IP address of the computer or phone you install from, then restart the TV.</p>"
              "<h4>Apps2Samsung</h4>"
              "<p>Get <a href=\"https://apps2samsung.com/\">Apps2Samsung</a> (Windows, macOS, Linux, Android, iPhone), "
-             "choose your TV, find <strong>Luciole</strong> in the catalogue and press Install. Not listed yet? Add "
-             "<code>https://github.com/EmmaDuch/luciole-tv</code> under Settings › Installing › Your sources.</p>"
+             "choose your TV, find <strong>Luciole</strong> in the catalogue and press Install. New releases then "
+             "arrive as updates.</p>"
              "<h4>First launch</h4>"
              "<p>Type the server's IP address (for example <code>192.168.1.20</code>), or choose "
              "<strong>Without a server</strong> to use Luciole as a simple player.</p>",
@@ -203,9 +203,8 @@ T = {
              "redémarrez la TV.</p>"
              "<h4>Apps2Samsung</h4>"
              "<p>Installez <a href=\"https://apps2samsung.com/\">Apps2Samsung</a> (Windows, macOS, Linux, Android, iPhone), "
-             "choisissez votre TV, cherchez <strong>Luciole</strong> dans le catalogue et appuyez sur Installer. Pas "
-             "encore dans la liste ? Ajoutez <code>https://github.com/EmmaDuch/luciole-tv</code> dans Settings › "
-             "Installing › Your sources.</p>"
+             "choisissez votre TV, cherchez <strong>Luciole</strong> dans le catalogue et appuyez sur Installer. Les "
+             "nouvelles versions arrivent ensuite en mise à jour.</p>"
              "<h4>Premier lancement</h4>"
              "<p>Tapez l'adresse IP du serveur (par exemple <code>192.168.1.20</code>), ou choisissez "
              "<strong>Sans serveur</strong> pour utiliser Luciole en lecteur simple.</p>",

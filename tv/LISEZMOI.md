@@ -20,10 +20,8 @@ Identifiant de l'appli : **`LucioleApp.Luciole`** (paquet `LucioleApp`). C'est c
 Apps2Samsung tourne sous Windows, macOS, Linux, Android et iPhone : voir [apps2samsung.com](https://apps2samsung.com/).
 Il trouve le téléviseur, fabrique le certificat de signature et installe l'appli.
 
-- **Depuis le catalogue** : cherchez **Luciole** et appuyez sur Installer.
-- **Si Luciole n'est pas encore dans le catalogue** : ajoutez son lien GitHub comme source, dans Apps2Samsung sous
-  **Settings › Installing › Your sources** : `https://github.com/EmmaDuch/luciole-tv`. Luciole apparaît alors dans
-  le catalogue, et Apps2Samsung propose chaque nouvelle version en mise à jour.
+- **Depuis le catalogue** : cherchez **Luciole** et appuyez sur Installer. Apps2Samsung propose ensuite chaque nouvelle
+  version en mise à jour.
 - **Ou à la main** : téléchargez `Luciole.wgt` sur la page [Releases](https://github.com/EmmaDuch/luciole-tv/releases)
   et choisissez-le comme fichier à vous dans Apps2Samsung.
 
