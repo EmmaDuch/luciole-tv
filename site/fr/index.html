@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luciole : le direct, les films et les séries de vos abonnements IPTV</title>
+<meta name="description" content="Un lecteur IPTV libre et gratuit pour téléviseurs Samsung, navigateur et Linux, avec un petit serveur à la maison pour le guide, les enregistrements et votre bibliothèque.">
+<meta name="theme-color" content="#0E1310">
+<link rel="icon" type="image/png" href="../assets/img/icon.png">
+<link rel="stylesheet" href="../assets/style.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Luciole : le direct, les films et les séries de vos abonnements IPTV">
+<meta property="og:description" content="Un lecteur IPTV libre et gratuit pour téléviseurs Samsung, navigateur et Linux, avec un petit serveur à la maison pour le guide, les enregistrements et votre bibliothèque.">
+<meta property="og:image" content="../assets/img/social-fr.jpg">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<header class="wrap top"><a class="brand" href="./"><span class="dot" aria-hidden="true"></span>luciole</a><nav>
+<a href="#screens">Écrans</a>
+<a href="#features">Fonctions</a>
+<a href="#install">Installer</a>
+<a href="https://github.com/EmmaDuch/luciole-tv">GitHub</a>
+<a class="lang" href="../" hreflang="en" lang="en">English</a>
+</nav></header>
+<main id="main">
+<div class="wrap hero"><h1>Petite lumière,<br><i>grand écran.</i></h1><p class="lede">Luciole met le direct, les films et les séries de vos abonnements IPTV sur votre téléviseur Samsung, dans votre navigateur et sur votre ordinateur, avec une interface pensée pour la télécommande.</p>
+<div class="actions"><a class="btn main" href="https://github.com/EmmaDuch/luciole-tv/releases/latest">Télécharger Luciole 1.1.0</a><a class="btn" href="#install">Lire le guide d&#x27;installation</a></div>
+<p class="small">Libre et gratuit (GPL-3.0). Luciole ne fournit ni chaînes ni abonnement : il lit ceux que vous avez déjà.</p>
+<figure class="tv" style="margin-bottom:0"><div class="screen"><img src="../assets/img/tv-home-1600.jpg" srcset="../assets/img/tv-home-960.jpg 960w, ../assets/img/tv-home-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" width="1600" height="900" alt="L&#x27;accueil de Luciole sur un téléviseur : le bandeau d&#x27;une nouvelle série, puis les chaînes regardées récemment"></div><div class="stand" aria-hidden="true"></div></figure></div>
+<section id="screens" class="wrap"><h2>Un serveur à la maison, tous les écrans</h2><p class="intro">Un petit serveur fait le travail lourd : catalogue, guide des programmes, images, enregistrements. Les écrans, eux, ne font qu&#x27;afficher et lire. L&#x27;appli TV fonctionne aussi seule, en lecteur simple.</p><table><thead><tr><th>Où</th><th>Ce que c&#x27;est</th><th>État</th></tr></thead><tbody>
+<tr><td>Téléviseurs Samsung</td><td>L&#x27;appli TV (Tizen), installée avec Apps2Samsung</td><td class="ok">Disponible</td></tr>
+<tr><td>Tout navigateur</td><td>Regarder, ranger et configurer, depuis un PC, une tablette ou un téléphone</td><td class="ok">Disponible</td></tr>
+<tr><td>PC sous Linux</td><td>Une appli de bureau avec mpv, pour le bureau ou le salon</td><td class="ok">Disponible</td></tr>
+<tr><td>Le serveur</td><td>Debian (conteneur Proxmox, Raspberry Pi, PC) ou Windows 10 et 11</td><td class="ok">Disponible</td></tr>
+<tr><td>Téléviseurs LG, Android TV</td><td>La même appli, pour plus de téléviseurs</td><td class="soon">À venir</td></tr>
+</tbody></table></section>
+<section id="features" class="wrap" style="padding-top:8px">
+<div class="feature"><div class="copy"><h2>Le direct, avec l&#x27;image à côté de la liste</h2><p>Les catégories à gauche, vos chaînes avec ce qui passe, et la chaîne en grand à droite. OK une fois pour l&#x27;aperçu, deux fois pour le plein écran.</p><ul><li>Plusieurs abonnements mélangés dans une seule liste, chacun avec sa pastille</li><li>Sources de secours : si une chaîne coupe, une autre prend le relais</li><li>La mosaïque de toutes les chaînes, à une touche</li></ul></div><div class="shot"><img src="../assets/img/tv-live-1600.jpg" srcset="../assets/img/tv-live-960.jpg 960w, ../assets/img/tv-live-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" width="1600" height="900" alt="La TV en direct : les catégories, la liste des chaînes et un film dans l&#x27;aperçu" loading="lazy" decoding="async"></div></div>
+<div class="feature flip"><div class="copy"><h2>Un vrai guide en grille</h2><p>Les chaînes en colonne, les heures en ligne, le résumé du programme en dessous. Regarder, enregistrer, ou remonter le temps avec le replay quand la chaîne en a un.</p><ul><li>Résumés et images récupérés chaque nuit sur les sites TV, par le grabber intégré</li><li>Enregistrer un programme ou une plage horaire, sur le serveur, jamais sur la TV</li></ul></div><div class="shot"><img src="../assets/img/tv-guide-1600.jpg" srcset="../assets/img/tv-guide-960.jpg 960w, ../assets/img/tv-guide-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" width="1600" height="900" alt="Le guide plein écran, un programme choisi" loading="lazy" decoding="async"></div></div>
+<div class="feature"><div class="copy"><h2>Des films et des séries qui ont de l&#x27;allure</h2><p>Grands fonds, acteurs, bande-annonce, reprise là où vous en étiez, et l&#x27;épisode suivant tout seul.</p><ul><li>Vos films et séries d&#x27;un NAS, à côté du catalogue</li><li>Arborescences Kodi, Plex et Jellyfin comprises</li><li>La Bibliothèque : votre sélection, dans vos catégories</li></ul></div><div class="shot"><img src="../assets/img/tv-movie-1600.jpg" srcset="../assets/img/tv-movie-960.jpg 960w, ../assets/img/tv-movie-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" width="1600" height="900" alt="La fiche d&#x27;un film avec son fond, les boutons pour regarder et les acteurs" loading="lazy" decoding="async"></div></div>
+<div class="feature flip"><div class="copy"><h2>Et dans le navigateur</h2><p>Le même serveur sert une page web : regarder le direct et les films, lire le guide, et tout régler sans terminal.</p><ul><li>Les bouquets au glisser-déposer, fusionnés entre fournisseurs</li><li>Un abonnement s&#x27;ajoute depuis le téléphone, par code QR</li><li>Sauvegarde et restauration de tous les réglages</li></ul></div><div class="shot"><img src="../assets/img/web-dashboard-1600.jpg" srcset="../assets/img/web-dashboard-960.jpg 960w, ../assets/img/web-dashboard-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" width="1600" height="900" alt="Le tableau de bord web : un nouveau film dans le carrousel, la dernière chaîne regardée en dessous" loading="lazy" decoding="async"></div></div>
+</section>
+<section id="install" class="wrap"><h2>En route en trois étapes</h2><ol class="steps">
+<li><h3>Installer le serveur</h3><p>Sur une machine allumée en permanence : un conteneur Proxmox, un Raspberry Pi ou un PC sous Debian, ou un PC Windows. Une commande, puis un assistant dans le navigateur.</p><p><a href="https://github.com/EmmaDuch/luciole-tv/blob/main/server/LISEZMOI.md">Guide du serveur</a>&emsp;<a href="https://github.com/EmmaDuch/luciole-tv/blob/main/server/windows/LISEZMOI-WINDOWS.md">Windows</a></p></li>
+<li><h3>Installer l&#x27;appli TV</h3><p>Mettez le téléviseur en mode développeur, puis installez Luciole avec Apps2Samsung, depuis son catalogue ou depuis le fichier de la version.</p><p><a href="https://github.com/EmmaDuch/luciole-tv/blob/main/tv/LISEZMOI.md">Guide de l&#x27;appli TV</a></p></li>
+<li><h3>Ajouter votre abonnement</h3><p>Xtream ou M3U. Scannez le code QR affiché sur la TV, tapez les informations sur le téléphone, et le catalogue arrive tout seul.</p><p><a href="https://github.com/EmmaDuch/luciole-tv/blob/main/docs/UTILISATION.md">Utiliser Luciole</a></p></li>
+</ol><div class="note"><p><strong>Pas de serveur ?</strong> L'appli TV peut lire elle-même vos abonnements Xtream ou listes M3U, en lecteur simple : direct, guide du fournisseur, films, séries, favoris et reprise. Les enregistrements, les téléchargements et la Bibliothèque demandent le serveur.</p></div></section>
+<section class="wrap"><h2>Vos identifiants restent à la maison</h2><p class="intro">Les identifiants des abonnements vivent dans le fichier de configuration du serveur. La page web ne les montre jamais, les sauvegardes ne les contiennent jamais, et rien ne sort de chez vous à part les flux que vous regardez.</p></section>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="./"><span class="dot" aria-hidden="true"></span>luciole</a>
+<p style="margin-top:16px">Luciole est un logiciel libre, sous licence GPL-3.0. Il ne fournit aucun contenu ni aucun abonnement.</p></div><nav><a href="https://github.com/EmmaDuch/luciole-tv">Code source</a><a href="https://github.com/EmmaDuch/luciole-tv/releases">Versions</a><a href="https://github.com/EmmaDuch/luciole-tv/blob/main/CHANGELOG.fr.md">Nouveautés</a></nav></div></footer>
+</body>
+</html>

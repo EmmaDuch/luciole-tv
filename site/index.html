@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luciole: live TV, movies and series from your IPTV subscriptions</title>
+<meta name="description" content="A free, open-source IPTV player for Samsung TVs, the browser and Linux, with a small home server for the guide, recordings and your library.">
+<meta name="theme-color" content="#0E1310">
+<link rel="icon" type="image/png" href="assets/img/icon.png">
+<link rel="stylesheet" href="assets/style.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Luciole: live TV, movies and series from your IPTV subscriptions">
+<meta property="og:description" content="A free, open-source IPTV player for Samsung TVs, the browser and Linux, with a small home server for the guide, recordings and your library.">
+<meta property="og:image" content="assets/img/social-en.jpg">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top"><a class="brand" href="./"><span class="dot" aria-hidden="true"></span>luciole</a><nav>
+<a href="#screens">Screens</a>
+<a href="#features">Features</a>
+<a href="#install">Install</a>
+<a href="https://github.com/EmmaDuch/luciole-tv">GitHub</a>
+<a class="lang" href="fr/" hreflang="fr" lang="fr">Français</a>
+</nav></header>
+<main id="main">
+<div class="wrap hero"><h1>Small light,<br><i>big screen.</i></h1><p class="lede">Luciole brings the live TV, movies and series of your IPTV subscriptions to your Samsung TV, your browser and your computer, with an interface made for the remote control.</p>
+<div class="actions"><a class="btn main" href="https://github.com/EmmaDuch/luciole-tv/releases/latest">Download Luciole 1.1.0</a><a class="btn" href="#install">Read the install guide</a></div>
+<p class="small">Free and open source (GPL-3.0). Luciole provides no channels and no subscription: it plays the ones you already have.</p>
+<figure class="tv" style="margin-bottom:0"><div class="screen"><img src="assets/img/tv-home-1600.jpg" srcset="assets/img/tv-home-960.jpg 960w, assets/img/tv-home-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" width="1600" height="900" alt="The Luciole home screen on a TV: the banner of a new series, then the channels watched recently"></div><div class="stand" aria-hidden="true"></div></figure></div>
+<section id="screens" class="wrap"><h2>One server at home, every screen</h2><p class="intro">A small server does the heavy lifting: catalogue, programme guide, pictures, recordings. The screens only display and play. The TV app also works on its own, as a simple player.</p><table><thead><tr><th>Where</th><th>What it is</th><th>Status</th></tr></thead><tbody>
+<tr><td>Samsung TVs</td><td>The TV app (Tizen), installed with Apps2Samsung</td><td class="ok">Available</td></tr>
+<tr><td>Any browser</td><td>Watch, organise and configure, from a PC, a tablet or a phone</td><td class="ok">Available</td></tr>
+<tr><td>Linux PC</td><td>A desktop app with mpv, for the desk or the living room</td><td class="ok">Available</td></tr>
+<tr><td>The server</td><td>Debian (Proxmox container, Raspberry Pi, PC) or Windows 10 and 11</td><td class="ok">Available</td></tr>
+<tr><td>LG TVs, Android TV</td><td>The same app, for more TVs</td><td class="soon">Coming</td></tr>
+</tbody></table></section>
+<section id="features" class="wrap" style="padding-top:8px">
+<div class="feature"><div class="copy"><h2>Live TV with the picture next to the list</h2><p>Categories on the left, your channels with what&#x27;s on now, and the channel playing large on the right. OK once to preview, twice for full screen.</p><ul><li>Several subscriptions mixed in one list, each with its own badge</li><li>Backup sources: if a channel drops, another one takes over</li><li>The mosaic of every channel, one key away</li></ul></div><div class="shot"><img src="assets/img/tv-live-1600.jpg" srcset="assets/img/tv-live-960.jpg 960w, assets/img/tv-live-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" width="1600" height="900" alt="Live TV: the categories, the channel list and a film playing in the preview" loading="lazy" decoding="async"></div></div>
+<div class="feature flip"><div class="copy"><h2>A real grid guide</h2><p>Channels down the side, hours across, the programme&#x27;s summary below. Watch, record, or go back in time with catch-up when the channel has it.</p><ul><li>Summaries and pictures fetched each night from TV websites, by the built-in guide grabber</li><li>Record a programme or a time slot, on the server, never on the TV</li></ul></div><div class="shot"><img src="assets/img/tv-guide-1600.jpg" srcset="assets/img/tv-guide-960.jpg 960w, assets/img/tv-guide-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" width="1600" height="900" alt="The full-screen guide, with a programme selected" loading="lazy" decoding="async"></div></div>
+<div class="feature"><div class="copy"><h2>Movies and series that look the part</h2><p>Large backdrops, cast, trailer, resume where you stopped, and the next episode by itself.</p><ul><li>Your own movies and series from a NAS, next to the catalogue</li><li>Kodi, Plex and Jellyfin folder layouts understood</li><li>The Library: your own selection, in your own categories</li></ul></div><div class="shot"><img src="assets/img/tv-movie-1600.jpg" srcset="assets/img/tv-movie-960.jpg 960w, assets/img/tv-movie-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" width="1600" height="900" alt="A movie sheet with its backdrop, the buttons to watch and the cast" loading="lazy" decoding="async"></div></div>
+<div class="feature flip"><div class="copy"><h2>And in the browser</h2><p>The server also runs a web page: watch live TV and movies, read the guide, and set everything up without a terminal.</p><ul><li>Bouquets by drag and drop, merged across providers</li><li>Add a subscription from your phone with a QR code</li><li>Backup and restore of every setting</li></ul></div><div class="shot"><img src="assets/img/web-dashboard-1600.jpg" srcset="assets/img/web-dashboard-960.jpg 960w, assets/img/web-dashboard-1600.jpg 1600w" sizes="(max-width: 900px) 100vw, 60vw" width="1600" height="900" alt="The web dashboard: a new movie in the carousel, the last channel watched below" loading="lazy" decoding="async"></div></div>
+</section>
+<section id="install" class="wrap"><h2>Up and running in three steps</h2><ol class="steps">
+<li><h3>Install the server</h3><p>On a machine that stays on at home: a Proxmox container, a Raspberry Pi or a PC running Debian, or a Windows PC. One command, then a setup assistant in your browser.</p><p><a href="https://github.com/EmmaDuch/luciole-tv/blob/main/server/README.md">Server guide</a>&emsp;<a href="https://github.com/EmmaDuch/luciole-tv/blob/main/server/windows/README-WINDOWS.md">Windows</a></p></li>
+<li><h3>Install the TV app</h3><p>Put the TV in developer mode, then install Luciole with Apps2Samsung, from its catalogue or from the release file.</p><p><a href="https://github.com/EmmaDuch/luciole-tv/blob/main/tv/README.md">TV app guide</a></p></li>
+<li><h3>Add your subscription</h3><p>Xtream or M3U. Scan the QR code shown on the TV, type the details on your phone, and the catalogue arrives by itself.</p><p><a href="https://github.com/EmmaDuch/luciole-tv/blob/main/docs/USAGE.md">Using Luciole</a></p></li>
+</ol><div class="note"><p><strong>No server?</strong> The TV app can read your Xtream subscriptions or M3U playlists by itself, as a simple player: live TV, the provider's guide, movies, series, favourites and resume. Recordings, downloads and the Library need the server.</p></div></section>
+<section class="wrap"><h2>Your credentials stay home</h2><p class="intro">Subscription credentials live in the server&#x27;s configuration file. The web page never shows them, backups never contain them, and nothing leaves your network except the streams you watch.</p></section>
+</main>
+<footer><div class="wrap"><div><a class="brand" href="./"><span class="dot" aria-hidden="true"></span>luciole</a>
+<p style="margin-top:16px">Luciole is free software under the GPL-3.0 licence. It provides no content and no subscription.</p></div><nav><a href="https://github.com/EmmaDuch/luciole-tv">Source code</a><a href="https://github.com/EmmaDuch/luciole-tv/releases">Releases</a><a href="https://github.com/EmmaDuch/luciole-tv/blob/main/CHANGELOG.md">What&#x27;s new</a></nav></div></footer>
+</body>
+</html>

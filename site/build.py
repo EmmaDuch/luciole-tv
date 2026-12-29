@@ -1,0 +1,247 @@
+"""Fabrique le site de Luciole, en anglais (index.html) et en français (fr/index.html).
+
+    python3 site/build.py                         adresses relatives (aperçu, essais)
+    python3 site/build.py https://luciole.example  avec l'adresse du site (aperçus sur les réseaux sociaux)
+
+Le site est statique : le dossier site/ se copie tel quel sur n'importe quel serveur web.
+"""
+import html
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SITE = (sys.argv[1] if len(sys.argv) > 1 else "").rstrip("/")
+VERSION = "1.1.0"
+REPO = "https://github.com/EmmaDuch/luciole-tv"
+RELEASE = REPO + "/releases/latest"
+BLOB = REPO + "/blob/main/"
+
+T = {
+    "en": {
+        "lang": "en", "other": "fr", "other_label": "Français", "other_href": "fr/",
+        "title": "Luciole: live TV, movies and series from your IPTV subscriptions",
+        "desc": "A free, open-source IPTV player for Samsung TVs, the browser and Linux, with a small home server "
+                "for the guide, recordings and your library.",
+        "skip": "Skip to content",
+        "nav": [("#screens", "Screens"), ("#features", "Features"), ("#install", "Install"), (REPO, "GitHub")],
+        "h1": "Small light,<br><i>big screen.</i>",
+        "lede": "Luciole brings the live TV, movies and series of your IPTV subscriptions to your Samsung TV, your "
+                "browser and your computer, with an interface made for the remote control.",
+        "get": "Download Luciole " + VERSION, "guide": "Read the install guide",
+        "free": "Free and open source (GPL-3.0). Luciole provides no channels and no subscription: it plays the ones you already have.",
+        "hero_alt": "The Luciole home screen on a TV: the banner of a new series, then the channels watched recently",
+        "screens_h": "One server at home, every screen",
+        "screens_p": "A small server does the heavy lifting: catalogue, programme guide, pictures, recordings. The screens "
+                     "only display and play. The TV app also works on its own, as a simple player.",
+        "th": ("Where", "What it is", "Status"),
+        "rows": [
+            ("Samsung TVs", "The TV app (Tizen), installed with Apps2Samsung", "ok", "Available"),
+            ("Any browser", "Watch, organise and configure, from a PC, a tablet or a phone", "ok", "Available"),
+            ("Linux PC", "A desktop app with mpv, for the desk or the living room", "ok", "Available"),
+            ("The server", "Debian (Proxmox container, Raspberry Pi, PC) or Windows 10 and 11", "ok", "Available"),
+            ("LG TVs, Android TV", "The same app, for more TVs", "soon", "Coming"),
+        ],
+        "f": [
+            ("tv-live", "Live TV with the picture next to the list",
+             ["Categories on the left, your channels with what's on now, and the channel playing large on the right. "
+              "OK once to preview, twice for full screen."],
+             ["Several subscriptions mixed in one list, each with its own badge",
+              "Backup sources: if a channel drops, another one takes over",
+              "The mosaic of every channel, one key away"],
+             "Live TV: the categories, the channel list and a film playing in the preview"),
+            ("tv-guide", "A real grid guide",
+             ["Channels down the side, hours across, the programme's summary below. Watch, record, or go back in "
+              "time with catch-up when the channel has it."],
+             ["Summaries and pictures fetched each night from TV websites, by the built-in guide grabber",
+              "Record a programme or a time slot, on the server, never on the TV"],
+             "The full-screen guide, with a programme selected"),
+            ("tv-movie", "Movies and series that look the part",
+             ["Large backdrops, cast, trailer, resume where you stopped, and the next episode by itself."],
+             ["Your own movies and series from a NAS, next to the catalogue",
+              "Kodi, Plex and Jellyfin folder layouts understood",
+              "The Library: your own selection, in your own categories"],
+             "A movie sheet with its backdrop, the buttons to watch and the cast"),
+            ("web-dashboard", "And in the browser",
+             ["The server also runs a web page: watch live TV and movies, read the guide, and set everything up "
+              "without a terminal."],
+             ["Bouquets by drag and drop, merged across providers",
+              "Add a subscription from your phone with a QR code",
+              "Backup and restore of every setting"],
+             "The web dashboard: a new movie in the carousel, the last channel watched below"),
+        ],
+        "install_h": "Up and running in three steps",
+        "steps": [
+            ("Install the server",
+             "On a machine that stays on at home: a Proxmox container, a Raspberry Pi or a PC running Debian, or a "
+             "Windows PC. One command, then a setup assistant in your browser.",
+             [(BLOB + "server/README.md", "Server guide"), (BLOB + "server/windows/README-WINDOWS.md", "Windows")]),
+            ("Install the TV app",
+             "Put the TV in developer mode, then install Luciole with Apps2Samsung, from its catalogue or from "
+             "the release file.",
+             [(BLOB + "tv/README.md", "TV app guide")]),
+            ("Add your subscription",
+             "Xtream or M3U. Scan the QR code shown on the TV, type the details on your phone, and the catalogue "
+             "arrives by itself.",
+             [(BLOB + "docs/USAGE.md", "Using Luciole")]),
+        ],
+        "alone": "<strong>No server?</strong> The TV app can read your Xtream subscriptions or M3U playlists by itself, as "
+                 "a simple player: live TV, the provider's guide, movies, series, favourites and resume. Recordings, "
+                 "downloads and the Library need the server.",
+        "privacy_h": "Your credentials stay home",
+        "privacy_p": "Subscription credentials live in the server's configuration file. The web page never shows them, "
+                     "backups never contain them, and nothing leaves your network except the streams you watch.",
+        "foot1": "Luciole is free software under the GPL-3.0 licence.",
+        "foot2": "It provides no content and no subscription.",
+        "foot_links": [(REPO, "Source code"), (REPO + "/releases", "Releases"), (BLOB + "CHANGELOG.md", "What's new")],
+    },
+    "fr": {
+        "lang": "fr", "other": "en", "other_label": "English", "other_href": "../",
+        "title": "Luciole : le direct, les films et les séries de vos abonnements IPTV",
+        "desc": "Un lecteur IPTV libre et gratuit pour téléviseurs Samsung, navigateur et Linux, avec un petit serveur "
+                "à la maison pour le guide, les enregistrements et votre bibliothèque.",
+        "skip": "Aller au contenu",
+        "nav": [("#screens", "Écrans"), ("#features", "Fonctions"), ("#install", "Installer"), (REPO, "GitHub")],
+        "h1": "Petite lumière,<br><i>grand écran.</i>",
+        "lede": "Luciole met le direct, les films et les séries de vos abonnements IPTV sur votre téléviseur Samsung, "
+                "dans votre navigateur et sur votre ordinateur, avec une interface pensée pour la télécommande.",
+        "get": "Télécharger Luciole " + VERSION, "guide": "Lire le guide d'installation",
+        "free": "Libre et gratuit (GPL-3.0). Luciole ne fournit ni chaînes ni abonnement : il lit ceux que vous avez déjà.",
+        "hero_alt": "L'accueil de Luciole sur un téléviseur : le bandeau d'une nouvelle série, puis les chaînes regardées récemment",
+        "screens_h": "Un serveur à la maison, tous les écrans",
+        "screens_p": "Un petit serveur fait le travail lourd : catalogue, guide des programmes, images, enregistrements. "
+                     "Les écrans, eux, ne font qu'afficher et lire. L'appli TV fonctionne aussi seule, en lecteur simple.",
+        "th": ("Où", "Ce que c'est", "État"),
+        "rows": [
+            ("Téléviseurs Samsung", "L'appli TV (Tizen), installée avec Apps2Samsung", "ok", "Disponible"),
+            ("Tout navigateur", "Regarder, ranger et configurer, depuis un PC, une tablette ou un téléphone", "ok", "Disponible"),
+            ("PC sous Linux", "Une appli de bureau avec mpv, pour le bureau ou le salon", "ok", "Disponible"),
+            ("Le serveur", "Debian (conteneur Proxmox, Raspberry Pi, PC) ou Windows 10 et 11", "ok", "Disponible"),
+            ("Téléviseurs LG, Android TV", "La même appli, pour plus de téléviseurs", "soon", "À venir"),
+        ],
+        "f": [
+            ("tv-live", "Le direct, avec l'image à côté de la liste",
+             ["Les catégories à gauche, vos chaînes avec ce qui passe, et la chaîne en grand à droite. OK une fois "
+              "pour l'aperçu, deux fois pour le plein écran."],
+             ["Plusieurs abonnements mélangés dans une seule liste, chacun avec sa pastille",
+              "Sources de secours : si une chaîne coupe, une autre prend le relais",
+              "La mosaïque de toutes les chaînes, à une touche"],
+             "La TV en direct : les catégories, la liste des chaînes et un film dans l'aperçu"),
+            ("tv-guide", "Un vrai guide en grille",
+             ["Les chaînes en colonne, les heures en ligne, le résumé du programme en dessous. Regarder, enregistrer, "
+              "ou remonter le temps avec le replay quand la chaîne en a un."],
+             ["Résumés et images récupérés chaque nuit sur les sites TV, par le grabber intégré",
+              "Enregistrer un programme ou une plage horaire, sur le serveur, jamais sur la TV"],
+             "Le guide plein écran, un programme choisi"),
+            ("tv-movie", "Des films et des séries qui ont de l'allure",
+             ["Grands fonds, acteurs, bande-annonce, reprise là où vous en étiez, et l'épisode suivant tout seul."],
+             ["Vos films et séries d'un NAS, à côté du catalogue",
+              "Arborescences Kodi, Plex et Jellyfin comprises",
+              "La Bibliothèque : votre sélection, dans vos catégories"],
+             "La fiche d'un film avec son fond, les boutons pour regarder et les acteurs"),
+            ("web-dashboard", "Et dans le navigateur",
+             ["Le même serveur sert une page web : regarder le direct et les films, lire le guide, et tout régler "
+              "sans terminal."],
+             ["Les bouquets au glisser-déposer, fusionnés entre fournisseurs",
+              "Un abonnement s'ajoute depuis le téléphone, par code QR",
+              "Sauvegarde et restauration de tous les réglages"],
+             "Le tableau de bord web : un nouveau film dans le carrousel, la dernière chaîne regardée en dessous"),
+        ],
+        "install_h": "En route en trois étapes",
+        "steps": [
+            ("Installer le serveur",
+             "Sur une machine allumée en permanence : un conteneur Proxmox, un Raspberry Pi ou un PC sous Debian, ou "
+             "un PC Windows. Une commande, puis un assistant dans le navigateur.",
+             [(BLOB + "server/LISEZMOI.md", "Guide du serveur"), (BLOB + "server/windows/LISEZMOI-WINDOWS.md", "Windows")]),
+            ("Installer l'appli TV",
+             "Mettez le téléviseur en mode développeur, puis installez Luciole avec Apps2Samsung, depuis son catalogue "
+             "ou depuis le fichier de la version.",
+             [(BLOB + "tv/LISEZMOI.md", "Guide de l'appli TV")]),
+            ("Ajouter votre abonnement",
+             "Xtream ou M3U. Scannez le code QR affiché sur la TV, tapez les informations sur le téléphone, et le "
+             "catalogue arrive tout seul.",
+             [(BLOB + "docs/UTILISATION.md", "Utiliser Luciole")]),
+        ],
+        "alone": "<strong>Pas de serveur ?</strong> L'appli TV peut lire elle-même vos abonnements Xtream ou listes M3U, en "
+                 "lecteur simple : direct, guide du fournisseur, films, séries, favoris et reprise. Les enregistrements, "
+                 "les téléchargements et la Bibliothèque demandent le serveur.",
+        "privacy_h": "Vos identifiants restent à la maison",
+        "privacy_p": "Les identifiants des abonnements vivent dans le fichier de configuration du serveur. La page web ne "
+                     "les montre jamais, les sauvegardes ne les contiennent jamais, et rien ne sort de chez vous à part "
+                     "les flux que vous regardez.",
+        "foot1": "Luciole est un logiciel libre, sous licence GPL-3.0.",
+        "foot2": "Il ne fournit aucun contenu ni aucun abonnement.",
+        "foot_links": [(REPO, "Code source"), (REPO + "/releases", "Versions"), (BLOB + "CHANGELOG.fr.md", "Nouveautés")],
+    },
+}
+
+
+def img(base, name, alt, cls="", eager=False):
+    return ('<img src="%sassets/img/%s-1600.jpg" srcset="%sassets/img/%s-960.jpg 960w, %sassets/img/%s-1600.jpg 1600w" '
+            'sizes="(max-width: 900px) 100vw, 60vw" width="1600" height="900" alt="%s"%s%s>'
+            % (base, name, base, name, base, name, html.escape(alt), ' class="%s"' % cls if cls else "",
+               "" if eager else ' loading="lazy" decoding="async"'))
+
+
+def page(t):
+    base = "" if t["lang"] == "en" else "../"
+    url = (SITE + ("/" if t["lang"] == "en" else "/fr/")) if SITE else ""
+    other_url = (SITE + ("/fr/" if t["lang"] == "en" else "/")) if SITE else ""
+    social = (SITE + "/assets/img/social-%s.jpg" % t["lang"]) if SITE else base + "assets/img/social-%s.jpg" % t["lang"]
+    e = html.escape
+    out = ['<!doctype html>', '<html lang="%s">' % t["lang"], "<head>", '<meta charset="utf-8">',
+           '<meta name="viewport" content="width=device-width, initial-scale=1">',
+           "<title>%s</title>" % e(t["title"]), '<meta name="description" content="%s">' % e(t["desc"]),
+           '<meta name="theme-color" content="#0E1310">',
+           '<link rel="icon" type="image/png" href="%sassets/img/icon.png">' % base,
+           '<link rel="stylesheet" href="%sassets/style.css">' % base,
+           '<meta property="og:type" content="website">', '<meta property="og:title" content="%s">' % e(t["title"]),
+           '<meta property="og:description" content="%s">' % e(t["desc"]),
+           '<meta property="og:image" content="%s">' % e(social), '<meta name="twitter:card" content="summary_large_image">']
+    if url:
+        out += ['<link rel="canonical" href="%s">' % url, '<meta property="og:url" content="%s">' % url,
+                '<link rel="alternate" hreflang="%s" href="%s">' % (t["lang"], url),
+                '<link rel="alternate" hreflang="%s" href="%s">' % (t["other"], other_url)]
+    out += ["</head>", "<body>", '<a class="skip" href="#main">%s</a>' % e(t["skip"]),
+            '<header class="wrap top"><a class="brand" href="%s"><span class="dot" aria-hidden="true"></span>luciole</a><nav>'
+            % ("./" if t["lang"] == "en" else "./")]
+    out += ['<a href="%s">%s</a>' % (h, e(l)) for h, l in t["nav"]]
+    out += ['<a class="lang" href="%s" hreflang="%s" lang="%s">%s</a>' % (t["other_href"], t["other"], t["other"], t["other_label"]),
+            "</nav></header>", '<main id="main">',
+            '<div class="wrap hero"><h1>%s</h1><p class="lede">%s</p>' % (t["h1"], e(t["lede"])),
+            '<div class="actions"><a class="btn main" href="%s">%s</a><a class="btn" href="#install">%s</a></div>'
+            % (RELEASE, e(t["get"]), e(t["guide"])),
+            '<p class="small">%s</p>' % e(t["free"]),
+            '<figure class="tv" style="margin-bottom:0"><div class="screen">%s</div><div class="stand" aria-hidden="true"></div></figure></div>'
+            % img(base, "tv-home", t["hero_alt"], eager=True)]
+    # plateformes
+    out += ['<section id="screens" class="wrap"><h2>%s</h2><p class="intro">%s</p><table><thead><tr>%s</tr></thead><tbody>'
+            % (e(t["screens_h"]), e(t["screens_p"]), "".join("<th>%s</th>" % e(h) for h in t["th"]))]
+    for a, b, k, s in t["rows"]:
+        out.append('<tr><td>%s</td><td>%s</td><td class="%s">%s</td></tr>' % (e(a), e(b), k, e(s)))
+    out.append("</tbody></table></section>")
+    # fonctions
+    out.append('<section id="features" class="wrap" style="padding-top:8px">')
+    for i, (shot, h, ps, items, alt) in enumerate(t["f"]):
+        out.append('<div class="feature%s"><div class="copy"><h2>%s</h2>%s<ul>%s</ul></div><div class="shot">%s</div></div>'
+                   % (" flip" if i % 2 else "", e(h), "".join("<p>%s</p>" % e(p) for p in ps),
+                      "".join("<li>%s</li>" % e(x) for x in items), img(base, shot, alt)))
+    out.append("</section>")
+    # installation
+    out.append('<section id="install" class="wrap"><h2>%s</h2><ol class="steps">' % e(t["install_h"]))
+    for h, p, links in t["steps"]:
+        out.append("<li><h3>%s</h3><p>%s</p><p>%s</p></li>" % (e(h), e(p), "&emsp;".join('<a href="%s">%s</a>' % (u, e(l)) for u, l in links)))
+    out.append('</ol><div class="note"><p>%s</p></div></section>' % t["alone"])
+    out.append('<section class="wrap"><h2>%s</h2><p class="intro">%s</p></section>' % (e(t["privacy_h"]), e(t["privacy_p"])))
+    out += ["</main>", '<footer><div class="wrap"><div><a class="brand" href="%s"><span class="dot" aria-hidden="true"></span>luciole</a>'
+            % ("./"), '<p style="margin-top:16px">%s %s</p></div><nav>%s</nav></div></footer>'
+            % (e(t["foot1"]), e(t["foot2"]), "".join('<a href="%s">%s</a>' % (u, e(l)) for u, l in t["foot_links"])),
+            "</body>", "</html>", ""]
+    return "\n".join(out)
+
+
+for lang, t in T.items():
+    path = os.path.join(HERE, "index.html" if lang == "en" else os.path.join("fr", "index.html"))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(page(t))
+    print(path)
