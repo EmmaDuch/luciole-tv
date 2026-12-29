@@ -206,6 +206,9 @@ def run(cfg, only=None):
             except Exception as e:
                 log.error("bouquets fusionnés non mis à jour : %s", e)
         try:
+            # 1.1.0 : le guide du grabber intégré se relit aussi ici (sinon « No such file or directory: '' »)
+            from . import grabber
+            epg_ext.set_grabber_file(grabber.guide_file(cfg))
             total, errors = epg_ext.fetch_all(db, cfg["sync"]["epg_hours"], cfg["sync"]["timeout"] * 3)
             if total:
                 log.info("guide externe : %d programmes", total)

@@ -1083,6 +1083,7 @@ var EN = {
   'Dossiers de films et de séries': 'Movie and series folders',
   'Le motif est une expression régulière, insensible à la casse. Exemple : \\|FR\\| pour enlever |FR|.': 'The pattern is a regular expression, case-insensitive. Example: \\|FR\\| to remove |FR|.',
   'Se présenter comme': 'Identify as',
+  'Logos d\'origine': 'Original logos',
   // messages du serveur
   'accès refusé': 'access denied',
   'action inconnue': 'unknown action',

@@ -10,7 +10,8 @@ the documentation follows by itself.
 - **Composed**: made from other pictures (`python3 outils/presentation.py`).
 
 Nothing personal may show: provider address, username, password, real IP addresses, provider bouquet names,
-subscription names. They are masked before publication.
+subscription names. They are masked before publication: subscriptions are shown as "Sunrise TV" and "Jasmine TV",
+the server as 192.168.1.20.
 
 ## Taking the TV captures on a PC
 
