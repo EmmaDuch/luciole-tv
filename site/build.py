@@ -15,6 +15,7 @@ VERSION = "1.1.0"
 REPO = "https://github.com/EmmaDuch/luciole-tv"
 RELEASE = REPO + "/releases/latest"
 BLOB = REPO + "/blob/main/"
+DL = REPO + "/releases/latest/download/"
 
 T = {
     "en": {
@@ -69,20 +70,50 @@ T = {
               "Backup and restore of every setting"],
              "The web dashboard: a new movie in the carousel, the last channel watched below"),
         ],
-        "install_h": "Up and running in three steps",
+        "install_h": "Up and running in three steps", "how": "Show me how", "close": "Close", "more": "Every detail is in the full guide on GitHub.",
         "steps": [
             ("Install the server",
              "On a machine that stays on at home: a Proxmox container, a Raspberry Pi or a PC running Debian, or a "
              "Windows PC. One command, then a setup assistant in your browser.",
-             [(BLOB + "server/README.md", "Server guide"), (BLOB + "server/windows/README-WINDOWS.md", "Windows")]),
+             "<h4>On Debian, Raspberry Pi OS or a Proxmox container</h4>"
+             "<p>Download <a href=\"" + DL + "luciole-server-" + VERSION + ".tar.gz\">luciole-server-" + VERSION + ".tar.gz</a>, "
+             "copy it to the machine, then as root:</p>"
+             "<pre><code>tar xzf luciole-server-" + VERSION + ".tar.gz\ncd luciole-server\nsh install.sh</code></pre>"
+             "<p>At the end, open the address it shows (<code>http://…:8765/assistant</code>): the assistant asks for your "
+             "subscription and explains the TV setup.</p>"
+             "<h4>On Windows 10 or 11</h4>"
+             "<p>Download <a href=\"" + DL + "luciole-server-" + VERSION + "-windows.zip\">luciole-server-" + VERSION + "-windows.zip</a>, "
+             "extract it, double-click <code>installer-windows.cmd</code> and accept the administrator prompt. "
+             "Python and ffmpeg are installed if they are missing, and the page opens by itself.</p>"
+             "<p class=\"tip\">Give the machine a fixed address in your router: the TV must always find it.</p>",
+             "server/README.md"),
             ("Install the TV app",
              "Put the TV in developer mode, then install Luciole with Apps2Samsung, from its catalogue or from "
              "the release file.",
-             [(BLOB + "tv/README.md", "TV app guide")]),
+             "<h4>Developer mode</h4>"
+             "<p>Open the TV's Apps panel and type <strong>1 2 3 4 5</strong> on the remote. Turn Developer mode on, "
+             "enter the IP address of the computer or phone you install from, then restart the TV.</p>"
+             "<h4>Apps2Samsung</h4>"
+             "<p>Get <a href=\"https://apps2samsung.com/\">Apps2Samsung</a> (Windows, macOS, Linux, Android, iPhone), "
+             "choose your TV, find <strong>Luciole</strong> in the catalogue and press Install. Not listed yet? Add "
+             "<code>https://github.com/EmmaDuch/luciole-tv</code> under Settings › Installing › Your sources.</p>"
+             "<h4>First launch</h4>"
+             "<p>Type the server's IP address (for example <code>192.168.1.20</code>), or choose "
+             "<strong>Without a server</strong> to use Luciole as a simple player.</p>",
+             "tv/README.md"),
             ("Add your subscription",
              "Xtream or M3U. Scan the QR code shown on the TV, type the details on your phone, and the catalogue "
              "arrives by itself.",
-             [(BLOB + "docs/USAGE.md", "Using Luciole")]),
+             "<h4>From your phone</h4>"
+             "<p>On the TV, open <strong>Settings › Add a subscription</strong>: a QR code appears. Scan it with a phone "
+             "on the same Wi-Fi, choose <strong>Xtream</strong> or <strong>M3U</strong>, type the address and the "
+             "credentials from your provider, then tap <strong>Add to Luciole</strong>.</p>"
+             "<p>Channels, movies and series arrive on the TV within a few minutes.</p>"
+             "<h4>From the web page</h4>"
+             "<p>Open <code>http://luciole.local:8765</code>, then the cog › <strong>Server</strong> › Subscriptions. "
+             "<strong>Test the connection</strong> tries it before saving.</p>"
+             "<p class=\"tip\">Your credentials stay on your server: the page never shows them again.</p>",
+             "docs/USAGE.md"),
         ],
         "alone": "<strong>No server?</strong> The TV app can read your Xtream subscriptions or M3U playlists by itself, as "
                  "a simple player: live TV, the provider's guide, movies, series, favourites and resume. Recordings, "
@@ -146,20 +177,52 @@ T = {
               "Sauvegarde et restauration de tous les réglages"],
              "Le tableau de bord web : un nouveau film dans le carrousel, la dernière chaîne regardée en dessous"),
         ],
-        "install_h": "En route en trois étapes",
+        "install_h": "En route en trois étapes", "how": "Voir comment", "close": "Fermer", "more": "Tous les détails sont dans le guide complet sur GitHub.",
         "steps": [
             ("Installer le serveur",
              "Sur une machine allumée en permanence : un conteneur Proxmox, un Raspberry Pi ou un PC sous Debian, ou "
              "un PC Windows. Une commande, puis un assistant dans le navigateur.",
-             [(BLOB + "server/LISEZMOI.md", "Guide du serveur"), (BLOB + "server/windows/LISEZMOI-WINDOWS.md", "Windows")]),
+             "<h4>Sous Debian, Raspberry Pi OS ou dans un conteneur Proxmox</h4>"
+             "<p>Téléchargez <a href=\"" + DL + "luciole-server-" + VERSION + ".tar.gz\">luciole-server-" + VERSION + ".tar.gz</a>, "
+             "copiez-le sur la machine, puis en root :</p>"
+             "<pre><code>tar xzf luciole-server-" + VERSION + ".tar.gz\ncd luciole-server\nsh install.sh</code></pre>"
+             "<p>À la fin, ouvrez l'adresse affichée (<code>http://…:8765/assistant</code>) : l'assistant demande votre "
+             "abonnement et explique le réglage du téléviseur.</p>"
+             "<h4>Sous Windows 10 ou 11</h4>"
+             "<p>Téléchargez <a href=\"" + DL + "luciole-server-" + VERSION + "-windows.zip\">luciole-server-" + VERSION + "-windows.zip</a>, "
+             "décompressez-le, double-cliquez sur <code>installer-windows.cmd</code> et acceptez la demande "
+             "d'administrateur. Python et ffmpeg s'installent s'ils manquent, et la page s'ouvre toute seule.</p>"
+             "<p class=\"tip\">Donnez à la machine une adresse fixe dans votre modem : le téléviseur doit toujours la retrouver.</p>",
+             "server/LISEZMOI.md"),
             ("Installer l'appli TV",
              "Mettez le téléviseur en mode développeur, puis installez Luciole avec Apps2Samsung, depuis son catalogue "
              "ou depuis le fichier de la version.",
-             [(BLOB + "tv/LISEZMOI.md", "Guide de l'appli TV")]),
+             "<h4>Le mode développeur</h4>"
+             "<p>Ouvrez le panneau Applications du téléviseur et tapez <strong>1 2 3 4 5</strong> sur la télécommande. "
+             "Activez Developer mode, indiquez l'adresse IP de l'ordinateur ou du téléphone qui installe, puis "
+             "redémarrez la TV.</p>"
+             "<h4>Apps2Samsung</h4>"
+             "<p>Installez <a href=\"https://apps2samsung.com/\">Apps2Samsung</a> (Windows, macOS, Linux, Android, iPhone), "
+             "choisissez votre TV, cherchez <strong>Luciole</strong> dans le catalogue et appuyez sur Installer. Pas "
+             "encore dans la liste ? Ajoutez <code>https://github.com/EmmaDuch/luciole-tv</code> dans Settings › "
+             "Installing › Your sources.</p>"
+             "<h4>Premier lancement</h4>"
+             "<p>Tapez l'adresse IP du serveur (par exemple <code>192.168.1.20</code>), ou choisissez "
+             "<strong>Sans serveur</strong> pour utiliser Luciole en lecteur simple.</p>",
+             "tv/LISEZMOI.md"),
             ("Ajouter votre abonnement",
              "Xtream ou M3U. Scannez le code QR affiché sur la TV, tapez les informations sur le téléphone, et le "
              "catalogue arrive tout seul.",
-             [(BLOB + "docs/UTILISATION.md", "Utiliser Luciole")]),
+             "<h4>Depuis le téléphone</h4>"
+             "<p>Sur la TV, ouvrez <strong>Réglages › Ajouter un abonnement</strong> : un code QR s'affiche. Scannez-le "
+             "avec un téléphone sur le même Wi-Fi, choisissez <strong>Xtream</strong> ou <strong>M3U</strong>, tapez "
+             "l'adresse et les identifiants de votre fournisseur, puis <strong>Ajouter à Luciole</strong>.</p>"
+             "<p>Chaînes, films et séries arrivent sur la TV en quelques minutes.</p>"
+             "<h4>Depuis la page web</h4>"
+             "<p>Ouvrez <code>http://luciole.local:8765</code>, puis la roue dentée › <strong>Serveur</strong> › "
+             "Abonnements. <strong>Tester la connexion</strong> l'essaie avant d'enregistrer.</p>"
+             "<p class=\"tip\">Vos identifiants restent sur votre serveur : la page ne les montre plus jamais.</p>",
+             "docs/UTILISATION.md"),
         ],
         "alone": "<strong>Pas de serveur ?</strong> L'appli TV peut lire elle-même vos abonnements Xtream ou listes M3U, en "
                  "lecteur simple : direct, guide du fournisseur, films, séries, favoris et reprise. Les enregistrements, "
@@ -228,9 +291,24 @@ def page(t):
     out.append("</section>")
     # installation
     out.append('<section id="install" class="wrap"><h2>%s</h2><ol class="steps">' % e(t["install_h"]))
-    for h, p, links in t["steps"]:
-        out.append("<li><h3>%s</h3><p>%s</p><p>%s</p></li>" % (e(h), e(p), "&emsp;".join('<a href="%s">%s</a>' % (u, e(l)) for u, l in links)))
+    dialogs = []
+    for i, (h, p, how, doc) in enumerate(t["steps"], 1):
+        out.append('<li><h3>%s</h3><p>%s</p><button class="how" type="button" data-open="how%d">%s</button></li>'
+                   % (e(h), e(p), i, e(t["how"])))
+        dialogs.append('<dialog id="how%d" aria-labelledby="how%d-t"><div class="dlg"><header><span class="num">%d</span>'
+                       '<h3 id="how%d-t">%s</h3><button class="x" type="button" data-close aria-label="%s">&times;</button></header>'
+                       '%s<p class="more"><a href="%s" target="_blank" rel="noopener">%s</a></p></div></dialog>'
+                       % (i, i, i, i, e(h), e(t["close"]), how, BLOB + doc, e(t["more"])))
     out.append('</ol><div class="note"><p>%s</p></div></section>' % t["alone"])
+    out += dialogs
+    out.append('''<script>
+{ // fenêtres « Voir comment » : ouvrir, fermer (bouton, Échap, clic à côté)
+  for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => document.getElementById(b.dataset.open).showModal());
+  for (const d of document.querySelectorAll('dialog')) {
+    d.addEventListener('click', ev => { if (ev.target === d || ev.target.closest('[data-close]')) d.close(); });
+  }
+}
+</script>''')
     out.append('<section class="wrap"><h2>%s</h2><p class="intro">%s</p></section>' % (e(t["privacy_h"]), e(t["privacy_p"])))
     out += ["</main>", '<footer><div class="wrap"><div><a class="brand" href="%s"><span class="dot" aria-hidden="true"></span>luciole</a>'
             % ("./"), '<p style="margin-top:16px">%s %s</p></div><nav>%s</nav></div></footer>'
