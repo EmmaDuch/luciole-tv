@@ -121,6 +121,11 @@ class MainActivity : Activity() {
         // contextuel (au milieu de l'écran) au lieu de l'appui long de Luciole.
         if (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER ||
             event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            // Android répète la touche tant qu'elle est tenue (r1, r2…) ; la télécommande Samsung ne le fait pas,
+            // et Luciole prendrait chaque répétition pour un nouvel appui (le menu ouvert par l'appui long se
+            // refermait aussitôt, un bouton du lecteur était actionné 20 fois). On n'envoie que l'appui et le relâchement :
+            // Luciole reconnaît l'appui long à la durée, comme sur la Samsung.
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0) return true
             val type = if (event.action == KeyEvent.ACTION_UP) "keyup" else "keydown"
             web.evaluateJavascript("window.__lucioleAV && __lucioleAV.key(13, '$type')", null)
             return true
