@@ -125,6 +125,12 @@ fun MainTabs(onReset: () -> Unit) {
                                 launchSingleTop = true
                                 restoreState = true
                             }
+                            // chaque onglet retrouve la fiche où on l'a laissé, mais pas les Réglages ni la
+                            // Recherche, ouverts depuis l'en-tête par-dessus lui
+                            while ((nav.currentDestination?.route ?: "") in setOf("settings", "search") &&
+                                nav.previousBackStackEntry != null) {
+                                if (!nav.popBackStack()) break
+                            }
                         },
                         icon = { Icon(t.icon, contentDescription = tr(t.label)) },
                         label = { Text(tr(t.label), fontSize = 11.sp, maxLines = 1) },

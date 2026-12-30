@@ -117,6 +117,8 @@ class PlayerActivity : ComponentActivity() {
         view = PlayerView(this)
         view.setShowNextButton(false)
         view.setShowPreviousButton(false)
+        // bouton des sous-titres (« CC ») : il ne s'affiche que si le film ou la chaîne en a
+        view.setShowSubtitleButton(true)
         view.keepScreenOn = true
         root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 

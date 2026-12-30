@@ -81,9 +81,27 @@ object Api {
 
     fun isHome(): Boolean = base.isNotEmpty() && base == home
 
-    fun get(path: String): JSONObject = JSONObject(request("GET", path, null))
-    fun getArray(path: String): JSONArray = JSONArray(request("GET", path, null))
-    fun post(path: String, body: JSONObject): JSONObject = JSONObject(request("POST", path, body))
+    fun get(path: String): JSONObject = JSONObject(retrying { request("GET", path, null) })
+    fun getArray(path: String): JSONArray = JSONArray(retrying { request("GET", path, null) })
+    fun post(path: String, body: JSONObject): JSONObject = JSONObject(retrying { request("POST", path, body) })
+
+    /**
+     * Le téléphone a changé de réseau (Wi-Fi de la maison → 4G et VPN, ou l'inverse) : l'adresse retenue ne répond
+     * plus. On cherche à nouveau celle qui répond (maison, puis extérieur) et on réessaie une fois.
+     */
+    private fun retrying(call: () -> String): String {
+        try {
+            return call()
+        } catch (e: ApiException) {
+            if (e.status != 0 || !configured()) throw e
+            try {
+                connect()
+            } catch (e2: Exception) {
+                throw e
+            }
+            return call()
+        }
+    }
 
     /** Une image ou un fichier du serveur (« /img?… », « /media/… ») : l'adresse complète, jeton compris. */
     fun url(path: String?): String? {
