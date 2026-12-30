@@ -47,6 +47,10 @@ Avec le mode développeur et adb, `adb install Luciole-androidtv-<version>.apk` 
 
 ## Téléphone
 
+<p><img src="../images/phone-home.jpg" width="200" alt="Accueil"> <img src="../images/phone-live.jpg" width="200" alt="Direct"> <img src="../images/phone-movie.jpg" width="200" alt="La fiche d'un film"> <img src="../images/phone-library.jpg" width="200" alt="La Bibliothèque"></p>
+
+<p><img src="../images/phone-player.jpg" width="640" alt="Le lecteur, avec le choix des sous-titres"></p>
+
 - **Accueil** : à l'affiche, « Continuer », vos chaînes, nouveaux films, nouvelles séries.
 - **Direct** : catégories, chaînes avec le programme en cours ; lecture plein écran.
 - **Films** et **Séries** : catégories, affiches qui se chargent en défilant, fiches avec reprise ; les épisodes

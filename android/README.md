@@ -46,6 +46,10 @@ With developer mode and adb, `adb install Luciole-androidtv-<version>.apk` works
 
 ## Phone
 
+<p><img src="../images/phone-home.jpg" width="200" alt="Home"> <img src="../images/phone-live.jpg" width="200" alt="Live TV"> <img src="../images/phone-movie.jpg" width="200" alt="A movie page"> <img src="../images/phone-library.jpg" width="200" alt="The Library"></p>
+
+<p><img src="../images/phone-player.jpg" width="640" alt="The player, with the subtitle choice"></p>
+
 - **Home**: featured, continue watching, your channels, new movies, new series.
 - **Live**: categories, channels with the current programme; full-screen player.
 - **Movies** and **Series**: categories, posters that load as you scroll, pages with resume; episodes play one

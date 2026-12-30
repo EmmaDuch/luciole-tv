@@ -72,6 +72,12 @@ T = {
               "Backup and restore of every setting"],
              "The web dashboard: a new movie in the carousel, the last channel watched below"),
         ],
+        "phone_h": "In your pocket too",
+        "phone_p": "The Android phone app plays from the same server: your channels, the guide, movies and series, "
+                   "resume where you stopped on the TV, and your Library. At home on Wi-Fi, or away through a VPN.",
+        "phone_alt": ("The phone app's home: featured title, continue watching, your channels",
+                      "A movie page on the phone, with Resume and Add to Library",
+                      "The Library on the phone: horror movies by category"),
         "install_h": "Up and running in three steps", "how": "Show me how", "close": "Close", "more": "Every detail is in the full guide on GitHub.",
         "steps": [
             ("Install the server",
@@ -201,6 +207,13 @@ T = {
               "Sauvegarde et restauration de tous les réglages"],
              "Le tableau de bord web : un nouveau film dans le carrousel, la dernière chaîne regardée en dessous"),
         ],
+        "phone_h": "Dans la poche aussi",
+        "phone_p": "L'appli Android pour téléphone lit depuis le même serveur : vos chaînes, le guide, les films et les "
+                   "séries, la reprise là où vous vous êtes arrêté sur la TV, et votre Bibliothèque. À la maison en "
+                   "Wi-Fi, ou dehors par un VPN.",
+        "phone_alt": ("L'accueil de l'appli téléphone : titre à l'affiche, reprise, vos chaînes",
+                      "La fiche d'un film sur le téléphone, avec Reprendre et Ajouter à la Bibliothèque",
+                      "La Bibliothèque sur le téléphone : les films d'horreur par catégorie"),
         "install_h": "En route en trois étapes", "how": "Voir comment", "close": "Fermer", "more": "Tous les détails sont dans le guide complet sur GitHub.",
         "steps": [
             ("Installer le serveur",
@@ -333,6 +346,12 @@ def page(t):
                    % (" flip" if i % 2 else "", e(h), "".join("<p>%s</p>" % e(p) for p in ps),
                       "".join("<li>%s</li>" % e(x) for x in items), img(base, shot, alt)))
     out.append("</section>")
+    # le téléphone : trois captures dans un cadre de téléphone
+    out.append('<section id="phone" class="wrap"><h2>%s</h2><p class="intro">%s</p><div class="phones">%s</div></section>'
+               % (e(t["phone_h"]), e(t["phone_p"]), "".join(
+                   '<figure class="phone"><img src="%sassets/img/%s-540.jpg" width="540" height="1200" alt="%s" '
+                   'loading="lazy" decoding="async"></figure>' % (base, n, e(a))
+                   for n, a in zip(("phone-home", "phone-movie", "phone-library"), t["phone_alt"]))))
     # installation
     out.append('<section id="install" class="wrap"><h2>%s</h2><ol class="steps">' % e(t["install_h"]))
     dialogs = []

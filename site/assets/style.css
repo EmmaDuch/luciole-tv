@@ -146,3 +146,14 @@ dialog[open] { display: flex; }
 .dlg header { position: sticky; top: 0; z-index: 1; background: var(--dusk); padding: 26px 0 10px; margin-bottom: 0; }
 .dlg p code { white-space: nowrap; }
 .dlg pre code { display: block; white-space: pre; line-height: 1.7; }
+
+/* ---------- le téléphone ---------- */
+.phones { display: grid; grid-template-columns: repeat(3, minmax(0, 300px)); justify-content: center; gap: clamp(16px, 4vw, 56px); margin-top: 48px; }
+.phone { margin: 0; border: 8px solid #050706; border-radius: 30px; background: #050706; overflow: hidden; box-shadow: 0 0 0 1px #2D352F, 0 30px 70px rgba(0, 0, 0, .5); }
+.phone img { display: block; width: 100%; height: auto; border-radius: 22px; }
+.phone:nth-child(2) { transform: translateY(32px); }
+@media (max-width: 560px) {
+  .phones { grid-template-columns: minmax(0, 260px); }
+  .phones .phone:not(:first-child) { display: none; }
+  .phone:nth-child(2) { transform: none; }
+}

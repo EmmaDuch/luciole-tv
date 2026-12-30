@@ -7,6 +7,8 @@ the documentation follows by itself.
   in English (Settings › Language › English).
 - **Web**: the web page in a browser window about 1440 pixels wide, in English (language button at the top),
   one section at a time.
+- **Phone**: the Android phone app, screenshots from the phone (720 pixels wide in `images/`), in English; the
+  status bar is painted over with the app's background.
 - **Composed**: made from other pictures (`python3 outils/presentation.py`).
 
 Nothing personal may show: provider address, username, password, real IP addresses, provider bouquet names,
@@ -47,3 +49,8 @@ In a PC browser, the TV app plays the streams through the server's MP4 copy (ffm
 | `web-configuration.png` | Web | Server | Configuration › Subscriptions: one card per subscription |
 | `web-iptv-editor.png` | Web | Server | The IPTV editor, Bouquets tab: one of your bouquets open |
 | `web-library-editor.png` | Web | Server | The library editor: collections, titles, a title's sheet |
+| `phone-home.jpg` | Phone | Android, website | The phone app's Home: featured, continue watching, your channels |
+| `phone-live.jpg` | Phone | Android | Live: bouquets and channels with the current programme |
+| `phone-movie.jpg` | Phone | Android, website | A movie page: Resume, From the beginning, Add to Library |
+| `phone-library.jpg` | Phone | Android, website | The Library: Movies / Series, categories, posters |
+| `phone-player.jpg` | Phone | Android | The player in landscape, subtitle choice open |
