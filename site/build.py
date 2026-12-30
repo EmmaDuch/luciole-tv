@@ -295,6 +295,11 @@ T = {
 }
 
 
+# empreinte de la feuille de style : chaque changement donne une nouvelle adresse, que ni Cloudflare ni le
+# navigateur n'ont en cache
+CSS_V = __import__("hashlib").sha1(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "style.css"), "rb").read()).hexdigest()[:8]
+
+
 def img(base, name, alt, cls="", eager=False):
     return ('<img src="%sassets/img/%s-1600.jpg" srcset="%sassets/img/%s-960.jpg 960w, %sassets/img/%s-1600.jpg 1600w" '
             'sizes="(max-width: 900px) 100vw, 60vw" width="1600" height="900" alt="%s"%s%s>'
@@ -313,7 +318,7 @@ def page(t):
            "<title>%s</title>" % e(t["title"]), '<meta name="description" content="%s">' % e(t["desc"]),
            '<meta name="theme-color" content="#0E1310">',
            '<link rel="icon" type="image/png" href="%sassets/img/icon.png">' % base,
-           '<link rel="stylesheet" href="%sassets/style.css">' % base,
+           '<link rel="stylesheet" href="%sassets/style.css?v=%s">' % (base, CSS_V),
            '<meta property="og:type" content="website">', '<meta property="og:title" content="%s">' % e(t["title"]),
            '<meta property="og:description" content="%s">' % e(t["desc"]),
            '<meta property="og:image" content="%s">' % e(social), '<meta name="twitter:card" content="summary_large_image">']
