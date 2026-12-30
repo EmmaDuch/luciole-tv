@@ -112,11 +112,6 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // version d'essai : chaque touche reçue par Android, dans le journal à l'écran
-        val act = when (event.action) { KeyEvent.ACTION_DOWN -> "v"; KeyEvent.ACTION_UP -> "^"; else -> "?" }
-        val name = KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_")
-        web.evaluateJavascript("window.__lucioleDbg && __lucioleDbg('AND $act $name r${event.repeatCount}" +
-            (if (event.isLongPress) " long" else "") + "')", null)
         // OK : appuyé, répété tant qu'il est tenu, relâché. Laissé au WebView, un appui long ouvrait son menu
         // contextuel (au milieu de l'écran) au lieu de l'appui long de Luciole.
         if (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER ||

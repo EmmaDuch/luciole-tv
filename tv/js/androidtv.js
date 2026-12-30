@@ -53,36 +53,6 @@
     }
   };
 
-  /* ---- version d'essai : journal des touches à l'écran (en bas à droite), pour comprendre la télécommande ----
-     À retirer avant la publication. */
-  var DEBUG_KEYS = true, dbgBox = null, dbgLines = [];
-  window.__lucioleDbg = function (msg) {
-    if (!DEBUG_KEYS) return;
-    if (!dbgBox) {
-      dbgBox = document.createElement('pre');
-      dbgBox.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;margin:0;padding:10px 14px;' +
-        'background:rgba(0,0,0,.78);color:#B6F23A;font:20px/1.35 monospace;pointer-events:none;white-space:pre;border-radius:8px';
-      (document.body || document.documentElement).appendChild(dbgBox);
-    }
-    var d = new Date();
-    dbgLines.push(('0' + d.getSeconds()).slice(-2) + '.' + ('00' + d.getMilliseconds()).slice(-3).slice(0, 1) + ' ' + msg);
-    if (dbgLines.length > 12) dbgLines.shift();
-    dbgBox.textContent = dbgLines.join('\n');
-  };
-  if (DEBUG_KEYS) {
-    var where = function () {
-      var t = window.Router && Router.top && Router.top();
-      var ui = document.querySelector('.player-ui');
-      return (t ? (t.name || '?') : '-') + (window.Router && Router.overlays ? ' ov' + Router.overlays.length : '') +
-        (ui ? ' ui:' + (ui.classList.contains('faded') ? 'cache' : ui.classList.contains('compact') ? 'barre' : 'plein') : '');
-    };
-    ['keydown', 'keyup'].forEach(function (type) {
-      document.addEventListener(type, function (e) {
-        window.__lucioleDbg('JS ' + (type === 'keydown' ? 'v ' : '^ ') + e.keyCode + '  ' + where());
-      }, true);
-    });
-  }
-
   /* le même lecteur que webapis.avplay de Samsung, du moins ce dont player.js se sert */
   var avplay = {
     open: function (url) { prepareOk = prepareErr = null; seekCb = []; N.open(String(url)); },
