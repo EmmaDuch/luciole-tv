@@ -12,8 +12,8 @@ from playwright.async_api import async_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EN = {"slogan": "Small light,<br><em>big screen.</em>",
-      "sub": "Live TV, movies and series from your IPTV subscriptions, on your Samsung TV and in your browser.",
-      "tags": "<span>Several subscriptions</span><span>Grid guide</span><span>Recordings</span><span>Library</span><span>EN · FR</span>"}
+      "sub": "Live TV, movies and series from your IPTV subscriptions, on your Samsung or Android TV, your phone and your browser.",
+      "tags": "<span>Samsung TV</span><span>Android TV</span><span>Phone</span><span>Grid guide</span><span>Recordings</span><span>EN · FR</span>"}
 
 
 async def main(lang):
