@@ -5,6 +5,11 @@
 Tout se fait à la télécommande. Les flèches déplacent la sélection, **OK** valide, **Retour** revient en arrière.
 Sur l'accueil, deux appuis sur Retour ferment Luciole.
 
+Ce guide suit la télécommande Samsung. Sur **Android TV**, l'appli est la même ; les télécommandes n'y ont souvent
+ni touches de couleur ni touches de chaîne : **Haut et Bas** changent de chaîne dans le direct en plein écran, la
+**touche menu (≡)** sert d'Info, et la saisie ouvre une fenêtre de saisie Android. Voir
+[android/LISEZMOI.md](../android/LISEZMOI.md).
+
 ## Premier lancement
 
 Luciole demande comment travailler :
@@ -235,6 +240,8 @@ C'est un contrôle parental, pas un coffre-fort : il empêche d'y arriver avec l
 tout (c'est de là qu'on règle), et changer un verrou ou le code demande le code actuel.
 
 ## Démarrage automatique
+
+TV Samsung seulement (sur Android TV, ce réglage n'apparaît pas).
 
 Tizen ne laisse pas une appli installée en mode développeur s'ouvrir toute seule à l'allumage. Le serveur contourne
 cela : il surveille le téléviseur et, dès qu'il s'allume, lui demande d'ouvrir Luciole.

@@ -53,14 +53,14 @@ Le nom `luciole` donne directement l'adresse `luciole.local`. Un conteneur exist
 Envoyez l'archive sur l'hôte Proxmox, puis poussez-la dans le conteneur (depuis votre ordinateur) :
 
 ```sh
-scp luciole-server-1.1.0.tar.gz root@192.168.1.10:/root/
-ssh root@192.168.1.10 "pct push 105 /root/luciole-server-1.1.0.tar.gz /root/luciole-server-1.1.0.tar.gz"
+scp luciole-server-1.2.0.tar.gz root@192.168.1.10:/root/
+ssh root@192.168.1.10 "pct push 105 /root/luciole-server-1.2.0.tar.gz /root/luciole-server-1.2.0.tar.gz"
 ```
 
 Puis, dans la console du conteneur (`pct enter 105`) :
 
 ```sh
-cd /root && tar xzf luciole-server-1.1.0.tar.gz && cd luciole-server
+cd /root && tar xzf luciole-server-1.2.0.tar.gz && cd luciole-server
 LANG=fr_FR.UTF-8 sh install.sh
 ```
 
@@ -73,7 +73,7 @@ explique le réglage du téléviseur. Rien à éditer à la main.
 Sur un Raspberry Pi OS 64 bits ou une Debian fraîchement installée, en root :
 
 ```sh
-cd /root && tar xzf luciole-server-1.1.0.tar.gz && cd luciole-server
+cd /root && tar xzf luciole-server-1.2.0.tar.gz && cd luciole-server
 sh install.sh
 ```
 

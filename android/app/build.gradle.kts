@@ -5,7 +5,7 @@ plugins {
 }
 
 // Version : le numéro de la publication (« 1.1.0-remix95 ») et un compteur qui ne fait que monter
-val lucioleVersion = (project.findProperty("lucioleVersion") as String?) ?: "1.1.0-dev"
+val lucioleVersion = (project.findProperty("lucioleVersion") as String?) ?: "1.2.0-dev"
 val lucioleCode = ((project.findProperty("lucioleCode") as String?) ?: "1").toInt()
 
 android {

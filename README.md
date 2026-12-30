@@ -14,11 +14,13 @@ programme guide, pictures, recordings. The screens only display and play.
 
 | | Where | Status |
 |---|---|---|
-| **TV app** | Samsung TVs (Tizen), installed with Apps2Samsung | available |
+| **TV app** | Samsung TVs (Tizen), in the Apps2Samsung catalogue | available |
+| **TV app for Android TV** | Android TV and Google TV boxes, sticks and TVs | available |
+| **Phone app** | Android phones and tablets, at home or away through a VPN | available |
 | **Web page** | any browser at home: watch, organise, configure | available |
 | **Server** | Debian (Proxmox container, Raspberry Pi, PC) or Windows 10/11 | available |
 | **Desktop app** | Linux (Qt + mpv) | available |
-| LG TVs (webOS), Android TV, desktop app for Windows | | coming |
+| LG TVs (webOS), desktop app for Windows | | coming |
 
 The TV app also works **without a server**, as a simple player that reads your subscriptions by itself. The server
 adds recordings, downloads, the Library, the full guide and the web page.
@@ -62,18 +64,21 @@ adds recordings, downloads, the Library, the full guide and the web page.
 
 1. **Install the server**, on a Linux machine that stays on ([server/README.md](server/README.md)), or on a
    Windows PC ([server/windows/README-WINDOWS.md](server/windows/README-WINDOWS.md)).
-2. **Install the TV app** with Apps2Samsung ([tv/README.md](tv/README.md)).
+2. **Install the TV app**: with Apps2Samsung on a Samsung TV ([tv/README.md](tv/README.md)), or from its APK on
+   Android TV ([android/README.md](android/README.md)). The phone app is there too.
 3. **Add your subscription**: from the web page, or from your phone with the QR code shown on the TV.
-4. Every screen and every key of the remote: [docs/USAGE.md](docs/USAGE.md).
+4. Every screen and every key of the remote: [docs/USAGE.md](docs/USAGE.md). Away from home:
+   [docs/AWAY.md](docs/AWAY.md).
 
 The files are on the [Releases](https://github.com/EmmaDuch/luciole-tv/releases) page:
-`luciole-server-1.1.0.tar.gz` (Linux server), `luciole-server-1.1.0-windows.zip` (Windows server),
-`Luciole.wgt` (TV app) and `luciole-desktop-0.4.0-arch.tar.gz` (Linux desktop app, Arch Linux package).
+`luciole-server-1.2.0.tar.gz` (Linux server), `luciole-server-1.2.0-windows.zip` (Windows server),
+`Luciole.wgt` (Samsung TV app), `Luciole-androidtv.apk` (Android TV app), `Luciole-phone.apk` (phone app) and
+`luciole-desktop-0.4.0-arch.tar.gz` (Linux desktop app, Arch Linux package).
 
 What you need:
 
 - an IPTV subscription in the **Xtream Codes** format (address, username, password) or an **M3U playlist**;
-- a **Samsung TV running Tizen**, in developer mode;
+- a **Samsung TV running Tizen** in developer mode, or an **Android TV / Google TV** box or TV;
 - for the server: a machine on your home network, **Debian 12 or 13** (or Raspberry Pi OS 64-bit), or
   **Windows 10 or 11**.
 
@@ -81,7 +86,8 @@ What you need:
 
 - Your subscription credentials stay in the server's configuration file. The web page never shows them, and
   backups never contain them.
-- The server is made for your home network. Do not open its port (8765) to the Internet on your router.
+- The server is made for your home network. Do not open its port (8765) to the Internet on your router: away
+  from home, go through a VPN ([docs/AWAY.md](docs/AWAY.md)).
 - An optional administration password protects the configuration, and an optional access password (`token`)
   protects the whole server if other people use your network.
 
@@ -89,6 +95,7 @@ What you need:
 
 - [CHANGELOG.md](CHANGELOG.md): what's new in each version.
 - [desktop/README.md](desktop/README.md): the desktop app for Linux.
+- [android/README.md](android/README.md): the Android TV and phone apps.
 - [maquette/](maquette/): fake providers and a fake TMDB, to try Luciole and remake the screenshots without a real
   subscription.
 

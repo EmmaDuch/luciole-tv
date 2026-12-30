@@ -2,6 +2,39 @@
 
 *[English version](CHANGELOG.md)*
 
+## 1.2.0
+
+Luciole arrive sur **Android TV**, et l'appli téléphone grandit. Le serveur, l'appli de la TV Samsung et leurs
+réglages se reprennent tels quels depuis la 1.1.0.
+
+### Android TV (nouveau)
+
+- `Luciole-androidtv.apk` : l'appli TV pour Android TV et Google TV (boîtiers, clés et téléviseurs). C'est l'appli
+  de la TV Samsung elle-même, avec les mêmes écrans et réglages, lue par le lecteur vidéo d'Android. Elle
+  fonctionne avec le serveur ou sans, en lecteur simple.
+- Faite pour les télécommandes Android, qui n'ont souvent ni touches de couleur ni touches de chaîne : Haut et Bas
+  changent de chaîne dans le direct en plein écran, la touche menu sert d'Info, l'appui long sur OK marche comme
+  sur les TV Samsung, et la saisie ouvre une fenêtre Android avec le clavier à l'écran.
+- S'installe avec Downloader sur la télé : tapez `luciole-tv.com/atv`. Voir [android/LISEZMOI.md](android/LISEZMOI.md).
+
+### Appli téléphone
+
+- En **français et en anglais**, selon la langue du téléphone.
+- Nouvel onglet **Bibliothèque**, et un bouton « Ajouter à la Bibliothèque » sur les fiches des films et des séries.
+  La recherche passe en haut de l'écran.
+- Les durées et le temps restant sont justes (« 1 h 41 », « 1 h 21 restantes ») : c'étaient des secondes affichées
+  comme des minutes.
+- **Sous-titres** : le lecteur affiche son bouton des sous-titres quand la vidéo en a.
+- **Hors de la maison** : quand le téléphone change de réseau (Wi-Fi vers 4G et VPN), l'appli retrouve le serveur
+  toute seule. Un nouveau guide explique WireGuard, y compris avec un routeur derrière la box du fournisseur :
+  [docs/EXTERIEUR.md](docs/EXTERIEUR.md).
+- Un onglet ne rouvre plus les Réglages ou la Recherche laissés ouverts dessus.
+
+### Publications
+
+- Deux APK à chaque version, `Luciole-androidtv.apk` et `Luciole-phone.apk`, aussi sous un nom fixe pour que le
+  lien « dernière version » ne change jamais.
+
 ## 1.1.0
 
 La version 1.1.0 rassemble plus d'une centaine de versions de travail. Luciole change de visage, inspiré d'IPTVnator,

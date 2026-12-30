@@ -53,14 +53,14 @@ The name `luciole` gives the `luciole.local` address directly. An existing conta
 Send the archive to the Proxmox host, then push it into the container (from your computer):
 
 ```sh
-scp luciole-server-1.1.0.tar.gz root@192.168.1.10:/root/
-ssh root@192.168.1.10 "pct push 105 /root/luciole-server-1.1.0.tar.gz /root/luciole-server-1.1.0.tar.gz"
+scp luciole-server-1.2.0.tar.gz root@192.168.1.10:/root/
+ssh root@192.168.1.10 "pct push 105 /root/luciole-server-1.2.0.tar.gz /root/luciole-server-1.2.0.tar.gz"
 ```
 
 Then, in the container's console (`pct enter 105`):
 
 ```sh
-cd /root && tar xzf luciole-server-1.1.0.tar.gz && cd luciole-server
+cd /root && tar xzf luciole-server-1.2.0.tar.gz && cd luciole-server
 sh install.sh
 ```
 
@@ -73,7 +73,7 @@ how to set up the TV. Nothing to edit by hand.
 On Raspberry Pi OS 64-bit or a freshly installed Debian, as root:
 
 ```sh
-cd /root && tar xzf luciole-server-1.1.0.tar.gz && cd luciole-server
+cd /root && tar xzf luciole-server-1.2.0.tar.gz && cd luciole-server
 sh install.sh
 ```
 

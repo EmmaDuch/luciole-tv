@@ -1,5 +1,5 @@
 """Luciole : serveur IPTV pour téléviseur Samsung Tizen."""
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 UA = "Luciole/" + __version__
 
 # ---------- remix 113 : se présenter comme une application de lecture IPTV ----------

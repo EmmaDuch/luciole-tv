@@ -1,7 +1,7 @@
 /* Luciole — socle : stockage, API, touches, focus, navigation entre écrans */
 'use strict';
 
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 var IS_TV = typeof window.tizen !== 'undefined';
 /* Android TV : l'appli tourne dans le lecteur Android de Luciole (js/androidtv.js imite les API Samsung) */
 var IS_ANDROID = !!window.LucioleNative;

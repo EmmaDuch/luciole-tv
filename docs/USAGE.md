@@ -5,6 +5,10 @@
 Everything is done with the remote. The arrows move the selection, **OK** confirms, **Back** goes back.
 On the Home screen, pressing Back twice closes Luciole.
 
+This guide follows the Samsung remote. On **Android TV**, the app is the same; remotes there often have no colour
+or channel keys: **Up and Down** change channel in full-screen live TV, the **menu key (≡)** acts as Info, and
+typing opens an Android text box. See [android/README.md](../android/README.md).
+
 ## First launch
 
 Luciole asks how it should work:
@@ -228,6 +232,8 @@ It is a parental control, not a safe: it stops access with the remote. The web p
 it is set), and changing a lock or the code asks for the current code.
 
 ## Automatic start
+
+Samsung TVs only (on Android TV, this setting is not shown).
 
 Tizen does not let an app installed in developer mode open by itself when the TV turns on. The server works around
 this: it watches the TV and, as soon as it turns on, asks it to open Luciole.

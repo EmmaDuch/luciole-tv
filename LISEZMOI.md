@@ -15,11 +15,13 @@ qu'afficher et lire.
 
 | | Où | État |
 |---|---|---|
-| **Appli TV** | téléviseurs Samsung (Tizen), installée avec Apps2Samsung | disponible |
+| **Appli TV** | téléviseurs Samsung (Tizen), dans le catalogue Apps2Samsung | disponible |
+| **Appli TV pour Android TV** | boîtiers, clés et téléviseurs Android TV et Google TV | disponible |
+| **Appli téléphone** | téléphones et tablettes Android, à la maison ou dehors par un VPN | disponible |
 | **Page web** | n'importe quel navigateur de la maison : regarder, organiser, configurer | disponible |
 | **Serveur** | Debian (conteneur Proxmox, Raspberry Pi, PC) ou Windows 10/11 | disponible |
 | **Appli pour ordinateur** | Linux (Qt + mpv) | disponible |
-| Téléviseurs LG (webOS), Android TV, appli pour ordinateur sous Windows | | à venir |
+| Téléviseurs LG (webOS), appli pour ordinateur sous Windows | | à venir |
 
 L'appli TV fonctionne aussi **sans serveur**, en lecteur simple qui lit vos abonnements lui-même. Le serveur ajoute
 les enregistrements, les téléchargements, la Bibliothèque, le guide complet et la page web.
@@ -63,18 +65,21 @@ les enregistrements, les téléchargements, la Bibliothèque, le guide complet e
 
 1. **Installer le serveur**, sur une machine Linux toujours allumée ([server/LISEZMOI.md](server/LISEZMOI.md)),
    ou sur un PC Windows ([server/windows/LISEZMOI-WINDOWS.md](server/windows/LISEZMOI-WINDOWS.md)).
-2. **Installer l'appli TV** avec Apps2Samsung ([tv/LISEZMOI.md](tv/LISEZMOI.md)).
+2. **Installer l'appli TV** : avec Apps2Samsung sur une TV Samsung ([tv/LISEZMOI.md](tv/LISEZMOI.md)), ou depuis
+   son APK sur Android TV ([android/LISEZMOI.md](android/LISEZMOI.md)). L'appli téléphone s'y trouve aussi.
 3. **Ajouter votre abonnement** : depuis la page web, ou depuis votre téléphone avec le code QR affiché sur la TV.
-4. Chaque écran et chaque touche de la télécommande : [docs/UTILISATION.md](docs/UTILISATION.md).
+4. Chaque écran et chaque touche de la télécommande : [docs/UTILISATION.md](docs/UTILISATION.md). Hors de la
+   maison : [docs/EXTERIEUR.md](docs/EXTERIEUR.md).
 
 Les fichiers sont sur la page [Releases](https://github.com/EmmaDuch/luciole-tv/releases) :
-`luciole-server-1.1.0.tar.gz` (serveur Linux), `luciole-server-1.1.0-windows.zip` (serveur Windows),
-`Luciole.wgt` (appli TV) et `luciole-desktop-0.4.0-arch.tar.gz` (appli pour ordinateur, paquet Arch Linux).
+`luciole-server-1.2.0.tar.gz` (serveur Linux), `luciole-server-1.2.0-windows.zip` (serveur Windows),
+`Luciole.wgt` (appli TV Samsung), `Luciole-androidtv.apk` (appli Android TV), `Luciole-phone.apk` (appli
+téléphone) et `luciole-desktop-0.4.0-arch.tar.gz` (appli pour ordinateur, paquet Arch Linux).
 
 Ce qu'il faut :
 
 - un abonnement IPTV au format **Xtream Codes** (adresse, identifiant, mot de passe) ou une **liste M3U** ;
-- un téléviseur **Samsung sous Tizen**, en mode développeur ;
+- un téléviseur **Samsung sous Tizen** en mode développeur, ou un boîtier ou téléviseur **Android TV / Google TV** ;
 - pour le serveur : une machine sur le réseau de la maison, sous **Debian 12 ou 13** (ou Raspberry Pi OS 64 bits),
   ou sous **Windows 10 ou 11**.
 
@@ -82,7 +87,8 @@ Ce qu'il faut :
 
 - Vos identifiants d'abonnement restent dans le fichier de configuration du serveur. La page web ne les montre
   jamais, et les sauvegardes ne les contiennent jamais.
-- Le serveur est fait pour le réseau de la maison. N'ouvrez pas son port (8765) sur Internet dans votre modem.
+- Le serveur est fait pour le réseau de la maison. N'ouvrez pas son port (8765) sur Internet dans votre modem :
+  hors de la maison, passez par un VPN ([docs/EXTERIEUR.md](docs/EXTERIEUR.md)).
 - Un mot de passe d'administration, facultatif, protège la configuration, et un mot de passe d'accès (`token`),
   facultatif lui aussi, protège tout le serveur si d'autres personnes utilisent votre réseau.
 
@@ -90,6 +96,7 @@ Ce qu'il faut :
 
 - [CHANGELOG.fr.md](CHANGELOG.fr.md) : ce qui change à chaque version.
 - [desktop/LISEZMOI.md](desktop/LISEZMOI.md) : l'appli pour ordinateur sous Linux.
+- [android/LISEZMOI.md](android/LISEZMOI.md) : les applis Android TV et téléphone.
 - [maquette/](maquette/) : de faux fournisseurs et un faux TMDB, pour essayer Luciole et refaire les captures sans
   vrai abonnement.
 

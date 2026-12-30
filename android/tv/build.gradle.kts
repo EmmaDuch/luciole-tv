@@ -5,7 +5,7 @@ plugins {
 
 // Luciole pour Android TV : l'appli de la TV Samsung (dossier tv/ du dépôt) dans un WebView,
 // avec le lecteur d'Android (Media3) à la place de celui de Samsung.
-val lucioleVersion = (project.findProperty("lucioleVersion") as String?) ?: "1.1.0-dev"
+val lucioleVersion = (project.findProperty("lucioleVersion") as String?) ?: "1.2.0-dev"
 val lucioleCode = ((project.findProperty("lucioleCode") as String?) ?: "1").toInt()
 
 android {

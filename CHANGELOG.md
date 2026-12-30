@@ -2,6 +2,37 @@
 
 *[Version française](CHANGELOG.fr.md)*
 
+## 1.2.0
+
+Luciole arrives on **Android TV**, and the phone app grows up. The server, the Samsung TV app and their settings
+carry over from 1.1.0.
+
+### Android TV (new)
+
+- `Luciole-androidtv.apk`: the TV app for Android TV and Google TV (TV boxes, sticks and TVs). It is the Samsung TV
+  app itself, with the same screens and settings, played by Android's own video player. It works with the server or
+  without one, as a simple player.
+- Made for Android remotes, which often have no colour or channel keys: Up and Down change channel in full-screen
+  live TV, the menu key acts as Info, a long press on OK works as on Samsung TVs, and typing opens an Android text
+  box with the on-screen keyboard.
+- Installed with Downloader on the TV: type `luciole-tv.com/atv`. See [android/README.md](android/README.md).
+
+### Phone app
+
+- In **English and French**, following the phone's language.
+- New **Library** tab, and an "Add to Library" button on movie and series pages. Search moves to the top of the screen.
+- Durations and time left are right ("1 h 41", "1 h 21 left"): they were seconds shown as minutes.
+- **Subtitles**: the player shows its subtitle button when the video has subtitles.
+- **Away from home**: when the phone changes network (Wi-Fi to 4G and VPN), the app finds the server again by
+  itself. A new guide explains WireGuard, including a router behind the provider's box:
+  [docs/AWAY.md](docs/AWAY.md).
+- A tab no longer reopens Settings or Search left open on it.
+
+### Releases
+
+- Two APKs with each release, `Luciole-androidtv.apk` and `Luciole-phone.apk`, also under a fixed name so that
+  the "latest" link never changes.
+
 ## 1.1.0
 
 Version 1.1.0 gathers more than a hundred development builds. Luciole gets a new look, inspired by IPTVnator,

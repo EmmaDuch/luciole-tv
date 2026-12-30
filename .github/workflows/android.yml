@@ -73,4 +73,9 @@ jobs:
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" out/*.apk --clobber
+        # en plus, sous un nom fixe : un lien « latest/download/Luciole-androidtv.apk » qui ne change jamais,
+        # facile à taper dans Downloader sur la télé
+        run: |
+          cp out/Luciole-androidtv-*.apk out/Luciole-androidtv.apk
+          cp out/Luciole-phone-*.apk out/Luciole-phone.apk
+          gh release upload "${{ github.event.release.tag_name }}" out/*.apk --clobber
