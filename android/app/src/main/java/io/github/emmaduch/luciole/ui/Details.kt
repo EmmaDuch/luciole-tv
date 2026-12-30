@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -21,6 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +58,9 @@ import io.github.emmaduch.luciole.Episode
 import io.github.emmaduch.luciole.MovieDetail
 import io.github.emmaduch.luciole.PlayerActivity
 import io.github.emmaduch.luciole.SeriesDetail
+import io.github.emmaduch.luciole.dur
+import io.github.emmaduch.luciole.tr
+import kotlinx.coroutines.launch
 
 /** Recharge à chaque retour sur l'écran (après la lecture : la reprise a changé). */
 @Composable
@@ -92,11 +99,10 @@ private fun Backdrop(path: String?, nav: NavHostController) {
             modifier = Modifier
                 .statusBarsPadding()
                 .padding(6.dp)
-        ) { Icon(Icons.Filled.ArrowBack, contentDescription = "Retour", tint = Color.White) }
+        ) { Icon(Icons.Filled.ArrowBack, contentDescription = tr("Retour"), tint = Color.White) }
     }
 }
 
-private fun minutes(m: Int): String = if (m >= 60) "${m / 60} h ${"%02d".format(m % 60)}" else "$m min"
 
 /* ================= Film ================= */
 
@@ -106,7 +112,7 @@ fun MovieScreen(id: Long, nav: NavHostController) {
     val (state, retry) = rememberOnResume(id) { Data.movie(id) }
     when (state) {
         is Load.Busy -> Busy(Modifier.fillMaxSize().background(Bg))
-        is Load.Err -> Column(Modifier.fillMaxSize().background(Bg)) { Header("Film", null); ErrorBox(state.message, retry) }
+        is Load.Err -> Column(Modifier.fillMaxSize().background(Bg)) { Header(tr("Film"), null); ErrorBox(state.message, retry) }
         is Load.Ok -> {
             val m: MovieDetail = state.value
             LazyColumn(Modifier.fillMaxSize().background(Bg), contentPadding = PaddingValues(bottom = 32.dp)) {
@@ -116,7 +122,7 @@ fun MovieScreen(id: Long, nav: NavHostController) {
                         Text(m.name, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TextMain)
                         MetaLine(
                             listOf(
-                                m.year, m.genre, if (m.duration > 0) minutes(m.duration) else "",
+                                m.year, m.genre, dur(m.duration),
                                 if (m.rating > 0) "★ %.1f".format(m.rating) else ""
                             )
                         )
@@ -128,7 +134,7 @@ fun MovieScreen(id: Long, nav: NavHostController) {
                         ) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null)
                             Text(
-                                if (p != null && p.pct in 1..94) "Reprendre (${p.remaining} min restantes)" else "Regarder",
+                                if (p != null && p.pct in 1..94 && p.remaining > 0) tr("Reprendre ({d} restantes)", "d" to dur(p.remaining)) else tr("Regarder"),
                                 fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp)
                             )
                         }
@@ -137,11 +143,12 @@ fun MovieScreen(id: Long, nav: NavHostController) {
                             OutlinedButton(
                                 onClick = { PlayerActivity.movie(ctx, m.id, m.name, fromStart = true) },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Depuis le début", color = TextMain) }
+                            ) { Text(tr("Depuis le début"), color = TextMain) }
                         }
+                        LibraryButton("movie", m.id, m.name, m.library)
                         if (m.plot.isNotEmpty()) Text(m.plot, color = Soft, fontSize = 15.sp, lineHeight = 22.sp)
-                        if (m.director.isNotEmpty()) Text("Réalisation : " + m.director, color = Muted, fontSize = 13.sp)
-                        if (m.cast.isNotEmpty()) Text("Avec " + m.cast, color = Muted, fontSize = 13.sp)
+                        if (m.director.isNotEmpty()) Text(tr("Réalisation : {n}", "n" to m.director), color = Muted, fontSize = 13.sp)
+                        if (m.cast.isNotEmpty()) Text(tr("Avec {n}", "n" to m.cast), color = Muted, fontSize = 13.sp)
                     }
                 }
             }
@@ -158,7 +165,7 @@ fun ShowScreen(id: Long, nav: NavHostController) {
     var season by remember(id) { mutableIntStateOf(-1) }
     when (state) {
         is Load.Busy -> Busy(Modifier.fillMaxSize().background(Bg))
-        is Load.Err -> Column(Modifier.fillMaxSize().background(Bg)) { Header("Série", null); ErrorBox(state.message, retry) }
+        is Load.Err -> Column(Modifier.fillMaxSize().background(Bg)) { Header(tr("Série"), null); ErrorBox(state.message, retry) }
         is Load.Ok -> {
             val s: SeriesDetail = state.value
             // la saison choisie ; au départ, celle de la reprise, sinon la première
@@ -174,7 +181,7 @@ fun ShowScreen(id: Long, nav: NavHostController) {
                 item {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(s.name, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TextMain)
-                        MetaLine(listOf(s.genre, if (s.rating > 0) "★ %.1f".format(s.rating) else "", "${s.seasons.size} saison(s)"))
+                        MetaLine(listOf(s.genre, if (s.rating > 0) "★ %.1f".format(s.rating) else "", tr("{n} saison(s)", "n" to s.seasons.size)))
                         Button(
                             onClick = {
                                 // reprise : l'épisode commencé (ou le suivant), sinon le tout premier
@@ -187,10 +194,11 @@ fun ShowScreen(id: Long, nav: NavHostController) {
                         ) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null)
                             Text(
-                                if (s.resumeEpisode != 0L) "Reprendre ${s.resumeLabel}" else "Regarder",
+                                if (s.resumeEpisode != 0L) tr("Reprendre {e}", "e" to s.resumeLabel) else tr("Regarder"),
                                 fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp)
                             )
                         }
+                        LibraryButton("series", s.id, s.name, s.library)
                         if (s.plot.isNotEmpty()) Text(s.plot, color = Soft, fontSize = 15.sp, lineHeight = 22.sp)
                     }
                 }
@@ -200,7 +208,7 @@ fun ShowScreen(id: Long, nav: NavHostController) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(s.seasons, key = { it.season }) { se ->
-                            Pill(if (se.season == 0) "Bonus" else "Saison ${se.season}", se.season == cur) { season = se.season }
+                            Pill(if (se.season == 0) tr("Bonus") else tr("Saison {n}", "n" to se.season), se.season == cur) { season = se.season }
                         }
                     }
                 } else item { Spacer(Modifier.height(14.dp)) }
@@ -208,6 +216,51 @@ fun ShowScreen(id: Long, nav: NavHostController) {
                     EpisodeRow(eps[i]) { playFrom(eps, i) }
                 }
             }
+        }
+    }
+}
+
+/** Ranger le titre dans la Bibliothèque, ou l'en retirer. */
+@Composable
+private fun LibraryButton(kind: String, id: Long, name: String, initial: String?) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var cat by remember(kind, id, initial) { mutableStateOf(initial) }
+    var busy by remember { mutableStateOf(false) }
+    fun toast(t: String) = android.widget.Toast.makeText(ctx, t, android.widget.Toast.LENGTH_SHORT).show()
+    OutlinedButton(
+        enabled = !busy,
+        onClick = {
+            busy = true
+            scope.launch {
+                try {
+                    if (cat == null) {
+                        val c = Data.libraryAdd(kind, id)
+                        cat = c.ifEmpty { tr("Bibliothèque") }
+                        toast(tr("Ajouté à « {c} »", "c" to cat))
+                    } else {
+                        Data.libraryRemove(kind, id)
+                        cat = null
+                        toast(tr("« {n} » retiré de la Bibliothèque", "n" to name))
+                    }
+                } catch (e: Exception) {
+                    toast(errText(e))
+                }
+                busy = false
+            }
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Icon(
+            if (cat == null) Icons.Filled.FavoriteBorder else Icons.Filled.Favorite, contentDescription = null,
+            tint = if (cat == null) TextMain else Accent, modifier = Modifier.size(18.dp)
+        )
+        Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                if (cat == null) tr("Ajouter à la Bibliothèque") else tr("Dans la Bibliothèque · {c}", "c" to cat),
+                color = TextMain, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            if (cat != null) Text(tr("Retirer de la Bibliothèque"), color = Muted, fontSize = 11.sp)
         }
     }
 }
@@ -235,7 +288,7 @@ private fun EpisodeRow(e: Episode, onClick: () -> Unit) {
                 .padding(start = 12.dp)
         ) {
             Text("${e.episode}. ${e.title}", color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (e.duration > 0) Text(minutes(e.duration), color = Muted, fontSize = 12.sp)
+            if (e.duration > 0) Text(dur(e.duration), color = Muted, fontSize = 12.sp)
             if (e.plot.isNotEmpty()) Text(e.plot, color = Soft, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }

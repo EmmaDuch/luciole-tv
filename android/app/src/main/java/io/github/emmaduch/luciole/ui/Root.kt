@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
@@ -58,6 +59,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.emmaduch.luciole.Api
 import io.github.emmaduch.luciole.Data
+import io.github.emmaduch.luciole.tr
 import kotlinx.coroutines.launch
 
 /** Première ouverture : l'écran de connexion ; ensuite l'application. */
@@ -85,10 +87,10 @@ fun Connected(onReset: () -> Unit) {
         is Load.Busy -> Busy()
         is Load.Err -> Column(Modifier.fillMaxSize().background(Bg)) {
             Box(Modifier.weight(1f)) {
-                ErrorBox("Impossible de joindre le serveur Luciole : ${s.message}.\n\nÀ l'extérieur de la maison, activez d'abord votre VPN.") { attempt++ }
+                ErrorBox(tr("Impossible de joindre le serveur Luciole : {e}.\n\nÀ l'extérieur de la maison, activez d'abord votre VPN.", "e" to s.message)) { attempt++ }
             }
             Button(onClick = onReset, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 40.dp)) {
-                Text("Changer de serveur")
+                Text(tr("Changer de serveur"))
             }
         }
         is Load.Ok -> MainTabs(onReset)
@@ -102,7 +104,7 @@ private val tabs = listOf(
     Tab("live", "Direct", Icons.Filled.PlayArrow),
     Tab("films", "Films", Icons.Filled.Star),
     Tab("series", "Séries", Icons.Filled.List),
-    Tab("search", "Recherche", Icons.Filled.Search),
+    Tab("library", "Bibliothèque", Icons.Filled.Favorite),
 )
 
 @Composable
@@ -124,8 +126,8 @@ fun MainTabs(onReset: () -> Unit) {
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(t.icon, contentDescription = t.label) },
-                        label = { Text(t.label, fontSize = 11.sp) },
+                        icon = { Icon(t.icon, contentDescription = tr(t.label)) },
+                        label = { Text(tr(t.label), fontSize = 11.sp, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = OnAccent, indicatorColor = Accent,
                             selectedTextColor = Accent, unselectedIconColor = Soft, unselectedTextColor = Muted
@@ -140,6 +142,7 @@ fun MainTabs(onReset: () -> Unit) {
             composable("live") { LiveScreen() }
             composable("films") { VodScreen("vod", nav) }
             composable("series") { VodScreen("series", nav) }
+            composable("library") { LibraryScreen(nav) }
             composable("search") { SearchScreen(nav) }
             composable("settings") { SettingsScreen(onReset) }
             composable("movie/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
@@ -180,8 +183,12 @@ fun Header(title: String, nav: NavHostController?) {
                 .weight(1f)
         )
         if (nav != null) {
+            // la recherche, depuis tous les onglets (la barre du bas garde la place pour la Bibliothèque)
+            androidx.compose.material3.IconButton(onClick = { nav.navigate("search") { launchSingleTop = true } }) {
+                Icon(Icons.Filled.Search, contentDescription = tr("Recherche"), tint = Soft)
+            }
             androidx.compose.material3.IconButton(onClick = { nav.navigate("settings") { launchSingleTop = true } }) {
-                Icon(Icons.Filled.Settings, contentDescription = "Réglages", tint = Soft)
+                Icon(Icons.Filled.Settings, contentDescription = tr("Réglages"), tint = Soft)
             }
         }
     }
@@ -215,28 +222,28 @@ fun SetupScreen(onDone: () -> Unit) {
             )
             Text("Luciole", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextMain, modifier = Modifier.padding(start = 12.dp))
         }
-        Text("Votre serveur Luciole", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextMain)
+        Text(tr("Votre serveur Luciole"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextMain)
         Text(
-            "L'adresse est celle de la page web de Luciole (par exemple 192.168.1.20:8765).",
+            tr("L'adresse est celle de la page web de Luciole (par exemple 192.168.1.20:8765)."),
             color = Soft, fontSize = 14.sp
         )
         OutlinedTextField(
             value = home, onValueChange = { home = it }, singleLine = true,
-            label = { Text("À la maison") }, placeholder = { Text("192.168.1.20:8765") },
+            label = { Text(tr("À la maison")) }, placeholder = { Text("192.168.1.20:8765") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
             value = away, onValueChange = { away = it }, singleLine = true,
-            label = { Text("À l'extérieur (facultatif)") }, placeholder = { Text("adresse par le VPN") },
+            label = { Text(tr("À l'extérieur (facultatif)")) }, placeholder = { Text(tr("adresse par le VPN")) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth()
         )
         Text(
-            "Hors de la maison, Luciole essaie cette adresse : celle du serveur à travers votre VPN (WireGuard de la box, Tailscale…).",
+            tr("Hors de la maison, Luciole essaie cette adresse : celle du serveur à travers votre VPN (WireGuard de la box, Tailscale…)."),
             color = Muted, fontSize = 13.sp
         )
         OutlinedTextField(
             value = token, onValueChange = { token = it }, singleLine = true,
-            label = { Text("Mot de passe du serveur (s'il en a un)") },
+            label = { Text(tr("Mot de passe du serveur (s'il en a un)")) },
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth()
         )
@@ -247,7 +254,7 @@ fun SetupScreen(onDone: () -> Unit) {
             modifier = Modifier.fillMaxWidth().height(52.dp),
             onClick = {
                 busy = true
-                msg = "Connexion…"
+                msg = tr("Connexion…")
                 scope.launch {
                     val tries = listOf(home, away).filter { it.isNotBlank() }
                     var ok = false
@@ -255,7 +262,7 @@ fun SetupScreen(onDone: () -> Unit) {
                     for (a in tries) {
                         try {
                             val st = Data.io { Api.test(a, token) }
-                            msg = "✓ Connecté (Luciole ${st.optString("version")})"
+                            msg = tr("✓ Connecté (Luciole {v})", "v" to st.optString("version"))
                             ok = true
                             break
                         } catch (e: Exception) {
@@ -266,9 +273,9 @@ fun SetupScreen(onDone: () -> Unit) {
                     if (ok) {
                         Api.save(home, away, token)
                         onDone()
-                    } else msg = "Connexion impossible : $err"
+                    } else msg = tr("Connexion impossible : {e}", "e" to err)
                 }
             }
-        ) { Text("Se connecter", fontSize = 16.sp) }
+        ) { Text(tr("Se connecter"), fontSize = 16.sp) }
     }
 }

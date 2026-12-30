@@ -51,6 +51,8 @@ import io.github.emmaduch.luciole.Data
 import io.github.emmaduch.luciole.Home
 import io.github.emmaduch.luciole.Item
 import io.github.emmaduch.luciole.PlayerActivity
+import io.github.emmaduch.luciole.dur
+import io.github.emmaduch.luciole.tr
 
 /* ================= Accueil ================= */
 
@@ -78,20 +80,20 @@ fun HomeScreen(nav: NavHostController) {
                         item { HeroCard(top) { nav.openItem(top.kind, top.id) } }
                     }
                     if (h.cont.isNotEmpty()) {
-                        item { SectionTitle("Continuer") }
+                        item { SectionTitle(tr("Continuer")) }
                         item { ContinueRow(h.cont, nav) }
                     }
                     val chans = (h.recentChannels + h.channels).distinctBy { it.id }
                     if (chans.isNotEmpty()) {
-                        item { SectionTitle("Vos chaînes") }
+                        item { SectionTitle(tr("Vos chaînes")) }
                         items(chans.take(8), key = { "c" + it.id }) { c -> ChannelRow(c) { PlayerActivity.live(ctx, "all", c) } }
                     }
                     if (h.movies.isNotEmpty()) {
-                        item { SectionTitle("Nouveaux films") }
+                        item { SectionTitle(tr("Nouveaux films")) }
                         item { PosterRow(h.movies) { nav.openItem(it.kind, it.id) } }
                     }
                     if (h.series.isNotEmpty()) {
-                        item { SectionTitle("Nouvelles séries") }
+                        item { SectionTitle(tr("Nouvelles séries")) }
                         item { PosterRow(h.series) { nav.openItem(it.kind, it.id) } }
                     }
                 }
@@ -121,7 +123,7 @@ fun HeroCard(it: Item, onClick: () -> Unit) {
                 .align(Alignment.BottomStart)
                 .padding(16.dp)
         ) {
-            Text("À L'AFFICHE", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(tr("À L'AFFICHE"), color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(it.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -151,7 +153,7 @@ fun ContinueRow(list: List<Item>, nav: NavHostController) {
                 Text(it.name, color = TextMain, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                 val sub = listOfNotNull(
                     it.resumeLabel.ifEmpty { null },
-                    it.progress?.let { p -> if (p.remaining > 0) "${p.remaining} min restantes" else null }
+                    it.progress?.let { p -> if (p.remaining > 0) tr("{d} restantes", "d" to dur(p.remaining)) else null }
                 ).joinToString(" · ")
                 if (sub.isNotEmpty()) Text(sub, color = Muted, fontSize = 12.sp)
             }
@@ -184,12 +186,12 @@ fun LiveScreen() {
         }
     }
     Column(Modifier.fillMaxSize().background(Bg)) {
-        Header("TV en direct", null)
-        CategoryPills(cats, cat, "Toutes") { cat = it }
+        Header(tr("TV en direct"), null)
+        CategoryPills(cats, cat, tr("Toutes")) { cat = it }
         when (val s = state) {
             is Load.Busy -> Busy()
             is Load.Err -> ErrorBox(s.message) { attempt++ }
-            is Load.Ok -> if (s.value.isEmpty()) ErrorBox("Aucune chaîne dans cette catégorie.") else
+            is Load.Ok -> if (s.value.isEmpty()) ErrorBox(tr("Aucune chaîne dans cette catégorie.")) else
                 LazyColumn(Modifier.fillMaxSize()) {
                     items(s.value, key = { it.id }) { c ->
                         ChannelRow(c) { PlayerActivity.live(ctx, cat, c) }
@@ -241,12 +243,12 @@ fun VodScreen(kind: String, nav: NavHostController) {
         loading = false
     }
     Column(Modifier.fillMaxSize().background(Bg)) {
-        Header(if (kind == "vod") "Films" else "Séries", nav)
-        CategoryPills(cats, cat, if (kind == "vod") "Tous les films" else "Toutes les séries") { cat = it }
+        Header(tr(if (kind == "vod") "Films" else "Séries"), nav)
+        CategoryPills(cats, cat, tr(if (kind == "vod") "Tous les films" else "Toutes les séries")) { cat = it }
         if (error.isNotEmpty() && list.isEmpty()) {
             ErrorBox(error) { error = ""; total = -1 }
         } else if (total == 0 && list.isEmpty()) {
-            ErrorBox("Rien dans cette catégorie.")
+            ErrorBox(tr("Rien dans cette catégorie."))
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(104.dp), state = grid,
@@ -260,6 +262,55 @@ fun VodScreen(kind: String, nav: NavHostController) {
                     PosterCard(it, width = null) { nav.openItem(it.kind, it.id) }
                 }
                 if (loading) item(span = { GridItemSpan(maxLineSpan) }) { Busy(Modifier.fillMaxWidth().height(80.dp)) }
+            }
+        }
+    }
+}
+
+/* ================= Bibliothèque ================= */
+
+@Composable
+fun LibraryScreen(nav: NavHostController) {
+    var kind by rememberSaveable { mutableStateOf("movie") }
+    var cat by rememberSaveable(kind) { mutableIntStateOf(0) }
+    val (state, retry) = rememberOnResume(kind to cat) { Data.library(kind, cat) }
+    Column(Modifier.fillMaxSize().background(Bg)) {
+        Header(tr("Bibliothèque"), nav)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item { Pill(tr("Films"), kind == "movie") { kind = "movie"; cat = 0 } }
+            item { Pill(tr("Séries"), kind == "series") { kind = "series"; cat = 0 } }
+        }
+        when (state) {
+            is Load.Busy -> Busy()
+            is Load.Err -> ErrorBox(state.message, retry)
+            is Load.Ok -> {
+                val lib = state.value
+                if (lib.cats.size > 1 || cat != 0) LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item { Pill(tr("Tout"), cat == 0) { cat = 0 } }
+                    items(lib.cats, key = { it.id }) { c -> Pill(c.name + "  " + c.count, cat == c.id) { cat = c.id } }
+                }
+                if (lib.items.isEmpty()) ErrorBox(
+                    if (lib.total > 0 && cat != 0) tr("Rien dans cette catégorie.")
+                    else if (kind == "series") tr("Aucune série dans votre Bibliothèque. Sur la fiche d'une série, choisissez « Ajouter à la Bibliothèque ».")
+                    else tr("Aucun film dans votre Bibliothèque. Sur la fiche d'un film, choisissez « Ajouter à la Bibliothèque ».")
+                ) else LazyVerticalGrid(
+                    columns = GridCells.Adaptive(104.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(lib.items.size, key = { lib.items[it].kind + lib.items[it].id }) { i ->
+                        val it = lib.items[i]
+                        PosterCard(it, width = null) { nav.openItem(if (kind == "series") "series" else it.kind, it.id) }
+                    }
+                }
             }
         }
     }

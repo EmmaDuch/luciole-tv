@@ -40,6 +40,8 @@ import io.github.emmaduch.luciole.Data
 import io.github.emmaduch.luciole.PlayerActivity
 import io.github.emmaduch.luciole.Prog
 import io.github.emmaduch.luciole.SearchResult
+import io.github.emmaduch.luciole.LOCALE
+import io.github.emmaduch.luciole.tr
 import kotlinx.coroutines.delay
 
 /* ================= Recherche : chaînes, programmes, films, séries ================= */
@@ -63,30 +65,30 @@ fun SearchScreen(nav: NavHostController) {
         }
     }
     Column(Modifier.fillMaxSize().background(Bg)) {
-        Header("Recherche", nav)
+        Header(tr("Recherche"), nav)
         OutlinedTextField(
             value = q, onValueChange = { q = it }, singleLine = true,
-            placeholder = { Text("Chaîne, programme, film, série…") },
+            placeholder = { Text(tr("Chaîne, programme, film, série…")) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp)
         )
         when (val s = state) {
-            null -> ErrorBox("Tapez au moins deux lettres.")
+            null -> ErrorBox(tr("Tapez au moins deux lettres."))
             is Load.Busy -> Busy()
             is Load.Err -> ErrorBox(s.message)
             is Load.Ok -> {
                 val r = s.value
                 if (r.live.isEmpty() && r.progs.isEmpty() && r.vod.isEmpty() && r.series.isEmpty()) {
-                    ErrorBox("Rien trouvé pour « ${q.trim()} ».")
+                    ErrorBox(tr("Rien trouvé pour « {q} ».", "q" to q.trim()))
                 } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                     if (r.live.isNotEmpty()) {
-                        item { SectionTitle("TV en direct (${r.live.size})") }
+                        item { SectionTitle(tr("TV en direct ({n})", "n" to r.live.size)) }
                         items(r.live, key = { "l" + it.id }) { c -> ChannelRow(c) { PlayerActivity.live(ctx, "all", c) } }
                     }
                     if (r.progs.isNotEmpty()) {
-                        item { SectionTitle("Programmes TV (${r.progs.size})") }
+                        item { SectionTitle(tr("Programmes TV ({n})", "n" to r.progs.size)) }
                         items(r.progs.size, key = { "p" + r.progs[it].second.id + "-" + r.progs[it].first.start }) { i ->
                             val (p, c) = r.progs[i]
                             ProgRow(p, c) {
@@ -95,18 +97,18 @@ fun SearchScreen(nav: NavHostController) {
                                     p.start <= now && p.stop > now -> PlayerActivity.live(ctx, "all", c)
                                     p.stop <= now && c.archive -> PlayerActivity.replay(ctx, c, p)
                                     else -> android.widget.Toast.makeText(
-                                        ctx, "Commence à ${hm(p.start)} sur ${c.name}", android.widget.Toast.LENGTH_SHORT
+                                        ctx, tr("Commence à {t} sur {c}", "t" to hm(p.start), "c" to c.name), android.widget.Toast.LENGTH_SHORT
                                     ).show()
                                 }
                             }
                         }
                     }
                     if (r.vod.isNotEmpty()) {
-                        item { SectionTitle("Films (${r.vod.size})") }
+                        item { SectionTitle(tr("Films ({n})", "n" to r.vod.size)) }
                         item { PosterRow(r.vod) { nav.openItem(it.kind, it.id) } }
                     }
                     if (r.series.isNotEmpty()) {
-                        item { SectionTitle("Séries (${r.series.size})") }
+                        item { SectionTitle(tr("Séries ({n})", "n" to r.series.size)) }
                         item { PosterRow(r.series) { nav.openItem(it.kind, it.id) } }
                     }
                 }
@@ -122,10 +124,10 @@ private fun dayLabel(t: Long): String {
     val d0 = cal.timeInMillis / 1000
     val days = Math.floorDiv(t - d0, 86400L)
     return when (days) {
-        0L -> "Aujourd'hui"
-        1L -> "Demain"
-        -1L -> "Hier"
-        else -> java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.FRANCE).format(java.util.Date(t * 1000))
+        0L -> tr("Aujourd'hui")
+        1L -> tr("Demain")
+        -1L -> tr("Hier")
+        else -> java.text.SimpleDateFormat("EEE d MMM", LOCALE).format(java.util.Date(t * 1000))
     }
 }
 
@@ -133,8 +135,8 @@ private fun dayLabel(t: Long): String {
 private fun ProgRow(p: Prog, c: Channel, onClick: () -> Unit) {
     val now = nowSec()
     val state = when {
-        p.start <= now && p.stop > now -> "EN COURS · "
-        p.stop <= now -> "REPLAY · "
+        p.start <= now && p.stop > now -> tr("EN COURS · ")
+        p.stop <= now -> tr("REPLAY · ")
         else -> ""
     }
     Row(
@@ -157,7 +159,7 @@ private fun ProgRow(p: Prog, c: Channel, onClick: () -> Unit) {
             Text(p.title, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 state + dayLabel(p.start) + " · " + hm(p.start) + " – " + hm(p.stop),
-                color = if (state.startsWith("EN")) Accent else Soft, fontSize = 12.5.sp, maxLines = 1
+                color = if (p.start <= now && p.stop > now) Accent else Soft, fontSize = 12.5.sp, maxLines = 1
             )
             Text(c.name, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -169,20 +171,20 @@ private fun ProgRow(p: Prog, c: Channel, onClick: () -> Unit) {
 @Composable
 fun SettingsScreen(onReset: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Bg)) {
-        Header("Réglages", null)
+        Header(tr("Réglages"), null)
         Column(Modifier.padding(16.dp)) {
-            Text("Serveur", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Serveur"), color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Connecté à " + Api.base + if (Api.isHome()) " (maison)" else " (extérieur)",
+                tr(if (Api.isHome()) "Connecté à {a} (maison)" else "Connecté à {a} (extérieur)", "a" to Api.base),
                 color = TextMain, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp)
             )
-            Text("Maison : " + Api.home.ifEmpty { "—" }, color = Soft, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
-            Text("Extérieur : " + Api.away.ifEmpty { "—" }, color = Soft, fontSize = 14.sp)
+            Text(tr("Maison : {a}", "a" to Api.home.ifEmpty { "—" }), color = Soft, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+            Text(tr("Extérieur : {a}", "a" to Api.away.ifEmpty { "—" }), color = Soft, fontSize = 14.sp)
             OutlinedButton(onClick = onReset, modifier = Modifier.padding(top = 18.dp).fillMaxWidth()) {
-                Text("Changer de serveur", color = TextMain)
+                Text(tr("Changer de serveur"), color = TextMain)
             }
             Text(
-                "Luciole pour Android " + BuildConfig.VERSION_NAME,
+                tr("Luciole pour Android {v}", "v" to BuildConfig.VERSION_NAME),
                 color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 30.dp)
             )
         }

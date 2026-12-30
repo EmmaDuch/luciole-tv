@@ -38,9 +38,10 @@ import io.github.emmaduch.luciole.Api
 import io.github.emmaduch.luciole.Category
 import io.github.emmaduch.luciole.Channel
 import io.github.emmaduch.luciole.Item
+import io.github.emmaduch.luciole.LOCALE
+import io.github.emmaduch.luciole.tr
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 /** Résultat d'un chargement : en cours, réussi ou en erreur. */
 sealed class Load<out T> {
@@ -68,7 +69,7 @@ fun ErrorBox(message: String, onRetry: (() -> Unit)? = null) {
         Text(message, color = Soft, textAlign = TextAlign.Center)
         if (onRetry != null) {
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onRetry) { Text("Réessayer") }
+            Button(onClick = onRetry) { Text(tr("Réessayer")) }
         }
     }
 }
@@ -179,7 +180,7 @@ fun CategoryPills(cats: List<Category>, current: String, allLabel: String, onPic
     }
 }
 
-fun hm(t: Long): String = SimpleDateFormat("HH:mm", Locale.FRANCE).format(Date(t * 1000))
+fun hm(t: Long): String = SimpleDateFormat("HH:mm", LOCALE).format(Date(t * 1000))
 
 fun nowSec(): Long = System.currentTimeMillis() / 1000
 
@@ -228,7 +229,7 @@ fun ChannelRow(c: Channel, onClick: () -> Unit) {
                 val d = (p.stop - p.start).coerceAtLeast(1)
                 ProgressLine(((nowSec() - p.start).toFloat() / d), Modifier.fillMaxWidth().padding(top = 5.dp))
             } else {
-                Text("Pas de guide", color = Muted, fontSize = 13.sp)
+                Text(tr("Pas de guide"), color = Muted, fontSize = 13.sp)
             }
         }
     }

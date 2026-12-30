@@ -38,6 +38,21 @@ object Data {
 
     suspend fun series(id: Long): SeriesDetail = io { parseSeries(Api.get("/api/series/detail?id=$id")) }
 
+    /** La Bibliothèque : kind = "movie" ou "series", cat = 0 pour tout. */
+    suspend fun library(kind: String, cat: Int): LibraryPage = io {
+        parseLibrary(Api.get("/api/library?kind=$kind&sort=added" + if (cat > 0) "&cat=$cat" else ""))
+    }
+
+    /** Range un titre dans la Bibliothèque (catégorie choisie d'après son genre) ; renvoie le nom de la catégorie. */
+    suspend fun libraryAdd(kind: String, id: Long): String = io {
+        Api.post("/api/library/add", JSONObject().put("kind", kind).put("id", id).put("lang", if (FRENCH) "fr" else "en"))
+            .optString("name")
+    }
+
+    suspend fun libraryRemove(kind: String, id: Long) {
+        io { Api.post("/api/library/remove", JSONObject().put("kind", kind).put("id", id)) }
+    }
+
     suspend fun search(q: String): SearchResult = io { parseSearch(Api.get("/api/search?q=" + Api.enc(q))) }
 
     suspend fun play(kind: String, id: Long): PlayInfo = io {

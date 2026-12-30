@@ -60,7 +60,7 @@ class PlayerActivity : ComponentActivity() {
                 Intent(ctx, PlayerActivity::class.java)
                     .putExtra("kind", "episode").putExtra("series", seriesId).putExtra("title", seriesName)
                     .putExtra("queue", list.map { it.id }.toLongArray())
-                    .putExtra("labels", list.map { "S${it.season} · É${it.episode} — ${it.title}" }.toTypedArray())
+                    .putExtra("labels", list.map { tr("S{s} · É{e}", "s" to it.season, "e" to it.episode) + " — " + it.title }.toTypedArray())
                     .putExtra("index", index).putExtra("fromStart", fromStart)
             )
 
@@ -201,7 +201,7 @@ class PlayerActivity : ComponentActivity() {
                 fromStart = false
                 startLoop()
             } catch (e: Exception) {
-                Toast.makeText(this@PlayerActivity, e.message ?: "lecture impossible", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@PlayerActivity, e.message ?: tr("lecture impossible"), Toast.LENGTH_LONG).show()
                 if (kind != "live") finish()
             }
         }
@@ -217,7 +217,7 @@ class PlayerActivity : ComponentActivity() {
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    Toast.makeText(this@PlayerActivity, "Lecture impossible : " + error.errorCodeName, Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@PlayerActivity, tr("Lecture impossible : {e}", "e" to error.errorCodeName), Toast.LENGTH_LONG).show()
                 }
             })
         }
@@ -264,7 +264,7 @@ class PlayerActivity : ComponentActivity() {
             index++
             id = queue[index]
             fromStart = true
-            Toast.makeText(this, "Épisode suivant : " + labels.getOrElse(index) { "" }, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr("Épisode suivant : {e}", "e" to labels.getOrElse(index) { "" }), Toast.LENGTH_SHORT).show()
             start()
         } else if (kind != "live") {
             finish()

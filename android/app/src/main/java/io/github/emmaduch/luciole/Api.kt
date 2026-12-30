@@ -8,7 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Erreur renvoyée par le serveur Luciole (message déjà en français). */
+/** Erreur renvoyée par le serveur Luciole (le message vient du serveur, ou de tr()). */
 class ApiException(val status: Int, message: String) : Exception(message)
 
 /**
@@ -71,7 +71,7 @@ object Api {
                 last = e
             }
         }
-        throw last ?: ApiException(0, "aucune adresse de serveur")
+        throw last ?: ApiException(0, tr("aucune adresse de serveur"))
     }
 
     /** Teste une adresse précise (écran de connexion). */
@@ -100,7 +100,7 @@ object Api {
         method: String, path: String, body: JSONObject?, b: String = base,
         timeout: Int = 15000, tok: String = token
     ): String {
-        if (b.isEmpty()) throw ApiException(0, "serveur non connecté")
+        if (b.isEmpty()) throw ApiException(0, tr("serveur non connecté"))
         val conn = URL(b + path).openConnection() as HttpURLConnection
         try {
             conn.requestMethod = method
@@ -124,10 +124,10 @@ object Api {
                 }
                 throw ApiException(
                     code, when {
-                        code == 423 -> "verrouillé par le code parental"
-                        code == 401 -> "mot de passe du serveur refusé"
+                        code == 423 -> tr("verrouillé par le code parental")
+                        code == 401 -> tr("mot de passe du serveur refusé")
                         msg.isNotEmpty() -> msg
-                        else -> "erreur $code"
+                        else -> tr("erreur {n}", "n" to code)
                     }
                 )
             }
@@ -135,9 +135,9 @@ object Api {
         } catch (e: ApiException) {
             throw e
         } catch (e: java.net.SocketTimeoutException) {
-            throw ApiException(0, "le serveur ne répond pas")
+            throw ApiException(0, tr("le serveur ne répond pas"))
         } catch (e: java.io.IOException) {
-            throw ApiException(0, "serveur injoignable")
+            throw ApiException(0, tr("serveur injoignable"))
         } finally {
             conn.disconnect()
         }

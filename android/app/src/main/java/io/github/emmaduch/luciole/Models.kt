@@ -33,14 +33,22 @@ data class Season(val season: Int, val episodes: List<Episode>)
 data class MovieDetail(
     val id: Long, val name: String, val plot: String, val genre: String, val year: String,
     val duration: Int, val rating: Double, val poster: String?, val backdrop: String?,
-    val cast: String, val director: String, val progress: Progress?
+    val cast: String, val director: String, val progress: Progress?,
+    /** catégorie de la Bibliothèque où le film est rangé, ou null */
+    val library: String? = null
 )
 
 data class SeriesDetail(
     val id: Long, val name: String, val plot: String, val genre: String, val rating: Double,
     val poster: String?, val backdrop: String?, val seasons: List<Season>,
-    val resumeEpisode: Long, val resumeLabel: String
+    val resumeEpisode: Long, val resumeLabel: String,
+    val library: String? = null
 )
+
+/** Bibliothèque : la sélection de l'utilisateur, rangée dans ses catégories. */
+data class LibCat(val id: Int, val name: String, val count: Int)
+
+data class LibraryPage(val cats: List<LibCat>, val items: List<Item>, val total: Int)
 
 data class PlayInfo(val url: String, val start: Double, val beat: String)
 
@@ -86,7 +94,7 @@ fun item(o: JSONObject): Item {
         o.str("kind"), o.optLong("id"), o.str("name"), o.strOrNull("poster"), o.strOrNull("backdrop"),
         o.optDouble("rating", 0.0), progress(o.optJSONObject("progress")) ?: progress(r?.optJSONObject("progress")),
         r?.optLong("episode_id") ?: 0L,
-        if (r != null) "S%d · É%d".format(r.optInt("season"), r.optInt("episode")) else ""
+        if (r != null) tr("S{s} · É{e}", "s" to r.optInt("season"), "e" to r.optInt("episode")) else ""
     )
 }
 
@@ -95,7 +103,8 @@ fun parseItems(a: JSONArray?): List<Item> = a.map { item(it) }
 fun parseMovie(o: JSONObject) = MovieDetail(
     o.optLong("id"), o.str("name"), o.str("plot"), o.str("genre"), o.str("year"),
     o.optInt("duration"), o.optDouble("rating", 0.0), o.strOrNull("poster"), o.strOrNull("backdrop"),
-    o.str("cast"), o.str("director"), progress(o.optJSONObject("progress"))
+    o.str("cast"), o.str("director"), progress(o.optJSONObject("progress")),
+    o.optJSONObject("library")?.str("name")
 )
 
 fun parseSeries(o: JSONObject): SeriesDetail {
@@ -113,9 +122,15 @@ fun parseSeries(o: JSONObject): SeriesDetail {
         o.optLong("id"), o.str("name"), o.str("plot"), o.str("genre"), o.optDouble("rating", 0.0),
         o.strOrNull("poster"), o.strOrNull("backdrop"), seasons,
         r?.optLong("episode_id") ?: 0L,
-        if (r != null) "S%d · É%d".format(r.optInt("season"), r.optInt("episode")) else ""
+        if (r != null) tr("S{s} · É{e}", "s" to r.optInt("season"), "e" to r.optInt("episode")) else "",
+        o.optJSONObject("library")?.str("name")
     )
 }
+
+fun parseLibrary(o: JSONObject) = LibraryPage(
+    o.optJSONArray("cats").map { LibCat(it.optInt("id"), it.str("name"), it.optInt("count")) }.filter { it.count > 0 },
+    parseItems(o.optJSONArray("items")), o.optInt("total")
+)
 
 fun parseHome(o: JSONObject) = Home(
     parseItems(o.optJSONArray("continue")), parseChannels(o.optJSONArray("channels")), parseChannels(o.optJSONArray("recent_channels")),
